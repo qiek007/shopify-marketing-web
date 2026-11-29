@@ -165,11 +165,11 @@ class MobileOverviewRenderingTest {
             var preview = detail.selectFirst("dialog[data-mobile-template-preview]");
             assertThat(preview.text()).contains("原活动主题 <试用>", "执行模板快照");
             assertThat(preview.select("form[method=dialog] button")).hasSize(1);
-            var frame = preview.select("iframe[sandbox][data-mobile-template-preview-frame]:not([src])");
+            var frame = preview.select("iframe[sandbox=allow-scripts][data-mobile-template-preview-frame]:not([src])");
             assertThat(frame).hasSize(1);
             var previewUrl = URI.create(frame.attr("data-preview-src"));
             assertThat(previewUrl.getPath()).matches("/web/campaigns/preview(?:;jsessionid=[^;]+)?");
-            assertThat(previewUrl.getRawQuery()).isEqualTo("shop=a.myshopify.com&campaignId=c-1");
+            assertThat(previewUrl.getRawQuery()).isEqualTo("shop=a.myshopify.com&campaignId=c-1&fitWidth=true");
             var noPreview = client.send(HttpRequest.newBuilder(URI.create(root + "?page=campaign-detail&mode=no-preview"))
                     .timeout(Duration.ofSeconds(15)).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(noPreview.statusCode()).isEqualTo(200);

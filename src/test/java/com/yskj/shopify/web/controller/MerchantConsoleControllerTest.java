@@ -9,6 +9,7 @@ import com.yskj.shopify.web.upload.SharedCustomerImportStore;
 import com.yskj.shopify.web.upload.CustomerImportTransferClient;
 import com.yskj.shopify.web.export.CustomerImportTemplateExporter;
 import com.yskj.shopify.web.export.RemoteTrendExcelExporter;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
@@ -16,14 +17,19 @@ import org.springframework.ui.ExtendedModelMap;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -158,6 +164,43 @@ class MerchantConsoleControllerTest {
     private final MerchantWebFacadeClient client = mock(MerchantWebFacadeClient.class);
     private final MerchantConsoleController controller =
             new MerchantConsoleController(client, new RemotePageSupport());
+
+    @Test
+    void fitsMobileCampaignPreviewFromAnUnmodifiedBackendResponse() throws Exception {
+        String shop = "demo.myshopify.com";
+        String original = "<!doctype html><html><head><meta charset='UTF-8'></head><body>"
+                + "<table width='960'><tr><td>左栏</td><td>右栏</td></tr></table>"
+                + "<script>templateScript()</script><meta http-equiv='refresh' content='0'></body></html>";
+        byte[] originalBytes = original.getBytes(StandardCharsets.UTF_8);
+        var backend = MerchantWebProtocol.binary("text/html;charset=UTF-8", "campaign-preview.html", originalBytes);
+        backend.put("inline", true);
+        when(client.exchange(eq("campaigns.preview"), any(), eq(shop), any(), eq(null))).thenReturn(backend);
+
+        var params = new LinkedMultiValueMap<String, String>();
+        params.set("shop", shop);
+        params.set("campaignId", "campaign-1");
+        assertThat(controller.campaignPreview(params, session()).getBody()).isEqualTo(originalBytes);
+
+        params.set("fitWidth", "true");
+        var result = controller.campaignPreview(params, session());
+        byte[] bytes = (byte[]) result.getBody();
+        assertThat(result.getHeaders().getContentLength()).isEqualTo(bytes.length);
+        var preview = Jsoup.parse(new String(bytes, StandardCharsets.UTF_8));
+        assertThat(preview.select("#campaign-preview-content td").eachText()).containsExactly("左栏", "右栏");
+        assertThat(preview.select("meta[http-equiv=refresh]")).isEmpty();
+        assertThat(preview.select("script")).hasSize(1);
+        String script = preview.selectFirst("script").data();
+        assertThat(script).contains("content.scrollWidth", "content.style.zoom");
+        String hash = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256")
+                .digest(script.getBytes(StandardCharsets.UTF_8)));
+        assertThat(result.getHeaders().getFirst("Content-Security-Policy"))
+                .startsWith("sandbox allow-scripts; ")
+                .contains("script-src 'sha256-" + hash + "'")
+                .doesNotContain("allow-same-origin");
+        verify(client, times(2)).exchange(eq("campaigns.preview"), any(), eq(shop),
+                argThat(value -> !value.containsKey("fitWidth") && "campaign-1".equals(value.getString("campaignId"))),
+                eq(null));
+    }
 
     @Test
     void connectorSyncConfirmationComesOnlyFromTheSessionToken() {

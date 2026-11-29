@@ -55,6 +55,9 @@ test('mobile views preserve group arrays and use a read-only preview fragment', 
   const preview = fs.readFileSync(path.join(base, 'fragments/segment-preview-results.jsp'), 'utf8');
   for (const field of ['groupIds','groupMatchModes','ruleGroupIds','fields','operators','values']) assert.ok(editor.includes('name="'+field+'"'));
   assert.ok(editor.includes('segment-behavior-metric.js'));
+  assert.ok(editor.includes('data-segment-tag-options-url='));
+  assert.ok(editor.includes('data-segment-locale-options-url='));
+  assert.ok(editor.indexOf('segment-rule-controls.js') < editor.indexOf('/mobile/segments.js?v='));
   assert.ok(preview.includes('segmentPreview.matchedCount'));
   assert.ok(preview.includes('customer.eligibilityLabel'));
   assert.ok(preview.includes("customer.consentState eq 'NOT_SUBSCRIBED'"));

@@ -77,30 +77,20 @@
             labelOriginalOption(row.querySelector('[name="fields"]'));
             labelOriginalOption(row.querySelector('[name="operators"]'));
         });
-        if (!addGroup || !save || !preview) return;
+        var controls = window.SegmentRuleControls;
+        if (!addGroup || !save || !preview || !controls) return;
         function count() { return groups.querySelectorAll('.segment-rule-row').length; }
         function rowParts(row) { return [row.querySelector('[name="fields"]'), row.querySelector('[name="operators"]'), row.querySelector('[name="values"]')]; }
         function stateFor(row) { var p = rowParts(row), state = states.get(row); if (!state) { state = createRuleState(p[0].value, p[1].value, p[2].value); states.set(row, state); } return state; }
         function invalidate() { generation++; if (controller) controller.abort(); result.replaceChildren(); updateRuleControls(groups, addGroup); notice.textContent = '条件已更改，请重新预览。'; }
-        function syncRow(row, restoreMetric) {
-            var p = rowParts(row), field = p[0], operator = p[1], value = p[2];
-            if (!restoreMetric) row.dataset.fieldRestored = 'true';
-            if (window.SegmentBehaviorMetric && window.SegmentBehaviorMetric.sync(row, field, operator, value)) {
+        function syncRow(row, restoreMetric, keepValueType) {
+            var field = rowParts(row)[0].value;
+            if (!controls.supportsField(field) && !/^BEHAVIOR_/.test(field)) {
+                notice.textContent = '该字段不受移动端编辑器支持，请在电脑端修改。';
                 return;
             }
-            var times = ['EXISTS','BEFORE','AFTER','ON_OR_AFTER'];
-            var allowed = {ALL_CUSTOMERS:['EXISTS'],SEARCH_TEXT:['CONTAINS'],CONSENT_STATE:['EQ','NE'],ORDER_COUNT:['EQ','GTE','LTE'],TOTAL_SPENT:['EQ','GTE','LTE'],TAG:['EQ','CONTAINS'],NO_TAG:['EXISTS'],LAST_ORDER_AT:times,RECENCY_DAYS:['EQ','GTE','LTE'],LAST_ACTIVITY_AT:times,CUSTOMER_CREATED_AT:['BEFORE','AFTER','ON_OR_AFTER'],EMAIL:['EQ','NE','CONTAINS'],CUSTOMER_NAME:['CONTAINS'],LOCALE:['EQ','NE'],ACCOUNT_STATE:['EQ','NE'],WEB_VIEWED_AT:times,WEB_CARTED_AT:times,EMAIL_DELIVERED_AT:times,EMAIL_OPENED_AT:times,EMAIL_CLICKED_AT:times,EMAIL_FAILED_AT:times,EMAIL_DELIVERED_NOT_OPENED_AT:times,EMAIL_OPENED_NOT_CLICKED_AT:times}[field.value];
-            if (!allowed) { notice.textContent = '该字段不受移动端编辑器支持，请在电脑端修改。'; return; }
-            operator.querySelectorAll('option').forEach(function (option) { option.disabled = allowed.indexOf(option.value) < 0; });
-            if (allowed.indexOf(operator.value) < 0) operator.value = allowed[0];
-            var numeric = ['ORDER_COUNT','TOTAL_SPENT','RECENCY_DAYS'].indexOf(field.value) >= 0;
-            var dated = field.value.endsWith('_AT');
-            var fixed = operator.value === 'EXISTS';
-            value.type = fixed ? 'text' : numeric ? 'number' : dated ? 'date' : 'text';
-            if (numeric) { value.min = '0'; value.step = field.value === 'TOTAL_SPENT' ? '0.01' : '1'; }
-            else { value.removeAttribute('min'); value.removeAttribute('step'); }
-            if (fixed) value.value = 'true';
-            value.readOnly = fixed;
+            if (!restoreMetric) row.dataset.fieldRestored = 'true';
+            controls.sync(row, keepValueType);
         }
         function newRow(group) {
             if (count() >= 20) { notice.textContent = '最多 20 条条件。'; return; }
@@ -139,12 +129,14 @@
             }
             if (row && (event.target.name === 'fields' || event.target.name === 'operators')) { row.dataset.dirty = 'true'; syncRow(row, false); }
         });
-        form.addEventListener('input', function (event) {
+        function ruleChanged(event) {
+            if (event.target.hasAttribute('data-segment-option-search')) return;
             var row = event.target.closest('.segment-rule-row');
             if (row && row.dataset.lockedMetric !== 'true') row.dataset.dirty = 'true';
             invalidate();
-        });
-        form.addEventListener('change', invalidate);
+        }
+        form.addEventListener('input', ruleChanged);
+        form.addEventListener('change', ruleChanged);
         function loadPreview(page) {
             if (!form.reportValidity()) return;
             var current = ++generation; if (controller) controller.abort(); controller = new AbortController();
@@ -170,9 +162,17 @@
             submitting = true; save.disabled = true; save.textContent = '正在保存…';
         });
         groups.querySelectorAll('.segment-rule-row').forEach(function (row) {
-            stateFor(row);
-            if (row.dataset.newRule === 'true') { row.dataset.dirty = 'true'; syncRow(row, false); }
-            else if (lockUnknownRule(row)) notice.textContent = '部分行为规则含未知参数，将原样保留；请在电脑端修改这些规则。';
+            var original = stateFor(row).submission();
+            if (row.dataset.newRule === 'true') {
+                row.dataset.dirty = 'true';
+                syncRow(row, false);
+            } else if (/^BEHAVIOR_/.test(original.field)) {
+                if (original.operator === 'EXISTS') controls.showOperators(rowParts(row)[1], ['EXISTS']);
+                if (lockUnknownRule(row)) notice.textContent = '部分行为规则含未知参数，将原样保留；请在电脑端修改这些规则。';
+            } else {
+                syncRow(row, false, true);
+                if (original.operator !== rowParts(row)[1].value) row.dataset.dirty = 'true';
+            }
         });
         updateRuleControls(groups, addGroup); preview.disabled = false; save.disabled = false;
     }

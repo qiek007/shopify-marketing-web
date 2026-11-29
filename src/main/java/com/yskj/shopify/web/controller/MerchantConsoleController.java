@@ -340,6 +340,11 @@ public class MerchantConsoleController {
         return response;
     }
 
+    @GetMapping(value = "/customers/locales/options", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> customerLocales(@RequestParam MultiValueMap<String, String> params, HttpSession session) {
+        return body("customer-locales.options", params, session, null);
+    }
+
     @GetMapping("/customers/tags")
     public String customerTagCatalog(@RequestParam MultiValueMap<String, String> params,
                                      HttpSession session, Model model, RedirectAttributes redirect) {
@@ -902,7 +907,24 @@ public class MerchantConsoleController {
     @GetMapping("/campaigns/preview")
     public ResponseEntity<?> campaignPreview(@RequestParam MultiValueMap<String, String> params,
                                              HttpSession session) {
-        return body("campaigns.preview", params, session, null);
+        if (!"true".equals(params.getFirst("fitWidth"))) {
+            return body("campaigns.preview", params, session, null);
+        }
+        JSONObject previewParameters = parameters(params);
+        previewParameters.remove("fitWidth");
+        JSONObject response = client.exchange("campaigns.preview", requireUser(session),
+                params.getFirst("shop"), previewParameters, null);
+        ResponseEntity<?> result = support.applyBody(response);
+        MediaType contentType = result.getHeaders().getContentType();
+        if (!(result.getBody() instanceof byte[] html) || !MediaType.TEXT_HTML.isCompatibleWith(contentType)) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        }
+        byte[] fitted = CampaignPreviewFit.render(html);
+        return ResponseEntity.status(result.getStatusCode()).headers(result.getHeaders())
+                .contentLength(fitted.length)
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("Content-Security-Policy", CampaignPreviewFit.CONTENT_SECURITY_POLICY)
+                .body(fitted);
     }
 
     @GetMapping("/customers/campaign-preview")

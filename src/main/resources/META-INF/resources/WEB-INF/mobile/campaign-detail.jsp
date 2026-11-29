@@ -299,6 +299,7 @@
     <c:url var="templatePreviewUrl" value="/campaigns/preview">
       <c:param name="shop" value="${campaignDetail.shopDomain}"/>
       <c:param name="campaignId" value="${campaignDetail.campaignId}"/>
+      <c:param name="fitWidth" value="true"/>
     </c:url>
     <dialog id="md-template-preview" class="md-template-dialog" data-mobile-template-preview
             aria-labelledby="md-template-preview-title">
@@ -311,7 +312,7 @@
         <form method="dialog"><button type="submit" class="md-template-button" autofocus>关闭</button></form>
       </header>
       <iframe class="md-template-frame" data-mobile-template-preview-frame title="活动邮件正文"
-              sandbox referrerpolicy="no-referrer" data-preview-src="<c:out value='${templatePreviewUrl}'/>"></iframe>
+              sandbox="allow-scripts" referrerpolicy="no-referrer" data-preview-src="<c:out value='${templatePreviewUrl}'/>"></iframe>
     </dialog>
   </c:if>
   <%@ include file="fragments/footer.jspf" %>

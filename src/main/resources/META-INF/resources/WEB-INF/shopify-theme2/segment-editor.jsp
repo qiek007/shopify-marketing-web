@@ -22,7 +22,7 @@
         <c:if test="${not empty errorMessage}"><div class="flash-message danger"><i class="fa fa-exclamation-circle"></i><c:out value="${errorMessage}"/></div></c:if>
 
         <section class="content-section segment-builder-section">
-            <form id="segment-form" class="workspace-form" method="post">
+            <form id="segment-form" class="workspace-form" method="post" data-segment-tag-options-url="${ctx}/customers/tags/options" data-segment-locale-options-url="${ctx}/customers/locales/options">
                 <input type="hidden" name="shop" value="${selectedShop}">
                 <input type="hidden" name="segmentId" value="${editorSegment.segmentId}">
                 <div class="segment-meta-grid">
@@ -56,6 +56,7 @@
         <c:remove var="rule"/><template id="segment-rule-template"><div class="segment-rule-row"><input type="hidden" name="ruleGroupIds" value="__GROUP_ID__"><select name="fields" aria-label="筛选字段"><%@ include file="fragments/segment-field-options.jspf" %></select><select name="operators" aria-label="比较条件"><%@ include file="fragments/segment-operator-options.jspf" %></select><input name="values" required aria-label="筛选值" placeholder="输入条件值"><button class="icon-button remove-rule" type="button" <c:if test="${not canManageCampaigns}">disabled hidden</c:if> title="删除条件"><i class="fa fa-trash"></i></button></div></template>
         <template id="segment-group-template"><section class="segment-rule-group" data-group-id="__GROUP_ID__"><header><div><strong>条件组</strong><span>组内关系</span></div><input type="hidden" name="groupIds" value="__GROUP_ID__"><button class="secondary-button add-group-rule" type="button" <c:if test="${not canManageCampaigns}">disabled hidden</c:if>><i class="fa fa-plus"></i>组内添加条件</button><select name="groupMatchModes" aria-label="组内关系"><option value="ALL" selected>全部满足（且）</option><option value="ANY">任一满足（或）</option></select><button class="icon-button remove-group" type="button" <c:if test="${not canManageCampaigns}">disabled hidden</c:if> title="删除条件组"><i class="fa fa-times"></i></button></header><div class="segment-group-rules"></div></section></template>
 <script src="${ctx}/shopify/js/segment-behavior-metric.js?v=20261011-p3"></script>
+<script src="${ctx}/shopify/js/segment-rule-controls.js?v=20261128-locale"></script>
 <script>
 (function () {
     var groups = document.getElementById('segment-groups');
@@ -78,43 +79,7 @@
         syncExistsValue(row);
     }
     function syncExistsValue(row) {
-        var field = row.querySelector('select[name="fields"]');
-        var operator = row.querySelector('select[name="operators"]');
-        var value = row.querySelector('input[name="values"]');
-        if (window.SegmentBehaviorMetric
-                && window.SegmentBehaviorMetric.sync(row, field, operator, value)) return;
-        var timeOperators = ['EXISTS','BEFORE','AFTER','ON_OR_AFTER'];
-        var allowed = {
-            ALL_CUSTOMERS:['EXISTS'], SEARCH_TEXT:['CONTAINS'],
-            CONSENT_STATE:['EQ','NE'], ORDER_COUNT:['EQ','GTE','LTE'],
-            TOTAL_SPENT:['EQ','GTE','LTE'], TAG:['EQ','CONTAINS'], NO_TAG:['EXISTS'],
-            LAST_ORDER_AT:timeOperators, RECENCY_DAYS:['EQ','GTE','LTE'],
-            LAST_ACTIVITY_AT:timeOperators, CUSTOMER_CREATED_AT:['BEFORE','AFTER','ON_OR_AFTER'],
-            EMAIL:['EQ','NE','CONTAINS'], CUSTOMER_NAME:['CONTAINS'],
-            LOCALE:['EQ','NE'], ACCOUNT_STATE:['EQ','NE'],
-            WEB_VIEWED_AT:timeOperators, WEB_CARTED_AT:timeOperators,
-            EMAIL_DELIVERED_AT:timeOperators, EMAIL_OPENED_AT:timeOperators,
-            EMAIL_CLICKED_AT:timeOperators, EMAIL_FAILED_AT:timeOperators,
-            EMAIL_DELIVERED_NOT_OPENED_AT:timeOperators,
-            EMAIL_OPENED_NOT_CLICKED_AT:timeOperators
-        }[field.value] || ['EQ'];
-        operator.querySelectorAll('option').forEach(function (option) {
-            option.disabled = allowed.indexOf(option.value) < 0;
-        });
-        if (allowed.indexOf(operator.value) < 0) operator.value = allowed[0];
-        var numeric = ['ORDER_COUNT','TOTAL_SPENT','RECENCY_DAYS'].indexOf(field.value) >= 0;
-        var dated = field.value.endsWith('_AT') || field.value === 'CUSTOMER_CREATED_AT';
-        var behaviorDate = field.value.indexOf('WEB_') === 0 || field.value.indexOf('EMAIL_') === 0;
-        if (dated && timeOperators.indexOf(operator.value) < 0) {
-            operator.value = behaviorDate ? 'EXISTS' : 'ON_OR_AFTER';
-        }
-        var fixed = operator.value === 'EXISTS';
-        value.type = fixed ? 'text' : numeric ? 'number' : dated ? 'date' : 'text';
-        if (numeric) { value.min = '0'; value.step = field.value === 'TOTAL_SPENT' ? '0.01' : '1'; }
-        else { value.removeAttribute('min'); value.removeAttribute('step'); }
-        if (fixed) value.value = 'true';
-        value.readOnly = fixed;
-        value.classList.toggle('fixed-rule-value', fixed);
+        window.SegmentRuleControls.sync(row);
     }
     document.getElementById('add-rule').addEventListener('click', function () {
         if (ruleCount() >= 20) return;
