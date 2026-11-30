@@ -26,7 +26,7 @@ class CustomerTagCatalogJspRenderingTest {
     @TempDir Path temporary;
 
     @Test
-    void rendersCreationAndFirstUseAndOnlyOffersToDeleteEmptyTags() throws Exception {
+    void rendersDeletionConfirmationForEmptyAndLinkedTags() throws Exception {
         var tomcat = new Tomcat();
         tomcat.setBaseDir(temporary.toString());
         tomcat.setPort(0);
@@ -43,9 +43,9 @@ class CustomerTagCatalogJspRenderingTest {
                 request.setAttribute("uiAssetBase", "/shopify");
                 request.setAttribute("tagPage", Map.of("rows", List.of(
                                 Map.of("name", "<New & VIP>", "time", "2026-11-27T08:00:00Z",
-                                        "firstUse", false, "hasCustomers", false),
+                                        "firstUse", false, "hasCustomers", false, "customerCount", 0),
                                 Map.of("name", "Used", "time", "2026-11-20T08:00:00Z",
-                                        "firstUse", true, "hasCustomers", true)),
+                                        "firstUse", true, "hasCustomers", true, "customerCount", 12)),
                         "totalElements", 12, "pageNumber", 1, "totalPages", 2, "search", "VIP & Gold"));
                 String theme = "shopify-theme2".equals(request.getParameter("theme")) ? "shopify-theme2" : "shopify";
                 request.getRequestDispatcher("/WEB-INF/" + theme + "/customer-tag-catalog.jsp")
@@ -75,13 +75,35 @@ class CustomerTagCatalogJspRenderingTest {
                 var rows = page.select("table tbody tr");
                 assertThat(rows).hasSize(2);
                 assertThat(rows.get(0).select("strong").text()).isEqualTo("<New & VIP>");
-                assertThat(rows.get(0).select("input[name=confirm]").val()).isEqualTo("DELETE_EMPTY_TAG");
+                var rename = rows.get(0).selectFirst("button[data-tag-catalog-rename]");
+                assertThat(rename).isNotNull();
+                assertThat(rename.text()).isEqualTo("重命名");
+                assertThat(rename.attr("data-tag-name")).isEqualTo("<New & VIP>");
+                var renameDialog = page.selectFirst("dialog#tag-catalog-rename-dialog");
+                assertThat(renameDialog).isNotNull();
+                assertThat(renameDialog.select("input[name=action]").val()).isEqualTo("RENAME");
+                assertThat(renameDialog.select("input[name=newTag][required]").attr("maxlength")).isEqualTo("100");
+                var emptyDelete = rows.get(0).selectFirst("button[data-tag-catalog-delete]");
+                assertThat(emptyDelete).isNotNull();
+                assertThat(emptyDelete.attr("data-tag-name")).isEqualTo("<New & VIP>");
+                assertThat(emptyDelete.attr("data-tag-confirmation")).isEqualTo("DELETE_EMPTY_TAG");
                 var href = rows.get(0).select("a").attr("href");
                 assertThat(href).contains("/customers", "shop=demo.example");
                 assertThat(URLDecoder.decode(URI.create(href).getRawQuery().split("tag=", 2)[1],
                         StandardCharsets.UTF_8)).isEqualTo("<New & VIP>");
                 assertThat(rows.get(1).text()).contains("首次使用");
-                assertThat(rows.get(1).select("form")).isEmpty();
+                var linkedDelete = rows.get(1).selectFirst("button[data-tag-catalog-delete]");
+                assertThat(linkedDelete).isNotNull();
+                assertThat(linkedDelete.attr("type")).isEqualTo("button");
+                assertThat(linkedDelete.attr("data-tag-name")).isEqualTo("Used");
+                assertThat(linkedDelete.attr("data-tag-confirmation")).isEqualTo("DELETE_TAG_AND_UNLINK");
+                assertThat(linkedDelete.attr("data-tag-impact")).contains("12 位客户", "客户资料和其他标签将保留");
+                var dialog = page.selectFirst("dialog#tag-catalog-delete-dialog");
+                assertThat(dialog).isNotNull();
+                assertThat(dialog.select("form").attr("method")).isEqualTo("post");
+                assertThat(dialog.select("input[name=action]").val()).isEqualTo("DELETE");
+                assertThat(dialog.select("button[autofocus][type=button]").text()).isEqualTo("取消");
+                assertThat(dialog.select("button[type=submit]").text()).isEqualTo("确认删除");
             }
         } finally {
             tomcat.stop();

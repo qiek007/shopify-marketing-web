@@ -44,6 +44,8 @@ class StoreQuotaHistoryJspRenderingTest {
                 request.setAttribute("logineduser", Map.of("lastName", "测试用户"));
                 request.setAttribute("quotaFromDate", "2026-11-25");
                 request.setAttribute("quotaToDate", "2026-11-27");
+                request.setAttribute("quotaPageSize", 20);
+                request.setAttribute("quotaPageSizeOptions", List.of(10, 20, 50, 100));
                 request.setAttribute("quotaLedgerAvailable", true);
                 request.setAttribute("quotaLedger", Map.of("pageNumber", 2, "pageSize", 20,
                         "totalElements", 55, "entries", List.of(Map.of("operationType", "CONSUME"))));
@@ -68,10 +70,20 @@ class StoreQuotaHistoryJspRenderingTest {
                 assertThat(form.select("input[type=date]").eachAttr("value"))
                         .containsExactly("2026-11-25", "2026-11-27");
                 assertThat(form.select("a.clear-filter-button").attr("href"))
-                        .endsWith("?shop=shop.example");
+                        .endsWith("?shop=shop.example&size=20");
+                assertThat(form.select("button[formaction]").attr("formaction").split(";", 2)[0])
+                        .isEqualTo("/web/stores/quota/history/export.csv");
+                assertThat(form.select("input[name=page]")).isEmpty();
+                assertThat(page.select(".pagination-actions > *").eachText())
+                        .containsExactly("上一页", "第 2 页", "下一页");
+                var size = page.select("select[name=size]");
+                assertThat(size.attr("form")).isEqualTo(form.attr("id"));
+                assertThat(size.select("option").eachAttr("value")).containsExactly("10", "20", "50", "100");
+                assertThat(size.select("option[selected]").attr("value")).isEqualTo("20");
                 assertThat(page.select(".pagination-actions a").eachAttr("href"))
                         .hasSize(2).allMatch(link -> link.contains("shop=shop.example")
-                                && link.contains("fromDate=2026-11-25") && link.contains("toDate=2026-11-27"))
+                                && link.contains("fromDate=2026-11-25") && link.contains("toDate=2026-11-27")
+                                && link.contains("size=20"))
                         .anyMatch(link -> link.endsWith("&page=1")).anyMatch(link -> link.endsWith("&page=3"));
             }
         } finally {

@@ -38,10 +38,7 @@
                 </tr></c:forEach>
                 <c:if test="${empty quotaLedger.entries}"><tr><td colspan="11"><div class="empty-state compact"><i class="fa fa-list-alt"></i><strong>${empty quotaFromDate and empty quotaToDate ? '暂无额度变更记录' : '此日期范围内没有额度变更记录'}</strong><c:if test="${empty quotaFromDate and empty quotaToDate}"><span>后续额度变化会显示在这里。</span></c:if></div></td></tr></c:if>
                 </tbody></table></div>
-                <div class="pagination-bar"><span>第 <c:out value="${quotaLedger.pageNumber}"/> 页</span><div class="pagination-actions">
-                    <c:if test="${quotaLedger.pageNumber gt 1}"><c:url var="previousUrl" value="/stores/quota/history"><c:param name="shop" value="${selectedShop}"/><c:param name="fromDate" value="${quotaFromDate}"/><c:param name="toDate" value="${quotaToDate}"/><c:param name="page" value="${quotaLedger.pageNumber - 1}"/></c:url><a class="action-button" href="${previousUrl}">上一页</a></c:if>
-                    <c:if test="${quotaLedger.pageNumber * quotaLedger.pageSize lt quotaLedger.totalElements}"><c:url var="nextUrl" value="/stores/quota/history"><c:param name="shop" value="${selectedShop}"/><c:param name="fromDate" value="${quotaFromDate}"/><c:param name="toDate" value="${quotaToDate}"/><c:param name="page" value="${quotaLedger.pageNumber + 1}"/></c:url><a class="action-button" href="${nextUrl}">下一页</a></c:if>
-                </div></div>
+                <%@ include file="/WEB-INF/shared/store-quota-history-pagination.jspf" %>
             </c:otherwise></c:choose>
         </section>
     </main>

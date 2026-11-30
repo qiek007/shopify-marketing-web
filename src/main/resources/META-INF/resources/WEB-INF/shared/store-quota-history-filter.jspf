@@ -1,8 +1,10 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:if test="${not empty selectedShop}">
     <c:url var="quotaHistoryFilterUrl" value="/stores/quota/history"/>
+    <c:url var="quotaHistoryExportUrl" value="/stores/quota/history/export.csv"/>
     <c:url var="quotaHistoryClearUrl" value="/stores/quota/history">
         <c:param name="shop" value="${selectedShop}"/>
+        <c:if test="${quotaPageSize ne quotaPageSizeOptions[0]}"><c:param name="size" value="${quotaPageSize}"/></c:if>
     </c:url>
     <style>
         .list-filter-form.quota-history-filter {
@@ -10,12 +12,14 @@
             justify-content: start;
             margin-bottom: 0;
         }
+        .quota-history-page-size { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .quota-history-page-size select { min-height: 32px; padding: 4px 8px; border: 1px solid #bcc7d1; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
         @media (max-width: 640px) {
             .list-filter-form.quota-history-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .quota-history-filter .form-actions { grid-column: 1 / -1; }
         }
     </style>
-    <form class="workspace-form list-filter-form quota-history-filter" method="get"
+    <form id="quota-history-filter" class="workspace-form list-filter-form quota-history-filter" method="get"
           aria-label="按操作时间筛选（北京时间）" action="<c:out value='${quotaHistoryFilterUrl}'/>">
         <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
         <label><span>操作开始日期</span><input type="date" name="fromDate" value="<c:out value='${quotaFromDate}'/>"></label>
@@ -23,6 +27,7 @@
         <div class="form-actions filter-actions">
             <button class="action-button" type="submit"><i class="fa fa-search" aria-hidden="true"></i><span>查询</span></button>
             <a class="secondary-button clear-filter-button" href="<c:out value='${quotaHistoryClearUrl}'/>"><i class="fa fa-eraser" aria-hidden="true"></i><span>清空条件</span></a>
+            <button class="action-button" type="submit" formaction="<c:out value='${quotaHistoryExportUrl}'/>"><i class="fa fa-download" aria-hidden="true"></i><span>按条件导出</span></button>
         </div>
     </form>
 </c:if>

@@ -35,6 +35,29 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
 class MerchantConsoleControllerTest {
+    @Test void exportsQuotaHistoryUsingTheAuthenticatedDateFilteredReadOperation() throws Exception {
+        String shop = "demo.myshopify.com";
+        var row = new com.yskj.shopify.contract.governance.StoreEmailQuotaLedgerEntry(
+                1, "op-1", "GRANT", 20, 20, 0, 20, "admin", "管理员",
+                "测试额度", java.time.Instant.parse("2026-11-26T16:00:00Z"));
+        var page = new com.yskj.shopify.contract.governance.StoreEmailQuotaLedgerPage(
+                1, shop, 1, 200, 1, java.util.List.of(row));
+        page.setExportThroughId(1L);
+        when(client.exchange(eq("store-quota.history.export-page"), any(), eq(shop), any(), eq(null)))
+                .thenReturn(MerchantWebProtocol.json((JSONObject) com.alibaba.fastjson.JSON.toJSON(page)));
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+
+        controller.exportStoreQuotaHistory(shop, "2026-11-25", "2026-11-27", session(), response);
+
+        assertThat(response.getHeader("Content-Disposition")).contains("quota-history-demo.myshopify.com.csv");
+        assertThat(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains("2026-11-27 00:00:00", "发放额度", "测试额度");
+        var parameters = org.mockito.ArgumentCaptor.forClass(JSONObject.class);
+        verify(client).exchange(eq("store-quota.history.export-page"), any(), eq(shop), parameters.capture(), eq(null));
+        assertThat(parameters.getValue()).containsEntry("fromDate", "2026-11-25")
+                .containsEntry("toDate", "2026-11-27").containsEntry("exportThroughId", 0L);
+    }
+
     @Test void hourlyTrendRouteForwardsOnlyToTheHourlyReadOperation() {
         var expected = new JSONObject(Map.of("date","2026-11-09","hours",new JSONArray()));
         when(client.exchange(eq("dashboard.trends.hourly"),any(),eq("demo.myshopify.com"),any(),eq(null)))

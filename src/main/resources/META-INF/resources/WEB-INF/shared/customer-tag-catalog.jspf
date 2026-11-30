@@ -18,6 +18,8 @@
         .tag-catalog-toolbar label { min-width: 0; }
         .tag-catalog-toolbar .action-button { min-height: 36px; }
         .tag-catalog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        #tag-catalog-delete-dialog, #tag-catalog-rename-dialog { box-sizing: border-box; overflow-wrap: anywhere; }
+        #tag-catalog-delete-impact:not([hidden]) { margin-top: 6px; }
     </style>
     <div class="tag-catalog-toolbar">
         <form class="workspace-form tag-catalog-search" method="get" action="<c:out value='${tagCatalogUrl}'/>">
@@ -56,20 +58,98 @@
                         </td>
                         <td><div class="tag-catalog-actions">
                             <a class="action-button" href="<c:out value='${tagCustomersUrl}'/>"><i class="fa fa-users" aria-hidden="true"></i><span>查看客户</span></a>
-                            <c:if test="${not tag.hasCustomers}">
-                                <form method="post" action="<c:out value='${tagCatalogUrl}'/>" onsubmit="return window.confirm('确认删除这个空标签？');">
-                                    <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
-                                    <input type="hidden" name="tag" value="<c:out value='${tag.name}'/>">
-                                    <input type="hidden" name="action" value="DELETE">
-                                    <input type="hidden" name="confirm" value="DELETE_EMPTY_TAG">
-                                    <button class="action-button danger-action" type="submit"><i class="fa fa-trash-o" aria-hidden="true"></i><span>删除</span></button>
-                                </form>
-                            </c:if>
+                            <button class="action-button" type="button" data-tag-catalog-rename
+                                    data-tag-name="<c:out value='${tag.name}'/>">
+                                <i class="fa fa-pencil" aria-hidden="true"></i><span>重命名</span>
+                            </button>
+                            <button class="action-button danger-action" type="button" data-tag-catalog-delete
+                                    data-tag-name="<c:out value='${tag.name}'/>"
+                                    data-tag-confirmation="${tag.hasCustomers ? 'DELETE_TAG_AND_UNLINK' : 'DELETE_EMPTY_TAG'}"
+                                    data-tag-impact="<c:if test='${tag.hasCustomers}'>将从全部关联客户中移除此标签<c:if test='${tag.customerCount gt 0}'>（<c:out value='${tag.customerCount}'/> 位客户）</c:if>。客户资料和其他标签将保留。</c:if>">
+                                <i class="fa fa-trash-o" aria-hidden="true"></i><span>删除</span>
+                            </button>
                         </div></td>
                     </tr>
                 </c:forEach>
                 </tbody>
             </table></div>
+            <dialog id="tag-catalog-delete-dialog" class="campaign-send-dialog customer-tag-dialog"
+                    aria-labelledby="tag-catalog-delete-title"
+                    aria-describedby="tag-catalog-delete-description tag-catalog-delete-impact">
+                <div class="campaign-send-dialog-icon danger" aria-hidden="true"><i class="fa fa-trash-o"></i></div>
+                <div>
+                    <h2 id="tag-catalog-delete-title">删除标签</h2>
+                    <p id="tag-catalog-delete-description">确认删除标签「<strong data-tag-catalog-delete-name></strong>」？</p>
+                    <p id="tag-catalog-delete-impact" hidden></p>
+                </div>
+                <form method="post" action="<c:out value='${tagCatalogUrl}'/>">
+                    <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+                    <input type="hidden" name="tag">
+                    <input type="hidden" name="action" value="DELETE">
+                    <input type="hidden" name="confirm">
+                    <div class="campaign-send-dialog-actions">
+                        <button class="action-button" type="button" autofocus data-tag-catalog-delete-cancel>取消</button>
+                        <button class="primary-button danger-button" type="submit"><i class="fa fa-trash-o" aria-hidden="true"></i>确认删除</button>
+                    </div>
+                </form>
+            </dialog>
+            <dialog id="tag-catalog-rename-dialog" class="campaign-send-dialog customer-tag-dialog"
+                    aria-labelledby="tag-catalog-rename-title" aria-describedby="tag-catalog-rename-current">
+                <div class="campaign-send-dialog-icon" aria-hidden="true"><i class="fa fa-pencil"></i></div>
+                <div>
+                    <h2 id="tag-catalog-rename-title">重命名标签</h2>
+                    <p id="tag-catalog-rename-current">当前标签「<strong data-tag-catalog-rename-name></strong>」</p>
+                </div>
+                <form method="post" action="<c:out value='${tagCatalogUrl}'/>">
+                    <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+                    <input type="hidden" name="tag">
+                    <input type="hidden" name="action" value="RENAME">
+                    <label><span>新标签名称</span><input type="text" name="newTag" maxlength="100" required autofocus autocomplete="off"></label>
+                    <div class="campaign-send-dialog-actions">
+                        <button class="action-button" type="button" data-tag-catalog-rename-cancel>取消</button>
+                        <button class="primary-button" type="submit"><i class="fa fa-check" aria-hidden="true"></i>保存名称</button>
+                    </div>
+                </form>
+            </dialog>
+            <script>
+                (function () {
+                    const dialog = document.getElementById('tag-catalog-delete-dialog');
+                    const form = dialog.querySelector('form');
+                    const name = dialog.querySelector('[data-tag-catalog-delete-name]');
+                    const impact = document.getElementById('tag-catalog-delete-impact');
+                    document.querySelectorAll('[data-tag-catalog-delete]').forEach(function (button) {
+                        button.addEventListener('click', function () {
+                            form.elements.namedItem('tag').value = button.dataset.tagName;
+                            form.elements.namedItem('confirm').value = button.dataset.tagConfirmation;
+                            name.textContent = button.dataset.tagName;
+                            impact.textContent = button.dataset.tagImpact;
+                            impact.hidden = !button.dataset.tagImpact;
+                            dialog.showModal();
+                        });
+                    });
+                    dialog.querySelector('[data-tag-catalog-delete-cancel]').addEventListener('click', function () {
+                        dialog.close();
+                    });
+
+                    const renameDialog = document.getElementById('tag-catalog-rename-dialog');
+                    const renameForm = renameDialog.querySelector('form');
+                    const renameName = renameDialog.querySelector('[data-tag-catalog-rename-name]');
+                    const newTag = renameForm.elements.namedItem('newTag');
+                    document.querySelectorAll('[data-tag-catalog-rename]').forEach(function (button) {
+                        button.addEventListener('click', function () {
+                            const tag = button.dataset.tagName;
+                            renameForm.elements.namedItem('tag').value = tag;
+                            renameName.textContent = tag;
+                            newTag.value = tag;
+                            renameDialog.showModal();
+                            newTag.select();
+                        });
+                    });
+                    renameDialog.querySelector('[data-tag-catalog-rename-cancel]').addEventListener('click', function () {
+                        renameDialog.close();
+                    });
+                }());
+            </script>
         </c:otherwise>
     </c:choose>
     <c:if test="${tagPage.totalPages gt 1}">

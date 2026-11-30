@@ -197,6 +197,38 @@ public class MerchantConsoleController {
         return view("store-quota.history", params, session, model, redirect);
     }
 
+    @GetMapping("/stores/quota/history/export.csv")
+    public void exportStoreQuotaHistory(@RequestParam String shop,
+                                        @RequestParam(required = false) String fromDate,
+                                        @RequestParam(required = false) String toDate,
+                                        HttpSession session, javax.servlet.http.HttpServletResponse response) throws IOException {
+        var user = requireUser(session);
+        var filters = new com.yskj.shopify.contract.governance.StoreEmailQuotaLedgerQuery(
+                1, shop, "", fromDate, toDate, 1, 20);
+        try (var csv = com.yskj.shopify.contract.governance.StoreEmailQuotaLedgerCsv.prepare(filters, query -> {
+            var fields = new JSONObject();
+            fields.put("fromDate", query.getFromDate());
+            fields.put("toDate", query.getToDate());
+            fields.put("page", query.getPageNumber());
+            fields.put("exportThroughId", query.getExportThroughId());
+            var remote = client.exchange("store-quota.history.export-page", user, query.getShopDomain(), fields, null);
+            if (!"JSON".equals(remote.getString("kind"))) {
+                support.applyBody(remote);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "额度记录导出暂不可用");
+            }
+            return remote.getJSONObject("body").toJavaObject(
+                    com.yskj.shopify.contract.governance.StoreEmailQuotaLedgerPage.class);
+        })) {
+            response.setContentType(com.yskj.shopify.contract.governance.StoreEmailQuotaLedgerCsv.CONTENT_TYPE);
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION, csv.contentDisposition());
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            response.setContentLengthLong(csv.size());
+            csv.copyTo(response.getOutputStream());
+        } catch (java.time.DateTimeException invalidRange) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请填写有效日期，开始日期不能晚于结束日期。");
+        }
+    }
+
     @GetMapping("/stores/quota/lots")
     public String storeQuotaLots(@RequestParam MultiValueMap<String,String> params,HttpSession session,Model model,RedirectAttributes redirect) {
         return view("store-quota.lots",params,session,model,redirect);
