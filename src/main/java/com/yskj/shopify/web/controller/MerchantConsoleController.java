@@ -1172,6 +1172,13 @@ public class MerchantConsoleController {
         return view("reports.page", params, session, model, redirect);
     }
 
+    @GetMapping("/reports/campaign-ledger/export.csv")
+    public ResponseEntity<?> exportCampaignLedger(@RequestParam MultiValueMap<String, String> params, HttpSession session) {
+        var result = body("reports.campaign-ledger.export", params, session, null);
+        return ResponseEntity.status(result.getStatusCode()).headers(result.getHeaders())
+                .cacheControl(org.springframework.http.CacheControl.noStore()).body(result.getBody());
+    }
+
     private String view(String operation, MultiValueMap<String, String> values,
                         HttpSession session, Model model, RedirectAttributes redirect) {
         return view(operation, values, null, session, model, redirect);

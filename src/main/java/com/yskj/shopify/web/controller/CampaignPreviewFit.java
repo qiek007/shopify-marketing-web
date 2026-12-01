@@ -40,7 +40,7 @@ final class CampaignPreviewFit {
     private static final String SCRIPT_HASH = Base64.getEncoder()
             .encodeToString(DigestUtils.sha256(SCRIPT.getBytes(StandardCharsets.UTF_8)));
     static final String CONTENT_SECURITY_POLICY =
-            "sandbox allow-scripts; default-src 'none'; img-src https: data:; font-src https: data:;"
+            "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src https: data:; font-src https: data:;"
                     + " style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; script-src 'sha256-"
                     + SCRIPT_HASH + "'";
 

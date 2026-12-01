@@ -61,6 +61,13 @@
         @media (max-width: 900px) { .automation-metric-grid { grid-template-columns: repeat(2,minmax(130px,1fr)); } }
         @media (max-width: 760px) { .automation-filter-form { grid-template-columns: 1fr !important; } }
         @media (max-width: 620px) { .automation-dialog-body { padding: 16px; } .automation-detail-grid { grid-template-columns: 1fr; } }
+        .automation-status-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+        .automation-status-field legend { margin: 0; padding: 0; color: #4e5c69; font-size: 12px; font-weight: 600; }
+        .automation-status-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 36px; margin-top: 6px; }
+        .workspace-form .automation-status-options label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+        .workspace-form .automation-status-options input[type="radio"] { width: 15px; height: 15px; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; accent-color: var(--blue); }
+        .workspace-form .automation-status-options input[type="radio"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+        .automation-status-options input:disabled + span { opacity: .55; }
     </style>
     <section class="page-heading"><div><p class="eyebrow">自动营销 <span class="automation-beta-label">（Beta）</span></p></div></section>
     <c:if test="${not empty successMessage}"><div class="flash-message success"><i class="fa fa-check-circle"></i><c:out value="${successMessage}"/></div></c:if>
@@ -137,9 +144,14 @@
                         <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
                         <input type="hidden" name="automationId" value="">
                         <input type="hidden" name="page" value="${automationPage.page}">
-                        <div class="form-grid"><label><span>规则名称</span><input name="name" placeholder="加入购物车 30 分钟未购买" required></label><label><span>状态</span><select name="status" required><option value="PAUSED">禁用</option><option value="ACTIVE" <c:if test="${shoplineDraftEditor and empty senderSettings}">disabled</c:if>>生效</option></select></label></div>
+                        <div class="form-grid"><label><span>规则名称</span><input name="name" placeholder="加入购物车 30 分钟未购买" required></label><fieldset class="automation-status-field"><legend>状态</legend>
+                            <div class="automation-status-options">
+                                <label><input name="status" type="radio" value="PAUSED" checked required><span>禁用</span></label>
+                                <label><input name="status" type="radio" value="ACTIVE" <c:if test="${shoplineDraftEditor and empty senderSettings}">disabled</c:if>><span>生效</span></label>
+                            </div>
+                        </fieldset></div>
                         <div class="form-grid"><label><span>旅程类型</span><select name="journeyType"><c:forEach items="${journeyTypes}" var="type"><option value="${type}"><c:choose><c:when test="${type eq 'ABANDONED_CART'}">购物车挽回</c:when><c:when test="${type eq 'BROWSE_ABANDONMENT'}">浏览挽回</c:when><c:when test="${type eq 'POST_PURCHASE'}">购买后跟进</c:when><c:otherwise><c:out value="${type}"/></c:otherwise></c:choose></option></c:forEach></select></label><label><span>触发事件</span><select name="triggerEvent"><c:forEach items="${behaviorEventTypes}" var="event"><option value="${event}"><c:choose><c:when test="${event eq 'PAGE_VIEWED'}">浏览页面</c:when><c:when test="${event eq 'CLICKED'}">点击页面</c:when><c:when test="${event eq 'PRODUCT_VIEWED'}">查看商品</c:when><c:when test="${event eq 'SEARCH_SUBMITTED'}">提交搜索</c:when><c:when test="${event eq 'PRODUCT_ADDED_TO_CART'}">加入购物车</c:when><c:when test="${event eq 'CHECKOUT_STARTED'}">开始结账</c:when><c:when test="${event eq 'CHECKOUT_COMPLETED'}">完成结账</c:when><c:otherwise><c:out value="${event}"/></c:otherwise></c:choose></option></c:forEach></select></label></div>
-                        <div class="form-grid"><label><span>等待分钟</span><input name="waitMinutes" type="number" min="1" max="43200" value="30" required></label><label><span>同一客户频控（天）</span><input name="frequencyDays" type="number" min="0" max="365" value="7" required><small class="field-note">0 表示不限制。</small></label></div>
+                        <div class="form-grid"><label><span>等待分钟</span><input name="waitMinutes" type="number" min="1" max="43200" value="30" required></label><label><span>同一客户频控（天）</span><input name="frequencyDays" type="number" min="0" max="365" value="7" required></label></div>
                         <div class="form-grid"><label><span>邮件模板</span><select name="templateId" required><c:forEach items="${templates}" var="template"><option value="<c:out value='${template.templateId}'/>"><c:out value="${template.name}"/></option></c:forEach></select></label><label><span>邮件通道</span><select name="provider"><c:if test="${shoplineDraftEditor}"><option value="">稍后配置</option></c:if><c:forEach items="${senderSettings}" var="setting"><option value="${setting.provider}"><c:out value="${providerAliases[setting.provider]}"/></option></c:forEach></select></label></div>
                         <div class="form-grid"><label><span>UTM 来源（utm_source）</span><input name="utmSource" value="auw" maxlength="128" required><small class="field-note">默认 auw。</small></label><label><span>UTM 媒介（utm_medium）</span><input name="utmMedium" value="email" maxlength="128" required><small class="field-note">默认 email。</small></label></div>
                         <div class="form-grid"><label><span>UTM 活动（utm_campaign）</span><input name="utmCampaign" maxlength="255" placeholder="留空时使用自动营销名称"><small class="field-note">可选；留空时使用自动营销名称。</small></label><label><span>UTM 内容（utm_content）</span><input name="utmContent" maxlength="255" placeholder="留空时按链接自动生成"><small class="field-note">可选；留空时按链接自动生成。</small></label></div>

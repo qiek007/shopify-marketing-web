@@ -362,7 +362,8 @@
         <div class="campaign-detail-grid">
             <section class="content-section campaign-preview-panel">
                 <div class="campaign-subject"><strong><c:out value="${campaignPreview.subject}"/></strong></div>
-                <iframe id="campaign-preview-frame" title="活动邮件正文" sandbox src="about:blank"
+                <iframe id="campaign-preview-frame" title="活动邮件正文"
+                        sandbox="allow-popups allow-popups-to-escape-sandbox" src="about:blank"
                         data-preview-src="${ctx}/campaigns/preview?shop=${campaignDetail.shopDomain}&amp;campaignId=${campaignDetail.campaignId}"></iframe>
             </section>
             <section class="content-section">

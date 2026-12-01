@@ -165,8 +165,10 @@ class MobileOverviewRenderingTest {
             var preview = detail.selectFirst("dialog[data-mobile-template-preview]");
             assertThat(preview.text()).contains("原活动主题 <试用>", "执行模板快照");
             assertThat(preview.select("form[method=dialog] button")).hasSize(1);
-            var frame = preview.select("iframe[sandbox=allow-scripts][data-mobile-template-preview-frame]:not([src])");
+            var frame = preview.select("iframe[data-mobile-template-preview-frame]:not([src])");
             assertThat(frame).hasSize(1);
+            assertThat(frame.first().attr("sandbox").split(" ")).containsExactlyInAnyOrder(
+                    "allow-scripts", "allow-popups", "allow-popups-to-escape-sandbox");
             var previewUrl = URI.create(frame.attr("data-preview-src"));
             assertThat(previewUrl.getPath()).matches("/web/campaigns/preview(?:;jsessionid=[^;]+)?");
             assertThat(previewUrl.getRawQuery()).isEqualTo("shop=a.myshopify.com&campaignId=c-1&fitWidth=true");

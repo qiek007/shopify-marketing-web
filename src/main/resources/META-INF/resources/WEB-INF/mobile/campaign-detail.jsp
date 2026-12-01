@@ -312,7 +312,8 @@
         <form method="dialog"><button type="submit" class="md-template-button" autofocus>关闭</button></form>
       </header>
       <iframe class="md-template-frame" data-mobile-template-preview-frame title="活动邮件正文"
-              sandbox="allow-scripts" referrerpolicy="no-referrer" data-preview-src="<c:out value='${templatePreviewUrl}'/>"></iframe>
+              sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+              referrerpolicy="no-referrer" data-preview-src="<c:out value='${templatePreviewUrl}'/>"></iframe>
     </dialog>
   </c:if>
   <%@ include file="fragments/footer.jspf" %>

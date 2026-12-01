@@ -35,6 +35,28 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
 class MerchantConsoleControllerTest {
+    @Test
+    void downloadsCampaignLedgerForTheCurrentDateRange() {
+        String shop = "demo.myshopify.com";
+        byte[] content = "活动名称,活动 ID\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        when(client.exchange(eq("reports.campaign-ledger.export"), any(), eq(shop), any(), eq(null)))
+                .thenReturn(MerchantWebProtocol.binary("text/csv;charset=UTF-8", "campaign-ledger.csv", content));
+        var params = new LinkedMultiValueMap<String,String>();
+        params.add("shop", shop);
+        params.add("period", "month");
+        params.add("fromDate", "2026-11-01");
+        params.add("toDate", "2026-11-30");
+
+        var response = controller.exportCampaignLedger(params, session());
+
+        assertThat(response.getBody()).isEqualTo(content);
+        assertThat(response.getHeaders().getContentDisposition().getFilename()).isEqualTo("campaign-ledger.csv");
+        var fields = org.mockito.ArgumentCaptor.forClass(JSONObject.class);
+        verify(client).exchange(eq("reports.campaign-ledger.export"), any(), eq(shop), fields.capture(), eq(null));
+        assertThat(fields.getValue()).containsEntry("period", "month")
+                .containsEntry("fromDate", "2026-11-01").containsEntry("toDate", "2026-11-30");
+    }
+
     @Test void exportsQuotaHistoryUsingTheAuthenticatedDateFilteredReadOperation() throws Exception {
         String shop = "demo.myshopify.com";
         var row = new com.yskj.shopify.contract.governance.StoreEmailQuotaLedgerEntry(
@@ -217,7 +239,7 @@ class MerchantConsoleControllerTest {
         String hash = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256")
                 .digest(script.getBytes(StandardCharsets.UTF_8)));
         assertThat(result.getHeaders().getFirst("Content-Security-Policy"))
-                .startsWith("sandbox allow-scripts; ")
+                .startsWith("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; ")
                 .contains("script-src 'sha256-" + hash + "'")
                 .doesNotContain("allow-same-origin");
         verify(client, times(2)).exchange(eq("campaigns.preview"), any(), eq(shop),
