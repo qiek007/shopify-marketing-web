@@ -1,6 +1,6 @@
 <%@ page pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
         <section class="ga4-settings-card store-ga4-card" aria-labelledby="ga4-current-connection-title">
-<details class="store-panel-details store-ga4-details" data-store-panel="ga4">
+<details class="store-panel-details store-ga4-details" data-store-panel="ga4"<c:if test="${param.openGa4 eq 'true'}"> open</c:if>>
 <summary class="ga4-card-heading" id="store-ga4-summary">
                 <div class="ga4-card-title"><span class="ga4-card-icon"><i class="fa fa-link" aria-hidden="true"></i></span><div><h2 id="ga4-current-connection-title">Google Analytics 4</h2><p><c:out value="${selectedShop}"/> · 邮件活动级购买评估</p></div></div>
                 <div class="ga4-heading-actions">
@@ -33,6 +33,13 @@
                                     <c:when test="${ga4Connection.healthStatus eq 'CONNECTED'}"><strong>等待首次同步</strong></c:when>
                                     <c:otherwise><strong><c:out value="${ga4Connection.healthStatus}"/></strong></c:otherwise>
                                 </c:choose>
+                                <c:if test="${canConfigureStore and ga4Connection.status eq 'CONNECTED'}">
+                                    <form method="post" action="${ctx}/settings/ga4/sync"
+                                          onsubmit="var button=this.querySelector('button');button.disabled=true;button.querySelector('span').textContent='正在提交';">
+                                        <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+                                        <button class="action-button" type="submit"><i class="fa fa-refresh" aria-hidden="true"></i> <span>立即同步</span></button>
+                                    </form>
+                                </c:if>
                             </div>
                         </div>
                         <dl class="ga4-connection-facts">

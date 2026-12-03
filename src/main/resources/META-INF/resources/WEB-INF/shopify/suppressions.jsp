@@ -11,8 +11,13 @@
     <link rel="stylesheet" href="${ctx}/baseui/lib/font-awesome-4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard.css">
     <style>
-        .filter-actions .secondary-button[data-suppression-release] { min-width: 150px; padding: 0 16px; gap: 8px; flex-shrink: 0; white-space: nowrap; }
-        .filter-actions .secondary-button[data-suppression-release] > i { flex-shrink: 0; }
+        .suppression-filter-actions > a,
+        .suppression-filter-actions > button {
+            font: inherit;
+            line-height: 1;
+        }
+        .suppression-filter-actions > [data-suppression-release] { min-width: 150px; padding: 0 16px; gap: 8px; flex-shrink: 0; }
+        .suppression-filter-actions > [data-suppression-release] > i { flex-shrink: 0; }
     </style>
 </head>
 <body class="shopify-console">
@@ -50,7 +55,16 @@
                     <label><span>进入开始日期</span><input name="fromDate" type="date" value="<c:out value='${suppressionFilter.fromDate}'/>"></label>
                     <label><span>进入结束日期</span><input name="toDate" type="date" value="<c:out value='${suppressionFilter.toDate}'/>"></label>
                 </div>
-                <div class="form-actions filter-actions"><c:if test="${canManageCustomers and suppressions.total gt 0}"><button class="secondary-button danger-text" type="button" data-suppression-release><i class="fa fa-unlock-alt"></i><span>移出抑制名单</span></button></c:if><button class="action-button" type="submit"><i class="fa fa-search"></i><span>查询</span></button><a class="secondary-button clear-filter-button" href="${ctx}/suppressions?shop=${selectedShop}"><i class="fa fa-eraser"></i><span>清空条件</span></a></div>
+                <div class="form-actions filter-actions suppression-filter-actions"><c:if test="${canManageCustomers and suppressions.total gt 0}"><button class="action-button danger-action" type="button" data-suppression-release><i class="fa fa-unlock-alt"></i><span>移出抑制名单</span></button></c:if><button class="action-button" type="submit"><i class="fa fa-search"></i><span>查询</span></button>
+<c:if test="${canManageCustomers and not empty selectedShop}">
+    <c:url var="suppressionExportUrl" value="/suppressions/export.csv">
+        <c:param name="shop" value="${selectedShop}"/><c:param name="q" value="${suppressionFilter.search}"/>
+        <c:param name="reason" value="${suppressionFilter.reason}"/><c:param name="status" value="${suppressionFilter.status}"/>
+        <c:param name="fromDate" value="${suppressionFilter.fromDate}"/><c:param name="toDate" value="${suppressionFilter.toDate}"/>
+    </c:url>
+    <a class="action-button" href="<c:out value='${suppressionExportUrl}'/>"><i class="fa fa-download" aria-hidden="true"></i><span>按条件导出</span></a>
+</c:if>
+<a class="secondary-button clear-filter-button" href="${ctx}/suppressions?shop=${selectedShop}"><i class="fa fa-eraser"></i><span>清空条件</span></a></div>
             </form>
             <div class="customer-tag-feedback" data-suppression-release-feedback aria-live="polite" hidden></div>
             <c:if test="${canManageCustomers}"><dialog id="suppression-release-dialog" class="campaign-send-dialog customer-tag-dialog" aria-labelledby="suppression-release-title"><div class="campaign-send-dialog-icon danger"><i class="fa fa-unlock-alt"></i></div><div><h2 id="suppression-release-title">移出抑制名单</h2><p>将解除当前查询条件匹配的全部有效记录，包括未显示在当前页的记录。原进入原因和时间会保留。</p></div><form action="${ctx}/suppressions/release" method="post" data-suppression-release-form><div class="customer-segment-summary"><strong>处理范围</strong><span data-suppression-release-summary>当前查询条件匹配的全部有效记录</span></div><label><span>可选标签</span><input name="targetTag" maxlength="100" autocomplete="off" placeholder="例如：已人工解除"></label><small class="customer-filter-hint">填写后，会为本批次中能匹配到客户的记录添加此标签。</small><div class="campaign-send-dialog-actions"><button class="action-button" type="button" data-suppression-release-close>取消</button><button class="primary-button danger-button" type="submit"><i class="fa fa-unlock-alt"></i>确认移出</button></div></form></dialog></c:if>

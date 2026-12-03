@@ -263,6 +263,12 @@ public class MerchantConsoleController {
         return body("webpixel.status", params, session, null);
     }
 
+    @PostMapping("/settings/ga4/sync")
+    public String syncGa4(@RequestParam MultiValueMap<String, String> params,
+                          HttpSession session, Model model, RedirectAttributes redirect) {
+        return view("ga4.sync", params, session, model, redirect);
+    }
+
     @PostMapping("/stores/web-pixel/enable")
     public String enableWebPixel(@RequestParam MultiValueMap<String, String> params,
                                  HttpSession session, Model model, RedirectAttributes redirect) {
@@ -581,6 +587,37 @@ public class MerchantConsoleController {
     public String suppressions(@RequestParam MultiValueMap<String, String> params,
                                HttpSession session, Model model, RedirectAttributes redirect) {
         return view("suppressions.page", params, session, model, redirect);
+    }
+
+    @GetMapping("/suppressions/export.csv")
+    public void exportSuppressions(@RequestParam MultiValueMap<String, String> params,
+            HttpSession session, javax.servlet.http.HttpServletResponse response) throws IOException {
+        var user = requireUser(session);
+        String shop = params.getFirst("shop");
+        JSONObject filter = parameters(params);
+        filter.remove("page");
+        filter.remove("size");
+        filter.remove("beforeId");
+        var file = com.yskj.shopify.contract.governance.SuppressionListCsv.prepare(beforeId -> {
+            if (beforeId != null) filter.put("beforeId", beforeId);
+            var remote = client.exchange("suppressions.export-page", user, shop, filter, null);
+            if (!"JSON".equals(remote.getString("kind"))) {
+                support.applyBody(remote);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "抑制名单导出暂不可用");
+            }
+            var data = remote.getJSONObject("body");
+            return data == null ? null : new com.yskj.shopify.contract.governance.SuppressionListCsv.Page(
+                    data.getString("rows"), data.getLong("nextBeforeId"));
+        });
+        try {
+            response.setContentType(com.yskj.shopify.contract.governance.SuppressionListCsv.CONTENT_TYPE);
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION, com.yskj.shopify.contract.governance.SuppressionListCsv.CONTENT_DISPOSITION);
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            response.setContentLengthLong(java.nio.file.Files.size(file));
+            java.nio.file.Files.copy(file, response.getOutputStream());
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
     }
 
     @PostMapping(value = "/suppressions/release", produces = MediaType.APPLICATION_JSON_VALUE)

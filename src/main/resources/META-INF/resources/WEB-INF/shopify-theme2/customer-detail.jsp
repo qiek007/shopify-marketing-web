@@ -75,7 +75,7 @@
                             <td><c:out value="${order.financialStatus}"/></td>
                             <td><c:out value="${order.fulfillmentStatus}"/></td>
                             <td><c:out value="${order.totalQuantity}"/></td>
-                            <td><c:out value="${order.totalDiscounts}"/></td>
+                            <td><c:out value="${order.totalDiscounts}"/><c:if test="${not empty order.discountCode}"><span class="cell-note"><c:out value="${order.discountCode}"/></span></c:if></td>
                             <td><c:out value="${order.currency}"/> <c:out value="${order.totalPrice}"/></td>
                             <td><time data-browser-time="<c:out value='${order.processedAt}'/>" datetime="<c:out value='${order.processedAt}'/>"><c:out value="${order.processedAt}"/></time></td>
                         </tr>

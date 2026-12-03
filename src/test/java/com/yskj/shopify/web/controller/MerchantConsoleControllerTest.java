@@ -36,6 +36,52 @@ import static org.mockito.Mockito.verify;
 
 class MerchantConsoleControllerTest {
     @Test
+    void exportsAllSuppressionCursorPagesUsingTheSameFilters() throws Exception {
+        String shop = "demo.myshopify.com";
+        var cursors = new java.util.ArrayList<Long>();
+        when(client.exchange(eq("suppressions.export-page"), any(), eq(shop), any(), eq(null))).thenAnswer(call -> {
+            JSONObject input = call.getArgument(3);
+            assertThat(input).containsEntry("reason", "HARD_BOUNCE").containsEntry("status", "ACTIVE")
+                    .containsEntry("q", "example").containsEntry("fromDate", "2026-11-01")
+                    .containsEntry("toDate", "2026-11-30").doesNotContainKeys("page", "size");
+            Long before = input.getLong("beforeId");
+            cursors.add(before);
+            var body = new JSONObject();
+            body.put("rows", before == null ? "first@example.test\r\n" : "last@example.test\r\n");
+            if (before == null) body.put("nextBeforeId", 50L);
+            return MerchantWebProtocol.json(body);
+        });
+        var params = new LinkedMultiValueMap<String,String>();
+        Map.of("shop", shop, "reason", "HARD_BOUNCE", "status", "ACTIVE", "q", "example",
+                "fromDate", "2026-11-01", "toDate", "2026-11-30", "page", "2", "size", "10", "beforeId", "999")
+                .forEach(params::add);
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+
+        controller.exportSuppressions(params, session(), response);
+
+        assertThat(cursors).containsExactly(null, 50L);
+        assertThat(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains("邮件地址", "first@example.test", "last@example.test");
+        assertThat(response.getHeader("Content-Disposition")).contains("suppression-list.csv");
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+    }
+
+    @Test
+    void ga4ManualSyncUsesItsOwnStoreCommand() {
+        String shop = "custom.example";
+        when(client.exchange(eq("ga4.sync"), any(), eq(shop), any(), eq(null)))
+                .thenReturn(MerchantWebProtocol.redirect("/stores", "已开始 GA4 指标同步", null,
+                        new JSONObject(Map.of("shop", shop, "openGa4", "true"))));
+        var params = new LinkedMultiValueMap<String,String>();
+        params.add("shop", shop);
+        var redirect = new RedirectAttributesModelMap();
+
+        assertThat(controller.syncGa4(params, session(), new ExtendedModelMap(), redirect)).isEqualTo("redirect:/stores");
+        assertThat(redirect.asMap()).containsEntry("openGa4", "true");
+        verify(client).exchange(eq("ga4.sync"), any(), eq(shop), any(), eq(null));
+    }
+
+    @Test
     void downloadsCampaignLedgerForTheCurrentDateRange() {
         String shop = "demo.myshopify.com";
         byte[] content = "活动名称,活动 ID\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);

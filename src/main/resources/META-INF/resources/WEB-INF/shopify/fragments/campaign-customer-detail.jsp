@@ -35,8 +35,8 @@
 <section class="campaign-customer-section">
     <div class="section-heading"><div><h3>成交订单</h3><p>该客户最近的订单明细</p></div></div>
     <c:choose><c:when test="${empty customerDetail.orders}"><div class="empty-state compact"><strong>暂无成交订单</strong></div></c:when><c:otherwise>
-        <div class="table-wrap"><table class="status-table"><thead><tr><th>订单</th><th>财务状态</th><th>履约状态</th><th>商品数量</th><th>金额</th><th>成交时间</th></tr></thead><tbody>
-        <c:forEach items="${customerDetail.orders}" var="order"><tr><td><strong><c:out value="${order.orderName}"/></strong></td><td><c:out value="${order.financialStatus}"/></td><td><c:out value="${order.fulfillmentStatus}"/></td><td><c:out value="${order.totalQuantity}"/></td><td><c:out value="${order.currency}"/> <c:out value="${order.totalPrice}"/></td><td><time data-browser-time="<c:out value='${order.processedAt}'/>" datetime="<c:out value='${order.processedAt}'/>"><c:out value="${order.processedAt}"/></time></td></tr></c:forEach>
+        <div class="table-wrap"><table class="status-table"><thead><tr><th>订单</th><th>财务状态</th><th>履约状态</th><th>商品数量</th><th>优惠</th><th>金额</th><th>成交时间</th></tr></thead><tbody>
+        <c:forEach items="${customerDetail.orders}" var="order"><tr><td><strong><c:out value="${order.orderName}"/></strong></td><td><c:out value="${order.financialStatus}"/></td><td><c:out value="${order.fulfillmentStatus}"/></td><td><c:out value="${order.totalQuantity}"/></td><td><c:out value="${order.totalDiscounts}"/><c:if test="${not empty order.discountCode}"><span class="cell-note"><c:out value="${order.discountCode}"/></span></c:if></td><td><c:out value="${order.currency}"/> <c:out value="${order.totalPrice}"/></td><td><time data-browser-time="<c:out value='${order.processedAt}'/>" datetime="<c:out value='${order.processedAt}'/>"><c:out value="${order.processedAt}"/></time></td></tr></c:forEach>
         </tbody></table></div>
     </c:otherwise></c:choose>
 </section>

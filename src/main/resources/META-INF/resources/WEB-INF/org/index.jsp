@@ -561,6 +561,16 @@
             line-height: 1.5;
         }
 
+        .login-cookie-warning {
+            margin: 0 0 16px;
+            padding: 10px 12px;
+            border: 1px solid var(--danger);
+            border-radius: 6px;
+            color: var(--danger);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
         .form-options {
             display: flex;
             align-items: center;
@@ -1616,6 +1626,11 @@
             <p class="eyebrow">DIDA WORKSPACE</p>
             <h2>欢迎回来</h2>
 
+            <p class="login-cookie-warning" id="loginCookieWarning" role="alert" hidden>
+                当前浏览器不允许此页面使用 Cookie，无法完成登录。请允许此站点使用 Cookie 后刷新页面。
+                如果在嵌入页面遇到此提示，请在浏览器新标签页打开登录页。
+            </p>
+
             <form class="form-panel" id="userPanel" novalidate action="<%=request.getContextPath()%>/org/login/login"
                   method="post"<c:if test="${alternativeLoginSupported}">
                   data-app-id="<c:out value='${appid}'/>" data-client-type="<c:out value='${clienttypeid}'/>"
@@ -1948,6 +1963,38 @@
 </c:if>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script data-login-cookie-check>
+    (() => {
+        const form = document.getElementById('userPanel');
+        const warning = document.getElementById('loginCookieWarning');
+        const button = form.querySelector('.submit-button');
+        const cookieName = 'dida_login_cookie_probe';
+        const cookieAttributes = window.location.protocol === 'https:'
+            ? '; Path=/; SameSite=None; Secure' : '; Path=/; SameSite=Lax';
+
+        function checkLoginCookies() {
+            const testCookie = cookieName + '=' + Math.random().toString(36).slice(2);
+            let available = false;
+            try {
+                document.cookie = testCookie + '; Max-Age=10' + cookieAttributes;
+                available = document.cookie.split(';').some(cookie => cookie.trim() === testCookie);
+                document.cookie = cookieName + '=; Max-Age=0' + cookieAttributes;
+            } catch (error) {
+                // A restricted frame may throw instead of silently rejecting cookies.
+            }
+            warning.hidden = available;
+            if (!available) button.disabled = true;
+            return available;
+        }
+
+        checkLoginCookies();
+        form.addEventListener('submit', event => {
+            if (checkLoginCookies()) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+    })();
+</script>
 <script>
     function changeauthcode() {
         document.all.img_authcode.src = 'org/login/authCode?hm=' + Date.parse(new Date())
