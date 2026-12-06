@@ -41,5 +41,5 @@
     <c:url var="mobileSegmentsUrl" value="/mobile/segments"><c:param name="shop" value="${selectedShop}"/></c:url>
     <a href="<c:out value='${mobileSegmentsUrl}'/>" <c:if test="${mobilePage eq 'segments'}">aria-current="page"</c:if>>客户分群</a>
 </nav>
-<script id="session-keepalive" src="${ctx}/shopify/js/session-keepalive.js" data-context-path="${ctx}" defer></script>
+<script id="session-keepalive" src="${ctx}/shopify/js/session-keepalive.js?v=20261204-mobile-session" data-context-path="${ctx}" defer data-mobile></script>
 <script src="${ctx}/shopify/js/browser-time.js" defer></script>

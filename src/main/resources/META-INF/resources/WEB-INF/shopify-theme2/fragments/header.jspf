@@ -4,7 +4,7 @@
 <script src="${ctx}/baseui/lib/jquery/3.6.1/jquery.min.js"></script>
 <script src="${ctx}/baseui/lib/layer/2.4/layer.js"></script>
 <script src="${ctx}/shopify/js/account-password.js?v=20260924-native-password" defer></script>
-<script id="session-keepalive" src="${ctx}/shopify/js/session-keepalive.js"
+<script id="session-keepalive" src="${ctx}/shopify/js/session-keepalive.js?v=20261204-mobile-session"
         data-context-path="${ctx}" defer></script>
 <link rel="stylesheet" href="${ctx}${uiAssetBase}/css/shop-switcher.css?v=20261020-shop-search-icon-20261104">
 <script id="console-navigation" src="${ctx}/shopify/js/console-navigation.js?v=20261020-shop-search-name-sort-20261104"

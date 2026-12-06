@@ -21,6 +21,7 @@
             <div class="section-heading"><div><h2>客户列表</h2><p>每页显示 10 位客户，查询结果同步分页</p></div><div class="section-heading-actions"><span id="customer-result-count" class="section-count" data-customer-result-count>正在统计</span><c:if test="${not empty selectedShop and canManageCustomers}"><c:url var="customerTagCatalogUrl" value="/customers/tags"><c:param name="shop" value="${selectedShop}"/></c:url><a class="action-button" href="<c:out value='${customerTagCatalogUrl}'/>"><i class="fa fa-tags" aria-hidden="true"></i><span>标签管理</span></a><a class="action-button" href="${ctx}/customers/deleted?shop=${selectedShop}"><i class="fa fa-trash-o" aria-hidden="true"></i><span>已删除客户</span></a><a class="primary-button compact" href="${ctx}/customers/imports?shop=${selectedShop}"><i class="fa fa-upload"></i>导入客户</a></c:if></div></div>
             <form class="workspace-form" method="get" action="${ctx}/customers/results" data-customer-results-form data-initial-page="${empty param.page ? 1 : param.page}" data-customer-tags-url="${ctx}/customers/tags/options">
                 <input type="hidden" name="shop" value="${selectedShop}">
+                <input type="hidden" name="size" value="${param.size eq '20' or param.size eq '30' ? param.size : '10'}">
                 <div class="form-grid">
                     <label><span>姓名或邮箱</span><input name="q" value="<c:out value='${customerFilter.search}'/>" placeholder="搜索姓名或邮箱"></label>
                     <div class="customer-tag-field"><span>客户标签</span><details class="customer-tag-select"><summary><span data-customer-tag-summary>${empty customerFilter.tags ? '全部标签' : '已选标签'}</span><i class="fa fa-chevron-down"></i></summary><div class="customer-tag-options"><%@ include file="/WEB-INF/shared/customer-tag-search.jspf" %><c:set var="untaggedSelected" value="false"/><c:forEach items="${customerFilter.tags}" var="selectedTag"><c:if test="${selectedTag eq '__UNTAGGED__'}"><c:set var="untaggedSelected" value="true"/></c:if></c:forEach><label class="customer-tag-option-special"><input type="checkbox" name="tag" value="__UNTAGGED__" data-untagged="true" data-tag-selected="${untaggedSelected}"${untaggedSelected ? ' checked' : ''}><span>无标签</span></label><c:forEach items="${customerFilter.tags}" var="selectedTag"><c:if test="${selectedTag ne '__UNTAGGED__'}"><label><input type="checkbox" name="tag" value="<c:out value='${selectedTag}'/>" data-tag-selected="true" checked><span><c:out value="${selectedTag}"/></span></label></c:if></c:forEach><span class="muted-text" data-no-customer-tags>正在加载标签…</span></div></details></div>
@@ -435,6 +436,7 @@
                         lastSuccessfulQuery = new URLSearchParams(params);
                         lastSuccessfulQuery.delete('page');
                         lastSuccessfulQuery.delete('cursor');
+                        lastSuccessfulQuery.delete('size');
                         lastSuccessfulTotal = total && total.dataset.customerTotalExact === 'true' ? total.dataset.customerTotal : null;
                         if (bulkActions) bulkActions.hidden = false;
                     }).catch(function (error) {
@@ -467,6 +469,19 @@
                         if (untagged) untagged.checked = false;
                     }
                     updateTagSummary();
+                });
+                host.addEventListener('change', function (event) {
+                    var select = event.target.closest('[data-customer-results-size]');
+                    if (!select) return;
+                    var pageSize = form.elements.namedItem('size');
+                    pageSize.value = select.value;
+                    pageSize.defaultValue = select.value;
+                    var url = new URL(window.location.href);
+                    url.searchParams.set('size', select.value);
+                    url.searchParams.delete('page');
+                    url.searchParams.delete('cursor');
+                    window.history.replaceState(window.history.state, '', url);
+                    load(1);
                 });
                 host.addEventListener('click', function (event) {
                     var customerLink = event.target.closest('[data-customer-summary]');

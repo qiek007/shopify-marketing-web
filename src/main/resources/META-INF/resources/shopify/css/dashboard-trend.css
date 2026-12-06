@@ -17,10 +17,10 @@
 .trend-legend { display: flex; flex-wrap: wrap; gap: 9px 20px; margin-bottom: 12px; color: #3f5360; font-size: 11px; }
 .trend-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .trend-key { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
-.trend-key.sent { background: #13805b; }
-.trend-key.delivered { background: #126f9b; }
-.trend-key.opened { background: #8d5ab0; }
-.trend-key.clicked { background: #b37b13; }
+.trend-key.sent { width: 19px; height: 0; border-radius: 0; border-top: 3px solid #1d4ed8; }
+.trend-key.delivered { width: 19px; height: 0; border-radius: 0; border-top: 3px dashed #b45309; }
+.trend-key.opened { background: #08756b; }
+.trend-key.clicked { background: #7041a4; }
 .trend-key.unsubscribed { background: #bd4650; }
 .trend-key.orders { background: #697a91; }
 .trend-key.shopify-money { background: #bb7528; }

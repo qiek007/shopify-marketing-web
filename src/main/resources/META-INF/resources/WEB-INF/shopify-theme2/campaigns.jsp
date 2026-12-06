@@ -53,7 +53,7 @@
                     <label><span>活动状态</span><select name="status"><option value="">全部状态</option><c:forEach items="${campaignStatuses}" var="item"><option value="${item.name}" ${campaignStatus eq item.name ? 'selected' : ''}><c:out value="${item.displayName}"/></option></c:forEach></select></label>
                     <label><span>更新开始日期</span><input type="date" name="fromDate" value="${campaignFromDate}"></label>
                     <label><span>更新结束日期</span><input type="date" name="toDate" value="${campaignToDate}"></label>
-                    <div class="form-actions filter-actions"><button class="action-button" type="submit"><i class="fa fa-search"></i><span>查询</span></button><a class="action-button" href="${ctx}/campaigns?shop=${selectedShop}"><i class="fa fa-undo"></i><span>清空条件</span></a></div>
+                    <div class="form-actions filter-actions"><button class="action-button" type="submit"><i class="fa fa-search"></i><span>查询</span></button><a class="action-button" href="${ctx}/campaigns?shop=${selectedShop}&amp;size=${campaignPage.pageSize}"><i class="fa fa-undo"></i><span>清空条件</span></a></div>
                 </form>
             </c:if>
             <c:choose>
@@ -105,7 +105,12 @@
                     </tbody></table></div>
                     <c:url var="campaignPreviousUrl" value="/campaigns"><c:param name="shop" value="${selectedShop}"/><c:param name="q" value="${campaignSearch}"/><c:param name="status" value="${campaignStatus}"/><c:param name="fromDate" value="${campaignFromDate}"/><c:param name="toDate" value="${campaignToDate}"/><c:param name="page" value="${campaignPage.page - 1}"/><c:param name="size" value="${campaignPage.pageSize}"/></c:url>
                     <c:url var="campaignNextUrl" value="/campaigns"><c:param name="shop" value="${selectedShop}"/><c:param name="q" value="${campaignSearch}"/><c:param name="status" value="${campaignStatus}"/><c:param name="fromDate" value="${campaignFromDate}"/><c:param name="toDate" value="${campaignToDate}"/><c:param name="page" value="${campaignPage.page + 1}"/><c:param name="size" value="${campaignPage.pageSize}"/></c:url>
-                    <div class="pagination-bar"><c:if test="${campaignPage.hasPrevious}"><a class="action-button" href="${campaignPreviousUrl}">上一页</a></c:if><span>第 <c:out value="${campaignPage.page}"/> / <c:out value="${campaignPage.totalPages}"/> 页</span><c:if test="${campaignPage.hasNext}"><a class="action-button" href="${campaignNextUrl}">下一页</a></c:if></div>
+                    <div class="pagination-bar">
+                        <%@ include file="/WEB-INF/shared/campaign-page-size.jspf" %>
+                        <nav class="pagination-actions" aria-label="营销活动列表分页">
+                            <c:if test="${campaignPage.hasPrevious}"><a class="action-button" href="${campaignPreviousUrl}">上一页</a></c:if><span>第 <c:out value="${campaignPage.page}"/> / <c:out value="${campaignPage.totalPages}"/> 页</span><c:if test="${campaignPage.hasNext}"><a class="action-button" href="${campaignNextUrl}">下一页</a></c:if>
+                        </nav>
+                    </div>
                     <c:if test="${snapshotBuilding}"><script>setTimeout(function () { window.location.reload(); }, 2000);</script></c:if>
                 </c:otherwise>
             </c:choose>

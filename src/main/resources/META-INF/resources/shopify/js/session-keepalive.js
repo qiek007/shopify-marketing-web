@@ -6,10 +6,11 @@
 
     var contextPath = script.getAttribute('data-context-path') || '';
     var endpoint = contextPath + '/session/keepalive';
-    var maximumIntervalMs = 600000;
-    var retryIntervalMs = 60000;
+    var maximumIntervalMs = script.hasAttribute('data-mobile') ? 180000 : 600000;
+    var retryIntervalMs = 30000;
+    var requestTimeoutMs = 10000;
     var intervalMs = maximumIntervalMs;
-    var lastSuccessAt = Date.now();
+    var nextPingAt = 0;
     var timerId = null;
     var inFlight = false;
     var stopped = false;
@@ -17,60 +18,63 @@
     function schedule(delayMs) {
         if (stopped) return;
         window.clearTimeout(timerId);
+        nextPingAt = Date.now() + delayMs;
         timerId = window.setTimeout(ping, delayMs);
-    }
-
-    function stop() {
-        stopped = true;
-        inFlight = false;
-        window.clearTimeout(timerId);
-    }
-
-    function finish(delayMs) {
-        inFlight = false;
-        schedule(delayMs);
     }
 
     function updateInterval(response) {
         var timeoutSeconds = parseInt(
                 response.headers.get('X-Session-Timeout-Seconds'), 10);
         if (!isFinite(timeoutSeconds) || timeoutSeconds <= 0) return;
-        intervalMs = Math.max(retryIntervalMs, Math.min(
-                maximumIntervalMs, Math.floor(timeoutSeconds * 1000 / 3)));
+        intervalMs = Math.min(maximumIntervalMs, Math.floor(timeoutSeconds * 1000 / 3));
     }
 
     function ping() {
         if (stopped || inFlight) return;
         inFlight = true;
-        window.fetch(endpoint, {
+        window.clearTimeout(timerId);
+        var controller = window.AbortController ? new window.AbortController() : null;
+        var options = {
             method: 'GET',
             credentials: 'same-origin',
             cache: 'no-store',
+            redirect: 'manual',
             headers: {'X-Requested-With': 'XMLHttpRequest'}
-        }).then(function (response) {
-            if (response.status === 401 || response.status === 403 || response.redirected) {
-                stop();
+        };
+        if (controller) options.signal = controller.signal;
+        var timeoutId;
+        var deadline = new Promise(function (resolve) {
+            timeoutId = window.setTimeout(function () {
+                resolve(null);
+                if (controller) controller.abort();
+            }, Math.min(requestTimeoutMs, intervalMs));
+        });
+        function finish(response) {
+            window.clearTimeout(timeoutId);
+            inFlight = false;
+            if (response && (response.status === 401 || response.status === 403
+                    || response.type === 'opaqueredirect' || response.redirected
+                    || (response.status >= 300 && response.status < 400))) {
+                stopped = true;
                 return;
             }
-            if (response.status !== 204) {
-                finish(retryIntervalMs);
+            if (!response || response.status !== 204) {
+                schedule(Math.min(retryIntervalMs, intervalMs));
                 return;
             }
             updateInterval(response);
-            lastSuccessAt = Date.now();
-            finish(intervalMs);
-        }, function () {
-            finish(retryIntervalMs);
-        });
+            schedule(intervalMs);
+        }
+        Promise.race([window.fetch(endpoint, options), deadline]).then(finish, function () { finish(null); });
     }
 
     function catchUp() {
-        if (document.hidden || stopped || inFlight) return;
-        if (Date.now() - lastSuccessAt >= intervalMs) ping();
+        if (!document.hidden && Date.now() >= nextPingAt) ping();
     }
 
     document.addEventListener('visibilitychange', catchUp);
     window.addEventListener('focus', catchUp);
     window.addEventListener('pageshow', catchUp);
+    window.addEventListener('online', function () { if (!document.hidden) ping(); });
     schedule(1000);
 }());

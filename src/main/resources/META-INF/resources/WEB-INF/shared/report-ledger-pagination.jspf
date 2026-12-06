@@ -1,0 +1,49 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:url var="reportPreviousUrl" value="/reports">
+    <c:param name="shop" value="${selectedShop}"/>
+    <c:param name="period" value="${analytics.period.key}"/>
+    <c:param name="page" value="${reportPage.page - 1}"/>
+    <c:param name="size" value="${reportPage.pageSize}"/>
+    <c:if test="${reportCustomRange}">
+        <c:param name="fromDate" value="${reportFromDate}"/>
+        <c:param name="toDate" value="${reportToDate}"/>
+    </c:if>
+</c:url>
+<c:url var="reportNextUrl" value="/reports">
+    <c:param name="shop" value="${selectedShop}"/>
+    <c:param name="period" value="${analytics.period.key}"/>
+    <c:param name="page" value="${reportPage.page + 1}"/>
+    <c:param name="size" value="${reportPage.pageSize}"/>
+    <c:if test="${reportCustomRange}">
+        <c:param name="fromDate" value="${reportFromDate}"/>
+        <c:param name="toDate" value="${reportToDate}"/>
+    </c:if>
+</c:url>
+<div class="pagination-bar report-ledger-pagination">
+    <form method="get" action="${ctx}/reports#campaign-ledger" class="pagination-actions">
+        <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+        <input type="hidden" name="period" value="<c:out value='${analytics.period.key}'/>">
+        <input type="hidden" name="page" value="1">
+        <c:if test="${reportCustomRange}">
+            <input type="hidden" name="fromDate" value="<c:out value='${reportFromDate}'/>">
+            <input type="hidden" name="toDate" value="<c:out value='${reportToDate}'/>">
+        </c:if>
+        <label>每页
+            <select name="size" aria-label="每页显示行数" onchange="this.form.submit()">
+                <option value="10"${reportPage.pageSize eq 10 ? ' selected' : ''}>10 行</option>
+                <option value="20"${reportPage.pageSize eq 20 ? ' selected' : ''}>20 行</option>
+                <option value="30"${reportPage.pageSize eq 30 ? ' selected' : ''}>30 行</option>
+            </select>
+        </label>
+        <noscript><button type="submit" class="action-button">应用</button></noscript>
+    </form>
+    <nav class="pagination-actions" aria-label="营销活动台账分页">
+        <c:if test="${reportPage.hasPrevious}">
+            <a class="action-button" href="<c:out value='${reportPreviousUrl}'/>#campaign-ledger">上一页</a>
+        </c:if>
+        <span>第 <c:out value="${reportPage.page}"/> / <c:out value="${reportPage.totalPages}"/> 页</span>
+        <c:if test="${reportPage.hasNext}">
+            <a class="action-button" href="<c:out value='${reportNextUrl}'/>#campaign-ledger">下一页</a>
+        </c:if>
+    </nav>
+</div>

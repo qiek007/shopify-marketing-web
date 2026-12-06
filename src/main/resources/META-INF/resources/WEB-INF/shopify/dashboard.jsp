@@ -19,7 +19,7 @@
     <%@ include file="fragments/navigation.jspf" %>
 
     <main class="console-main">
-        <link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard-trend.css?v=20260927-trend-details&amp;r=20261025-engagement">
+        <link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard-trend.css?v=20260927-trend-details&amp;r=20261204-send-delivery">
         <section class="page-heading dashboard-page-heading">
             <p class="eyebrow">数据总览</p>
             <h1><c:if test="${not empty selectedShopDisplayName}"><c:out value="${selectedShopDisplayName}"/></c:if></h1>
@@ -123,7 +123,7 @@
 
             </c:otherwise>
         </c:choose>
-        <script src="${ctx}/shopify/js/dashboard-trend.js?v=20261127-custom-range"></script>
+        <script src="${ctx}/shopify/js/dashboard-trend.js?v=20261204-send-delivery"></script>
     </main>
 </div>
 </body>

@@ -1,0 +1,17 @@
+<%@ page pageEncoding="UTF-8" %>
+<form method="get" action="${ctx}/campaigns" class="pagination-actions">
+    <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+    <input type="hidden" name="q" value="<c:out value='${campaignSearch}'/>">
+    <input type="hidden" name="status" value="<c:out value='${campaignStatus}'/>">
+    <input type="hidden" name="fromDate" value="<c:out value='${campaignFromDate}'/>">
+    <input type="hidden" name="toDate" value="<c:out value='${campaignToDate}'/>">
+    <input type="hidden" name="page" value="1">
+    <label>每页
+        <select name="size" class="action-button" aria-label="每页显示行数" onchange="this.form.submit()">
+            <option value="10"${campaignPage.pageSize eq 10 ? ' selected' : ''}>10 行</option>
+            <option value="20"${campaignPage.pageSize eq 20 ? ' selected' : ''}>20 行</option>
+            <option value="30"${campaignPage.pageSize eq 30 ? ' selected' : ''}>30 行</option>
+        </select>
+    </label>
+    <noscript><button type="submit" class="action-button">应用</button></noscript>
+</form>

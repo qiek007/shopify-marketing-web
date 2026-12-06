@@ -106,3 +106,45 @@
     });
     dialog.addEventListener('close', invalidate);
 }());
+
+(function () {
+    var dialog = document.querySelector('[data-template-thumbnail-dialog]');
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    var scope = dialog.closest('main') || document;
+
+    var title = dialog.querySelector('h2');
+    var image = dialog.querySelector('img');
+    var status = dialog.querySelector('[data-template-thumbnail-status]');
+    var content = dialog.querySelector('.template-thumbnail-content');
+    function enableThumbnail(source) {
+        var thumbnail = source.closest('[data-template-thumbnail]');
+        if (thumbnail && source.naturalWidth) thumbnail.disabled = false;
+    }
+    scope.querySelectorAll('[data-template-thumbnail] img').forEach(enableThumbnail);
+    scope.addEventListener('load', function (event) {
+        if (event.target instanceof HTMLImageElement) enableThumbnail(event.target);
+    }, true);
+    scope.addEventListener('click', function (event) {
+        var thumbnail = event.target.closest('[data-template-thumbnail]');
+        if (!thumbnail || thumbnail.disabled) return;
+        title.textContent = thumbnail.dataset.templateName;
+        image.alt = thumbnail.dataset.templateName + '的邮件缩略图';
+        image.hidden = true;
+        status.textContent = '正在加载缩略图…';
+        status.hidden = false;
+        image.src = thumbnail.dataset.templateThumbnail;
+        dialog.showModal();
+        content.scrollTop = 0;
+    });
+    image.addEventListener('load', function () {
+        image.hidden = false;
+        status.hidden = true;
+    });
+    image.addEventListener('error', function () {
+        status.textContent = '暂时无法加载大图，请稍后重试。';
+        status.hidden = false;
+    });
+    dialog.addEventListener('close', function () {
+        image.removeAttribute('src');
+    });
+}());

@@ -92,8 +92,8 @@
     function chartModel(days) {
         var model = {width:600, height:300, left:72, right:568, top:20, bottom:246};
         var definitions = [
-            {key:'emailSentCount', label:'发送', color:'#087453'},
-            {key:'emailDeliveredCount', label:'送达', color:'#247ea2'}
+            {key:'emailSentCount', label:'发送', color:'#1d4ed8'},
+            {key:'emailDeliveredCount', label:'送达', color:'#b45309', dash:'7 5'}
         ];
         var maximum = 0;
         days.forEach(function (day) {
@@ -180,7 +180,7 @@
         model.series.forEach(function (series) {
             series.segments.forEach(function (segment) {
                 var path = smoothPath(segment);
-                svgElement('path', {d:path, fill:'none', stroke:series.color, 'stroke-width':'3', 'vector-effect':'non-scaling-stroke', 'stroke-linejoin':'round'}, svg);
+                svgElement('path', {d:path, fill:'none', stroke:series.color, 'stroke-width':'3', 'stroke-dasharray':series.dash || 'none', 'vector-effect':'non-scaling-stroke', 'stroke-linejoin':'round'}, svg);
                 if (segment.length === 1) svgElement('circle', {cx:segment[0].x, cy:segment[0].y, r:'4', fill:series.color}, svg);
             });
         });

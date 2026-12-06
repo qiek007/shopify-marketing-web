@@ -20,7 +20,7 @@
   var lastRange = null;
   var requestVersion = 0;
   var ns = 'http://www.w3.org/2000/svg';
-  var colors = { sent: '#13805b', delivered: '#126f9b', opened: '#8d5ab0', clicked: '#b37b13', unsubscribed: '#bd4650', orders: '#697a91', shopify: '#bb7528', ga4: '#2a79b4' };
+  var colors = { sent: '#1d4ed8', delivered: '#b45309', opened: '#08756b', clicked: '#7041a4', unsubscribed: '#bd4650', orders: '#697a91', shopify: '#bb7528', ga4: '#2a79b4' };
   var integer = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   var compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
   var money = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -193,7 +193,7 @@
         return y(value, line.max, line.top, line.bottom);
       });
       if (path) element('path', { d: path, fill: 'none', stroke: colors[line.key],
-        'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
+        'stroke-width': 2.6, 'stroke-dasharray': line.key === 'delivered' ? '7 5' : 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
       line.values.forEach(function (value, i) {
         if (value !== null && line.values[i - 1] == null && line.values[i + 1] == null) {
           element('circle', { cx: x(i), cy: y(value, line.max, line.top, line.bottom), r: 4,

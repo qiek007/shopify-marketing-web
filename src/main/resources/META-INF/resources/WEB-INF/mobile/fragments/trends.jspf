@@ -13,8 +13,8 @@
   .mobile-trends-totals strong { margin-top:6px; color:#123e31; font-size:17px; }
   .mobile-trends-legend { display:flex; flex-wrap:wrap; gap:16px; margin:14px 0 4px; font-size:13px; color:#526b60; }
   .mobile-trends-legend span { display:flex; align-items:center; gap:6px; }
-  .mobile-trends-legend i { width:18px; height:3px; background:#087453; border-radius:2px; }
-  .mobile-trends-legend span:last-child i { background:#247ea2; }
+  .mobile-trends-legend i { width:18px; border-top:3px solid #1d4ed8; }
+  .mobile-trends-legend span:last-child i { border-top:3px dashed #b45309; }
   .mobile-trend-chart { position:relative; margin-top:8px; overflow:hidden; }
   .mobile-trend-chart svg { display:block; width:100%; height:auto; touch-action:pan-y; user-select:none; -webkit-user-select:none; }
   .mobile-trend-chart svg:focus-visible { outline:2px solid #087453; outline-offset:-2px; }
@@ -41,4 +41,4 @@
     <p class="mobile-trend-help" data-mobile-trend-help>点击或左右滑动曲线，查看对应日期明细</p>
   </div>
 </section>
-<script src="${ctx}/shopify/mobile/trends.js?v=20261109-hourly-today-default" defer></script>
+<script src="${ctx}/shopify/mobile/trends.js?v=20261204-send-delivery" defer></script>

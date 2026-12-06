@@ -4,7 +4,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>邮件模板 - Shopify 邮件营销</title><c:set var="ctx" value="${pageContext.request.contextPath}"/>
-<link rel="stylesheet" href="${ctx}/baseui/static/h-ui/css/H-ui.min.css"><link rel="stylesheet" href="${ctx}/baseui/static/h-ui.admin/css/H-ui.admin.css"><link rel="stylesheet" href="${ctx}/baseui/lib/font-awesome-4.7.0/css/font-awesome.min.css"><link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard.css?v=20261020-template-list-actions">
+<link rel="stylesheet" href="${ctx}/baseui/static/h-ui/css/H-ui.min.css"><link rel="stylesheet" href="${ctx}/baseui/static/h-ui.admin/css/H-ui.admin.css"><link rel="stylesheet" href="${ctx}/baseui/lib/font-awesome-4.7.0/css/font-awesome.min.css"><link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard.css?v=20261206-shop-thumbnail-800">
 </head><body class="shopify-console"><%@ include file="fragments/header.jspf" %><div class="console-layout"><%@ include file="fragments/navigation.jspf" %>
 <main class="console-main">
 <link rel="stylesheet" href="${ctx}/shopify/css/template-versions.css?v=20261029-versions">
@@ -21,12 +21,38 @@
 <%@ include file="fragments/template-preview.jspf" %>
 <section class="content-section spaced-section">
     <div class="section-heading"><div><h2>店铺模板</h2><p>使用可视化编辑器创建并管理当前店铺的邮件模板</p></div><div class="section-heading-actions"><span class="section-count"><c:out value="${templatePage.total}"/> 个</span><c:if test="${not empty selectedShop and canManageCampaigns}"><a class="primary-button" href="${ctx}/templates/editor?shop=${selectedShop}"><i class="fa fa-plus"></i><span>新建模板</span></a></c:if></div></div>
-<form class="filter-form list-filter-form" method="get" action="${ctx}/templates"><input type="hidden" name="shop" value="${selectedShop}"><input type="hidden" name="page" value="1"><label><span>模板名称</span><input type="text" name="name" value="<c:out value='${templateNameFilter}'/>" placeholder="支持模糊查询"></label><label><span>邮件主题</span><input type="text" name="subject" value="<c:out value='${templateSubjectFilter}'/>" placeholder="支持模糊查询"></label><label><span>更新时间从</span><input type="date" name="updatedFrom" value="<c:out value='${templateUpdatedFrom}'/>"></label><label><span>更新时间至</span><input type="date" name="updatedTo" value="<c:out value='${templateUpdatedTo}'/>"></label><div class="form-actions"><button class="action-button" type="submit"><i class="fa fa-search"></i>查询</button><a class="secondary-button clear-filter-button" href="${ctx}/templates?shop=${selectedShop}"><i class="fa fa-eraser"></i><span>清空条件</span></a></div></form>
+<form class="filter-form list-filter-form" method="get" action="${ctx}/templates"><input type="hidden" name="shop" value="${selectedShop}"><input type="hidden" name="page" value="1"><input type="hidden" name="size" value="${templatePage.pageSize}"><label><span>模板名称</span><input type="text" name="name" value="<c:out value='${templateNameFilter}'/>" placeholder="支持模糊查询"></label><label><span>邮件主题</span><input type="text" name="subject" value="<c:out value='${templateSubjectFilter}'/>" placeholder="支持模糊查询"></label><label><span>更新时间从</span><input type="date" name="updatedFrom" value="<c:out value='${templateUpdatedFrom}'/>"></label><label><span>更新时间至</span><input type="date" name="updatedTo" value="<c:out value='${templateUpdatedTo}'/>"></label><div class="form-actions"><button class="action-button" type="submit"><i class="fa fa-search"></i>查询</button><a class="secondary-button clear-filter-button" href="${ctx}/templates?shop=${selectedShop}&amp;size=${templatePage.pageSize}"><i class="fa fa-eraser"></i><span>清空条件</span></a></div></form>
     <c:choose>
         <c:when test="${empty selectedShop}"><div class="empty-state"><i class="fa fa-lock"></i><strong>没有可用店铺</strong><span>连接店铺或由店铺 Owner 授权后即可创建模板。</span></div></c:when>
         <c:when test="${empty templates}"><div class="empty-state"><i class="fa fa-file-text-o"></i><strong>还没有模板</strong><span>可先保存模板草稿，同步到通道后即可创建营销活动。</span></div></c:when>
-        <c:otherwise><div class="table-wrap"><table class="status-table template-list-table template-version-list"><thead><tr><th>名称</th><th>主题</th><th>同步状态</th><th>编辑状态</th><th>发布状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody>
+        <c:otherwise><div class="table-wrap"><table class="status-table template-list-table template-version-list"><thead><tr><th>缩略图</th><th>名称</th><th>主题</th><th>同步状态</th><th>编辑状态</th><th>发布状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody>
         <c:forEach items="${templates}" var="template"><tr>
+            <td class="template-list-thumbnail-cell">
+                <c:choose>
+                    <c:when test="${template.publishedAvailable and not empty template.contentHash}">
+                        <c:url var="shopSmallThumbnail" value="/templates/thumbnail">
+                            <c:param name="shop" value="${selectedShop}"/>
+                            <c:param name="templateId" value="${template.templateId}"/>
+                            <c:param name="contentHash" value="${template.contentHash}"/>
+                            <c:param name="width" value="100"/>
+                        </c:url>
+                        <c:url var="shopLargeThumbnail" value="/templates/thumbnail">
+                            <c:param name="shop" value="${selectedShop}"/>
+                            <c:param name="templateId" value="${template.templateId}"/>
+                            <c:param name="contentHash" value="${template.contentHash}"/>
+                            <c:param name="width" value="800"/>
+                        </c:url>
+                        <button class="template-thumbnail-button template-list-thumbnail" type="button" disabled
+                                data-template-thumbnail="<c:out value="${shopLargeThumbnail}"/>"
+                                data-template-name="<c:out value="${template.name}"/>"
+                                aria-label="查看<c:out value="${template.name}"/>已同步版本缩略图">
+                            <span>暂无缩略图</span>
+                            <img loading="lazy" width="100" alt="" src="<c:out value="${shopSmallThumbnail}"/>">
+                        </button>
+                    </c:when>
+                    <c:otherwise><span class="muted">未同步</span></c:otherwise>
+                </c:choose>
+            </td>
             <td><strong><c:out value="${template.name}"/></strong></td>
             <td class="template-subject-cell" title="<c:out value="${template.subject}"/>"><c:out value="${template.subject}"/></td>
             <c:url var="syncBindingsUrl" value="/templates/bindings"><c:param name="shop" value="${selectedShop}"/><c:param name="templateId" value="${template.templateId}"/></c:url>
@@ -43,7 +69,7 @@
         </tr></c:forEach>
         </tbody></table></div></c:otherwise>
     </c:choose>
-    <c:url var="templatePreviousUrl" value="/templates"><c:param name="shop" value="${selectedShop}"/><c:param name="page" value="${templatePage.page - 1}"/><c:param name="name" value="${templateNameFilter}"/><c:param name="subject" value="${templateSubjectFilter}"/><c:param name="updatedFrom" value="${templateUpdatedFrom}"/><c:param name="updatedTo" value="${templateUpdatedTo}"/></c:url><c:url var="templateNextUrl" value="/templates"><c:param name="shop" value="${selectedShop}"/><c:param name="page" value="${templatePage.page + 1}"/><c:param name="name" value="${templateNameFilter}"/><c:param name="subject" value="${templateSubjectFilter}"/><c:param name="updatedFrom" value="${templateUpdatedFrom}"/><c:param name="updatedTo" value="${templateUpdatedTo}"/></c:url><c:if test="${templatePage.totalPages gt 0}"><div class="pagination-bar"><c:if test="${templatePage.hasPrevious}"><a class="secondary-button" href="${templatePreviousUrl}"><i class="fa fa-angle-left"></i>上一页</a></c:if><span>共 <c:out value="${templatePage.total}"/> 个模板，每页 10 个，第 <c:out value="${templatePage.page}"/> / <c:out value="${templatePage.totalPages}"/> 页</span><c:if test="${templatePage.hasNext}"><a class="secondary-button" href="${templateNextUrl}">下一页<i class="fa fa-angle-right"></i></a></c:if></div></c:if>
+    <%@ include file="/WEB-INF/shared/template-pagination.jspf" %>
 </section>
 <script id="template-catalog-page-script">
 (function () {
@@ -98,6 +124,18 @@
     });
 }());
 </script>
-<script src="${ctx}/shopify/js/template-version-preview.js?v=20261030-visible-frame"></script><script src="${ctx}/shopify/js/template-sync-details.js?v=20261029-versions"></script>
+<dialog class="template-thumbnail-dialog" aria-labelledby="template-thumbnail-title" data-template-thumbnail-dialog>
+    <header class="template-thumbnail-heading">
+        <h2 id="template-thumbnail-title"></h2>
+        <form method="dialog">
+            <button type="submit" class="action-button" autofocus>关闭</button>
+        </form>
+    </header>
+    <div class="template-thumbnail-content">
+        <p data-template-thumbnail-status role="status"></p>
+        <img width="800" alt="" hidden>
+    </div>
+</dialog>
+<script src="${ctx}/shopify/js/template-version-preview.js?v=20261206-shop-thumbnail-800"></script><script src="${ctx}/shopify/js/template-sync-details.js?v=20261029-versions"></script>
 </main></div>
 </body></html>

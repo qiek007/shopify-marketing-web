@@ -312,7 +312,7 @@ class ThemeResourceParityTest {
 
         assertThat(imports).contains("dashboard.css?v=20261018-import-email-validation",
                 "customer-import-history-table");
-        assertThat(templates).contains("dashboard.css?v=20261020-template-list-actions",
+        assertThat(templates).contains("dashboard.css?v=20261206-shop-thumbnail-800",
                 "template-list-table", "template-subject-cell",
                 "template-list-actions");
         assertThat(styles).contains(
@@ -330,8 +330,8 @@ class ThemeResourceParityTest {
         String script = Files.readString(ROOT.resolve("shopify/js/reports-analytics.js"));
         String styles = Files.readString(ROOT.resolve("shopify/css/reports-analytics.css"));
 
-        assertThat(reports).contains("reports-analytics.css?v=20261125-custom-range",
-                "reports-analytics.js?v=20261015-chart-tooltip-follow", "data-report-chart-tooltip");
+        assertThat(reports).contains("reports-analytics.css?v=20261204-ledger-paging",
+                "reports-analytics.js?v=20261204-send-delivery", "data-report-chart-tooltip");
         assertThat(script).contains(
                 "function bindTooltip", "pointermove", "nearestPointIndex",
                 "邮件发送", "送达", "打开", "点击");
@@ -342,7 +342,7 @@ class ThemeResourceParityTest {
         String dashboard = Files.readString(ROOT.resolve("WEB-INF/shopify/dashboard.jsp"));
         String script = Files.readString(ROOT.resolve("shopify/js/dashboard-trend.js"));
 
-        assertThat(dashboard).contains("dashboard-trend.js?v=20261127-custom-range");
+        assertThat(dashboard).contains("dashboard-trend.js?v=20261204-send-delivery");
         assertThat(script).contains(
                 "event.clientY - visual.getBoundingClientRect().top + 14",
                 "visual.clientHeight - tooltip.offsetHeight - 8")
@@ -556,7 +556,9 @@ class ThemeResourceParityTest {
                     "class=\"filter-form list-filter-form\"", "name=\"name\"",
                     "name=\"subject\"", "name=\"updatedFrom\"", "name=\"updatedTo\"",
                     "${templateNameFilter}", "${templateSubjectFilter}",
-                    "<c:param name=\"updatedFrom\"", "<c:param name=\"updatedTo\"");
+                    "<%@ include file=\"/WEB-INF/shared/template-pagination.jspf\" %>");
+            assertThat(Files.readString(ROOT.resolve("WEB-INF/shared/template-pagination.jspf")))
+                    .contains("<c:param name=\"updatedFrom\"", "<c:param name=\"updatedTo\"");
             assertThat(automations).contains(
                     "class=\"filter-form list-filter-form automation-filter-form\"", "name=\"name\"",
                     "name=\"status\"", "name=\"triggerEvent\"",
@@ -623,7 +625,7 @@ class ThemeResourceParityTest {
             assertThat(templates)
                     .contains("template.status eq 'DISABLED' ? 'blocked'", "已禁用",
                             "copyFrom=${template.templateId}", "<span>复制</span>",
-                            "dashboard.css?v=20261020-template-list-actions")
+                            "dashboard.css?v=20261206-shop-thumbnail-800")
                     .doesNotContain("name=\"action\" value=\"disable\"",
                             "name=\"action\" value=\"delete\"");
             assertThat(styles).contains(

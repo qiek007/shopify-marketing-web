@@ -1,0 +1,48 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${templatePage.totalPages gt 0}">
+    <c:url var="templatePreviousUrl" value="/templates">
+        <c:param name="shop" value="${selectedShop}"/>
+        <c:param name="page" value="${templatePage.page - 1}"/>
+        <c:param name="size" value="${templatePage.pageSize}"/>
+        <c:param name="name" value="${templateNameFilter}"/>
+        <c:param name="subject" value="${templateSubjectFilter}"/>
+        <c:param name="updatedFrom" value="${templateUpdatedFrom}"/>
+        <c:param name="updatedTo" value="${templateUpdatedTo}"/>
+    </c:url>
+    <c:url var="templateNextUrl" value="/templates">
+        <c:param name="shop" value="${selectedShop}"/>
+        <c:param name="page" value="${templatePage.page + 1}"/>
+        <c:param name="size" value="${templatePage.pageSize}"/>
+        <c:param name="name" value="${templateNameFilter}"/>
+        <c:param name="subject" value="${templateSubjectFilter}"/>
+        <c:param name="updatedFrom" value="${templateUpdatedFrom}"/>
+        <c:param name="updatedTo" value="${templateUpdatedTo}"/>
+    </c:url>
+    <div class="pagination-bar">
+        <form method="get" action="${ctx}/templates" class="pagination-actions">
+            <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+            <input type="hidden" name="page" value="1">
+            <input type="hidden" name="name" value="<c:out value='${templateNameFilter}'/>">
+            <input type="hidden" name="subject" value="<c:out value='${templateSubjectFilter}'/>">
+            <input type="hidden" name="updatedFrom" value="<c:out value='${templateUpdatedFrom}'/>">
+            <input type="hidden" name="updatedTo" value="<c:out value='${templateUpdatedTo}'/>">
+            <label>每页
+                <select name="size" class="action-button" aria-label="每页显示行数" onchange="this.form.submit()">
+                    <option value="10"${templatePage.pageSize eq 10 ? ' selected' : ''}>10 行</option>
+                    <option value="20"${templatePage.pageSize eq 20 ? ' selected' : ''}>20 行</option>
+                    <option value="30"${templatePage.pageSize eq 30 ? ' selected' : ''}>30 行</option>
+                </select>
+            </label>
+            <noscript><button type="submit" class="action-button">应用</button></noscript>
+        </form>
+        <nav class="pagination-actions" aria-label="店铺模板分页">
+            <c:if test="${templatePage.hasPrevious}">
+                <a class="action-button" href="<c:out value='${templatePreviousUrl}'/>">上一页</a>
+            </c:if>
+            <span>共 <c:out value="${templatePage.total}"/> 个模板 · 第 <c:out value="${templatePage.page}"/> / <c:out value="${templatePage.totalPages}"/> 页</span>
+            <c:if test="${templatePage.hasNext}">
+                <a class="action-button" href="<c:out value='${templateNextUrl}'/>">下一页</a>
+            </c:if>
+        </nav>
+    </div>
+</c:if>

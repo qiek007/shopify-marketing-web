@@ -8,8 +8,8 @@
             orders: number('orders'), revenue: number('revenue'), ga4: number('ga4') };
     });
     var ns = 'http://www.w3.org/2000/svg';
-    var colors = { sent: '#172d3d', delivered: '#16845b', opened: '#3978a8',
-        clicked: '#d59035', revenue: '#d59035', ga4: '#73639a' };
+    var colors = { sent: '#1d4ed8', delivered: '#b45309', opened: '#08756b',
+        clicked: '#7041a4', revenue: '#d59035', ga4: '#73639a' };
 
     function element(name, attributes, text) {
         var node = document.createElementNS(ns, name);
@@ -73,7 +73,7 @@
     function line(svg, key, max, color) {
         if (!points.length) return;
         var path = points.map(function (point, index) { return (index ? 'L' : 'M') + x(index) + ' ' + y(point[key], max); }).join(' ');
-        svg.appendChild(element('path', { d: path, stroke: color, 'class': 'report-chart-path' }));
+        svg.appendChild(element('path', { d: path, stroke: color, 'stroke-dasharray': key === 'delivered' ? '7 5' : 'none', 'class': 'report-chart-path' }));
         points.forEach(function (point, index) {
             var circle = element('circle', { cx: x(index), cy: y(point[key], max), r: 3.7, fill: color, 'class': 'report-chart-point' });
             circle.appendChild(element('title', {}, point.label + ' · ' + point[key].toLocaleString()));
