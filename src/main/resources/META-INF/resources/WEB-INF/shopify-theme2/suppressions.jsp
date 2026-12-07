@@ -181,10 +181,13 @@
                 if (!emailDialog.open) emailDialog.showModal();
             });
             dialog.querySelector('[data-suppression-customer-close]').addEventListener('click', function () { dialog.close(); });
+            var suppressionListChanged = false;
+            dialog.addEventListener('customer-suppression-changed', function () { suppressionListChanged = true; });
             dialog.addEventListener('close', function () {
                 if (request) request.abort();
                 body.replaceChildren();
                 if (emailDialog.open) emailDialog.close();
+                if (suppressionListChanged) window.location.reload();
             });
             emailDialog.querySelector('[data-suppression-email-close]').addEventListener('click', function () { emailDialog.close(); });
             emailDialog.addEventListener('close', function () { emailFrame.src = 'about:blank'; });

@@ -1,5 +1,14 @@
 <%@ page pageEncoding="UTF-8" %>
 <span data-customer-suppression-value><c:choose><c:when test="${customerDetail.customer.suppressed}">是</c:when><c:otherwise>否</c:otherwise></c:choose></span>
+<div data-customer-suppression-reasons${customerDetail.customer.suppressed ? '' : ' hidden'}>
+    <small class="muted-text">抑制原因</small>
+    <div class="customer-detail-tags-list" role="list" aria-label="抑制原因" data-customer-suppression-reason-list>
+        <c:forEach items="${customerDetail.suppressionReasons}" var="reason">
+            <span class="status-pill neutral" role="listitem"><c:out value="${reason}"/></span>
+        </c:forEach>
+    </div>
+    <div class="muted-text" data-customer-suppression-reasons-unavailable${empty customerDetail.suppressionReasons ? '' : ' hidden'}>暂无可显示的抑制原因</div>
+</div>
 <c:if test="${canEditCustomerTags}">
     <c:url var="customerSuppressionUrl" value="/customers/detail/suppression">
         <c:param name="shop" value="${customerDetail.customer.shopDomain}"/>
@@ -8,7 +17,7 @@
           data-url="<c:out value='${customerSuppressionUrl}'/>"
           data-customer-id="<c:out value='${customerDetail.customer.sourceId}'/>"
           data-suppressed="${customerDetail.customer.suppressed eq true}">
-        <button type="submit" class="action-button"><c:choose><c:when test="${customerDetail.customer.suppressed}">解除手动抑制</c:when><c:otherwise>加入抑制名单</c:otherwise></c:choose></button>
+        <button type="submit" class="action-button"><c:choose><c:when test="${customerDetail.customer.suppressed}">解除全部邮件抑制</c:when><c:otherwise>加入抑制名单</c:otherwise></c:choose></button>
         <div data-suppression-status role="status" aria-live="polite"></div>
     </form>
     <dialog class="campaign-send-dialog customer-suppression-confirmation" data-suppression-confirm-dialog

@@ -17,6 +17,67 @@ function styles(source) { return [...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\
 function background(css, status) {
   return css.match(new RegExp(`\\[data-campaign-status="${status}"\\]\\s*\\{[^}]*background:\\s*(#[a-f0-9]+)`, 'i'))?.[1];
 }
+for (const root of roots.filter(root => root.module === 'shopify-marketing')) {
+  const editor = fs.readFileSync(path.join(root.dir, 'campaign-editor.jsp'), 'utf8')
+    .replace(/<%@ include file="\/WEB-INF\/shared\/(campaign-editor-options\.jspf)" %>/,
+      (_include, fragment) => fs.readFileSync(path.join(root.dir, '../shared', fragment), 'utf8'));
+
+  function optionsHarness(embedded, response, readyState = 'complete') {
+    const calls = [];
+    let ready;
+    const document = { readyState, addEventListener(event, listener) { if (event === 'DOMContentLoaded') ready = listener; } };
+    const request = transport => async (url, options) => {
+      calls.push({ transport, url: new URL(url, 'https://local.test'), accept: options.headers.Accept });
+      return response;
+    };
+    const window = readyState === 'loading' ? {} : { ShopifyEmbeddedRequests: { fetch: request('embedded') } };
+    const functions = ['api', 'requestTemplateOptions'].map(name => {
+      const match = editor.match(new RegExp('    (?:async )?function ' + name + '\\([^\\n]*\\) \\{[\\s\\S]*?\\n    \\}'));
+      return match?.[0] || '';
+    }).join('\n').replaceAll('${ctx}', '/shopify-marketing')
+      .replaceAll('${isShopifyEmbeddedViewer eq true}', String(embedded));
+    const templateSelect = { value: '' };
+    return {
+      calls, templateSelect,
+      ready() {
+        window.ShopifyEmbeddedRequests = { fetch: request('embedded') };
+        ready?.();
+      },
+      ...vm.runInNewContext(functions + '\n({ api, requestTemplateOptions: typeof requestTemplateOptions === "function" ? requestTemplateOptions : null });',
+        { window, document, fetch: request('standalone'), URLSearchParams, templateSelect, shop: 'demo.myshopify.com' })
+    };
+  }
+
+  test(root.label + ': embedded editor waits for the authenticated request helper', async () => {
+    const h = optionsHarness(true, Response.json([]), 'loading');
+    const pending = h.api('/templates/discounts', { shop: 'demo.myshopify.com', q: '新品' });
+    assert.equal(h.calls.length, 0, 'no request before the helper is ready');
+    h.ready();
+    assert.deepEqual(await pending, []);
+    assert.equal(h.calls[0].transport, 'embedded');
+    assert.equal(h.calls[0].url.searchParams.get('q'), '新品');
+  });
+
+  test(root.label + ': editor handles HTML responses and an empty template selection', async () => {
+    const h = optionsHarness(false, new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } }));
+    await assert.rejects(h.api('/templates/products', { shop: 'demo.myshopify.com' }), /加载活动选项失败/);
+    assert.equal(h.calls[0].transport, 'standalone');
+    assert.deepEqual(Object.keys(await h.requestTemplateOptions()), []);
+    assert.equal(h.calls.length, 1, 'empty template selection makes no template request');
+    h.templateSelect.value = 'tpl1';
+    await assert.rejects(h.requestTemplateOptions(), /加载活动选项失败/);
+    assert.equal(h.calls[1].url.searchParams.get('templateId'), 'tpl1');
+    assert.match(editor, /return requestTemplateOptions\(\)\s*\.then/);
+  });
+
+  test(root.label + ': an unavailable template shows the server validation message', async () => {
+    const message = '无法读取所选邮件模板，请刷新页面后重新选择。';
+    const h = optionsHarness(true, Response.json({ message }, { status: 400 }));
+    h.templateSelect.value = 'draft';
+    await assert.rejects(h.requestTemplateOptions(), error => error.message === message);
+    assert.equal(h.calls[0].transport, 'embedded');
+  });
+}
 function navigationHarness(script, campaign) {
   const docs = new Map(), events = new Map(), assigned = [], fetched = [];
   const location = new URL('http://local.test/workspace/dashboard?shop=demo');

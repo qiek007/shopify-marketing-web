@@ -256,6 +256,24 @@
         }
     });
 
+    function renderSuppressionReasons(root, suppressed, reasons) {
+        var section = root.querySelector('[data-customer-suppression-reasons]');
+        if (!section) return;
+        var list = section.querySelector('[data-customer-suppression-reason-list]');
+        var labels = suppressed && Array.isArray(reasons) ? reasons.filter(function (reason) {
+            return typeof reason === 'string' && reason.trim().length > 0;
+        }) : [];
+        list.replaceChildren(...labels.map(function (reason) {
+            var label = document.createElement('span');
+            label.className = 'status-pill neutral';
+            label.setAttribute('role', 'listitem');
+            label.textContent = reason;
+            return label;
+        }));
+        section.querySelector('[data-customer-suppression-reasons-unavailable]').hidden = labels.length > 0;
+        section.hidden = !suppressed;
+    }
+
     document.addEventListener('submit', async function (event) {
         var form = event.target.closest('[data-customer-suppression-form]');
         if (!form) return;
@@ -266,13 +284,13 @@
         var suppress = form.dataset.suppressed !== 'true';
         var dialog = form.parentElement.querySelector('[data-suppression-confirm-dialog]');
         if (!dialog || dialog.open) return;
-        var title = suppress ? '加入抑制名单' : '解除手动抑制';
+        var title = suppress ? '加入抑制名单' : '解除全部邮件抑制';
         dialog.querySelector('[data-suppression-confirm-title]').textContent = title;
         dialog.querySelector('[data-suppression-confirm-description]').textContent = suppress
             ? '加入后，后续冻结受众时会排除此客户。已冻结的受众名单保持原样。'
-            : '解除后，其他抑制记录仍然生效。';
+            : '此操作会解除该客户的全部有效邮件抑制记录。后续发送仍需满足订阅条件。';
         dialog.querySelector('[data-suppression-confirm-action]').textContent =
-            suppress ? '确认加入' : '确认解除';
+            suppress ? '确认加入' : '确认解除全部邮件抑制';
         dialog.returnValue = '';
         dialog.showModal();
         await new Promise(function (resolve) { dialog.addEventListener('close', resolve, { once: true }); });
@@ -285,7 +303,7 @@
             var response = await fetch(form.dataset.url, {
                 method: 'POST', credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ customerId: form.dataset.customerId, suppressed: suppress })
+                body: JSON.stringify({ customerId: form.dataset.customerId, suppressed: suppress, releaseAll: !suppress })
             });
             var data = await response.json().catch(function () { return {}; });
             if (!response.ok || typeof data.suppressed !== 'boolean') {
@@ -294,9 +312,10 @@
             }
             form.dataset.suppressed = String(data.suppressed);
             form.parentElement.querySelector('[data-customer-suppression-value]').textContent = data.suppressed ? '是' : '否';
-            button.textContent = data.suppressed ? '解除手动抑制' : '加入抑制名单';
+            renderSuppressionReasons(form.parentElement, data.suppressed, data.suppressionReasons);
+            button.textContent = data.suppressed ? '解除全部邮件抑制' : '加入抑制名单';
             status.textContent = suppress ? '已加入抑制名单。'
-                : data.suppressed ? '仍有其他抑制记录，客户仍在抑制名单中。' : '已移出抑制名单。';
+                : data.suppressed ? '该客户仍有有效邮件抑制记录。' : '已解除全部邮件抑制。';
             form.dispatchEvent(new CustomEvent('customer-suppression-changed', { bubbles: true }));
         } catch (error) {
             status.setAttribute('data-error', '');

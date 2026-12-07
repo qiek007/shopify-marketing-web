@@ -1,0 +1,17 @@
+<%@ page pageEncoding="UTF-8" %>
+<div class="customer-import-release" role="group" aria-labelledby="customer-import-release-title" aria-describedby="customer-import-release-description" data-import-release-all hidden>
+    <div class="customer-import-release-intro">
+        <h3 id="customer-import-release-title">解除全部邮件抑制</h3>
+        <p id="customer-import-release-description">仅处理本次成功导入的邮箱。将解除当前店铺内的退订、退信、投诉、人工抑制等邮件抑制。营销订阅状态按独立设置处理。</p>
+    </div>
+    <div class="customer-import-release-fields">
+        <label class="customer-import-release-reason">
+            <span>解除原因</span>
+            <input type="text" name="suppressionReleaseReason" maxlength="300" disabled>
+        </label>
+        <label class="customer-import-release-confirm">
+            <input type="checkbox" name="suppressionReleaseConfirm" value="RELEASE_ALL_SUPPRESSIONS" disabled>
+            <span>我确认解除这些邮箱的全部邮件抑制</span>
+        </label>
+    </div>
+</div>

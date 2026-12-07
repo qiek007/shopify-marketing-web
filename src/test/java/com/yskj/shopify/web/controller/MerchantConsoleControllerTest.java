@@ -590,8 +590,9 @@ class MerchantConsoleControllerTest {
         params.add("customerTag", "VIP");
         params.add("consentState", "SUBSCRIBED");
         params.add("validateEmails", "true");
-        params.add("suppressionAction", "RELEASE");
-        params.add("namesOnly", "true");
+        params.add("suppressionAction", "RELEASE_ALL");
+        params.add("suppressionReleaseConfirm", "RELEASE_ALL_SUPPRESSIONS");
+        params.add("suppressionReleaseReason", "已复核");
 
         String view = controller.uploadCustomers(
                 params, file, session(), new ExtendedModelMap(), new RedirectAttributesModelMap());
@@ -612,8 +613,9 @@ class MerchantConsoleControllerTest {
         verify(client).exchange(eq("customer-imports.upload-complete"), any(),
                 eq("demo.myshopify.com"), org.mockito.ArgumentMatchers.argThat(value ->
                         "SUBSCRIBED".equals(value.getString("consentState"))
-                                && "RELEASE".equals(value.getString("suppressionAction"))
-                                && value.getBooleanValue("namesOnly")
+                                && "RELEASE_ALL".equals(value.getString("suppressionAction"))
+                                && "RELEASE_ALL_SUPPRESSIONS".equals(value.getString("suppressionReleaseConfirm"))
+                                && "已复核".equals(value.getString("suppressionReleaseReason"))
                                 && value.getBooleanValue("validateEmails")), eq(null));
         verify(store).delete("2026/09/staged.csv");
     }

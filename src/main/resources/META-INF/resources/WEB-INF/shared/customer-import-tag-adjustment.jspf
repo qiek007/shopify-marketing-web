@@ -1,0 +1,52 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${canManageCustomers}">
+    <dialog class="import-tag-adjustment-dialog" data-import-tag-adjustment-dialog
+            data-shop="<c:out value='${selectedShop}'/>"
+            data-preview-url="${ctx}/customers/imports/tag-adjustments/preview"
+            data-tasks-url="${ctx}/customers/imports/tag-adjustments"
+            data-tags-url="${ctx}/customers/tags/options"
+            aria-labelledby="import-tag-adjustment-title">
+        <header class="import-tag-adjustment-header">
+            <div>
+                <h2 id="import-tag-adjustment-title">调整导入批次标签</h2>
+                <p data-adjustment-batch></p>
+            </div>
+            <button class="action-button" type="button" data-adjustment-close>关闭</button>
+        </header>
+        <div class="import-tag-adjustment-body">
+            <p>本次操作仅针对这个批次成功导入的客户。请先预览匹配人数和预计变更人数。</p>
+            <form data-import-tag-adjustment-form>
+                <div class="import-tag-adjustment-fields">
+                    <label>
+                        <span>操作</span>
+                        <select name="action">
+                            <option value="ADD">添加标签</option>
+                            <option value="REMOVE">移除标签</option>
+                        </select>
+                    </label>
+                    <label>
+                        <span>客户标签</span>
+                        <input name="tag" type="text" list="import-adjustment-tags" maxlength="100"
+                               required autocomplete="off" placeholder="选择或输入标签">
+                        <datalist id="import-adjustment-tags"></datalist>
+                    </label>
+                </div>
+                <dl class="import-tag-adjustment-summary" data-adjustment-preview-summary hidden>
+                    <div><dt>成功导入行数</dt><dd data-preview-successful></dd></div>
+                    <div><dt>匹配客户</dt><dd data-preview-matched></dd></div>
+                    <div><dt>预计变更</dt><dd data-preview-changed></dd></div>
+                </dl>
+                <p class="import-tag-adjustment-status" data-adjustment-status role="status"></p>
+                <div class="import-tag-adjustment-actions">
+                    <button type="submit" class="action-button">预览影响</button>
+                    <button type="button" class="primary-button compact" data-adjustment-confirm disabled>确认调整</button>
+                </div>
+            </form>
+            <section class="import-tag-adjustment-history" aria-labelledby="import-tag-adjustment-history-title">
+                <h3 id="import-tag-adjustment-history-title">最近标签调整</h3>
+                <p data-adjustment-history-status role="status"></p>
+                <ol data-adjustment-history class="import-tag-adjustment-task-list"></ol>
+            </section>
+        </div>
+    </dialog>
+</c:if>
