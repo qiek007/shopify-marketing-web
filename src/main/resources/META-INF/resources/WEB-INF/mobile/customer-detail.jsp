@@ -12,7 +12,19 @@
         <p class="mc-meta">地区语言：<c:out value="${customerDetail.locale}" default="—"/> · 购买频次：<c:out value="${customerDetail.frequency}" default="0"/> · RFM 消费额：<c:out value="${customerDetail.monetary}" default="—"/></p>
         <p class="mc-meta">来源：<c:choose><c:when test="${customerDetail.customer.sourceType eq 'IMPORTED'}">文件导入</c:when><c:otherwise>Shopify · <c:out value="${customerDetail.stateLabel}"/></c:otherwise></c:choose></p>
     </section>
-    <details class="mc-section"><summary>最近订单（最多 100 笔） · 已展示 <c:out value="${customerDetail.orders.size()}" default="0"/> 笔</summary><c:choose><c:when test="${empty customerDetail.orders}"><p>暂无成交订单。</p></c:when><c:otherwise><c:forEach items="${customerDetail.orders}" var="order"><article class="mc-order"><strong><c:out value="${order.orderName}"/></strong><p><c:out value="${order.currency}"/> <c:out value="${order.totalPrice}"/> · 商品 <c:out value="${order.totalQuantity}"/> 件</p><p class="mc-meta">财务：<c:out value="${order.financialStatus}"/> · 履约：<c:out value="${order.fulfillmentStatus}"/> · 优惠：<c:out value="${order.totalDiscounts}"/></p><time class="mc-meta" data-browser-time="<c:out value='${order.processedAt}'/>" datetime="<c:out value='${order.processedAt}'/>"><c:out value="${order.processedAt}"/></time></article></c:forEach></c:otherwise></c:choose></details>
+    <c:set var="customerOrdersMobile" value="${true}"/>
+    <c:set var="customerOrderRows" value="${customerDetail.orderHistory == null ? customerDetail.orders : customerDetail.orderHistory}"/>
+    <details class="mc-section">
+        <summary>最近订单（最多 100 笔）</summary>
+        <%@ include file="/WEB-INF/shared/customer-order-history.jspf" %>
+    </details>
+    <c:if test="${not empty customerDetail.otherOrderHistory}">
+        <details class="mc-section">
+            <summary>测试订单与待核实记录</summary>
+            <c:set var="customerOrderRows" value="${customerDetail.otherOrderHistory}"/>
+            <%@ include file="/WEB-INF/shared/customer-order-history.jspf" %>
+        </details>
+    </c:if>
     <section class="mc-section"><h2>客户行为时间线</h2>
         <form id="mobile-customer-timeline-filter" class="mc-form" method="get" action="${ctx}/mobile/customers/detail">
             <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>"><input type="hidden" name="customerId" value="<c:out value='${customerDetail.customer.sourceId}'/>">

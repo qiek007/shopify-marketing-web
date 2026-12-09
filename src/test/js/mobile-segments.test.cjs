@@ -2,9 +2,41 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 let segment;
 try { segment = require('../../main/resources/META-INF/resources/shopify/mobile/segments.js'); }
 catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error; }
+
+test('fixed segment dropdowns clear unsupported stored values and preserve known options', () => {
+  const script = fs.readFileSync(path.resolve(__dirname,
+    '../../main/resources/META-INF/resources/shopify/js/segment-rule-controls.js'), 'utf8');
+  function render(fieldName, stored) {
+    const field = {value:fieldName};
+    const operator = {value:'EQ', options:[{value:'EQ',dataset:{}},{value:'NE',dataset:{}}],
+      replaceChildren(...options){this.options=options;}};
+    const value = {value:stored, required:true, removeAttribute(){}, classList:{toggle(){}}};
+    const select = {options:[], setAttribute(){}, addEventListener(){},
+      replaceChildren(...options){this.options=options;}, add(option){this.options.push(option);}};
+    value.insertAdjacentElement=()=>{};
+    const document = {createElement:tag=>tag==='select'?select:{dataset:{}, style:{}, appendChild(){}}};
+    const row = {dataset:{}, querySelector:key=>({
+      'select[name="fields"]':field, 'select[name="operators"]':operator, 'input[name="values"]':value
+    })[key]};
+    const window = {};
+    vm.runInNewContext(script,{window, document, Option: function (label,key) {this.label=label;this.value=key;}});
+    window.SegmentRuleControls.sync(row);
+    return {value,select};
+  }
+
+  const invalid = render('CONSENT_STATE','former-value@example.invalid');
+  assert.equal(invalid.value.value,'');
+  assert.equal(invalid.select.value,'');
+  assert.equal(invalid.select.required,true);
+  assert.deepEqual(Array.from(invalid.select.options, option=>option.value),['','SUBSCRIBED','NOT_SUBSCRIBED','UNSUBSCRIBED']);
+  const known = render('ACCOUNT_STATE',' enabled ');
+  assert.equal(known.value.value,'ENABLED');
+  assert.equal(known.select.value,'ENABLED');
+});
 
 test('rule controls explain minimum groups and conditions and enforce the twenty rule limit', () => {
   function group(count) {

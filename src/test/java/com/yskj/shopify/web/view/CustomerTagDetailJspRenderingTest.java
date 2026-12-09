@@ -33,13 +33,24 @@ class CustomerTagDetailJspRenderingTest {
                 var customer = Map.of("sourceId", "customer-1", "shopDomain", "test.example",
                         "sourceType", editable ? "SHOPIFY" : "IMPORTED", "consentState", "SUBSCRIBED",
                         "suppressed", false, "tags", List.of("VIP", "常客 <春季>"));
+                var normalOrder = Map.of("orderName", "#1001", "financialStatus", "PAID");
+                var testOrder = Map.of("orderName", "#1002", "historyClassification", "TEST");
+                var unverifiedOrder = Map.of("orderName", "#1003", "historyClassification", "UNVERIFIED");
+                var giftCardOrder = Map.of("orderName", "#1004", "giftCardOnly", true,
+                        "currency", "USD", "totalPrice", "23.7500");
+                request.setAttribute("selectedShop", "test.example");
+                String theme = "shopify-theme2".equals(request.getParameter("theme")) ? "shopify-theme2" : "shopify";
+                if ("orders".equals(request.getParameter("view"))) {
+                    request.setAttribute("orders", Map.of("items", List.of(normalOrder, giftCardOrder)));
+                    request.getRequestDispatcher("/WEB-INF/" + theme + "/orders.jsp").forward(request, response);
+                    return;
+                }
                 request.setAttribute("customerDetail", editable
                         ? Map.of("customer", customer, "createdAt", "2026-11-20T02:03:04Z",
-                                "updatedAt", "2026-11-25T01:02:03Z")
-                        : Map.of("customer", customer));
-                request.setAttribute("selectedShop", "test.example");
+                                 "updatedAt", "2026-11-25T01:02:03Z", "orderHistory", List.of(normalOrder, giftCardOrder),
+                                 "otherOrderHistory", List.of(testOrder, unverifiedOrder))
+                         : Map.of("customer", customer, "orders", List.of(normalOrder)));
                 request.setAttribute("canEditCustomerTags", Boolean.valueOf(request.getParameter("editable")));
-                String theme = "shopify-theme2".equals(request.getParameter("theme")) ? "shopify-theme2" : "shopify";
                 request.getRequestDispatcher("/WEB-INF/" + theme + "/fragments/campaign-customer-detail.jsp")
                         .forward(request, response);
             }
@@ -49,6 +60,17 @@ class CustomerTagDetailJspRenderingTest {
             tomcat.start();
             var client = HttpClient.newHttpClient();
             for (String theme : List.of("shopify", "shopify-theme2")) {
+                String orderUrl = "http://127.0.0.1:" + tomcat.getConnector().getLocalPort()
+                        + "/web/fixture?theme=" + theme + "&view=orders";
+                var orderResponse = client.send(HttpRequest.newBuilder(URI.create(orderUrl)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                assertThat(orderResponse.statusCode()).isEqualTo(200);
+                var transactions = Jsoup.parse(orderResponse.body()).select("table.status-table tbody tr");
+                assertThat(transactions).hasSize(2);
+                assertThat(transactions.get(0).text()).doesNotContain("纯礼品卡订单");
+                assertThat(transactions.get(1).text()).contains("#1004", "纯礼品卡订单", "USD 23.7500");
+                assertThat(transactions.get(1).select(".status-pill.gift-card-order").eachText())
+                        .containsExactly("纯礼品卡订单");
                 for (boolean editable : List.of(true, false)) {
                     String url = "http://127.0.0.1:" + tomcat.getConnector().getLocalPort()
                             + "/web/fixture?theme=" + theme + "&editable=" + editable;
@@ -62,6 +84,23 @@ class CustomerTagDetailJspRenderingTest {
                     assertThat(root.select("[data-remove-customer-tag]")).hasSize(editable ? 2 : 0);
                     assertThat(root.select("[data-customer-tag-search][role=combobox]")).hasSize(editable ? 1 : 0);
                     var page = Jsoup.parse(response.body());
+                    var orderSection = page.selectFirst("section.campaign-customer-section:has(h3:matchesOwn(^订单记录$))");
+                    var defaultOrders = orderSection.select("table").first().select("tbody tr");
+                    assertThat(defaultOrders.select("td:first-child").eachText())
+                            .containsExactlyElementsOf(editable ? List.of("#1001", "#1004 纯礼品卡订单") : List.of("#1001"));
+                    if (editable) {
+                        assertThat(defaultOrders.last().select("td").get(5).text()).isEqualTo("USD 23.7500");
+                        assertThat(defaultOrders.last().select(".status-pill.gift-card-order").eachText())
+                                .containsExactly("纯礼品卡订单");
+                    }
+                    var otherOrders = orderSection.selectFirst("details");
+                    if (editable) {
+                        assertThat(otherOrders.hasAttr("open")).isFalse();
+                        assertThat(otherOrders.select("tbody td:first-child").eachText())
+                                .containsExactly("#1002 测试订单", "#1003 订单类型待核实");
+                    } else {
+                        assertThat(otherOrders).isNull();
+                    }
                     assertThat(page.selectFirst(".campaign-customer-facts").children()).hasSize(8);
                     var created = page.selectFirst("dt:matchesOwn(^创建时间$)").nextElementSibling();
                     var updated = page.selectFirst("dt:matchesOwn(^更新时间$)").nextElementSibling();

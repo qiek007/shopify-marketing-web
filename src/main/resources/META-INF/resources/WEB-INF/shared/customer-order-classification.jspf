@@ -1,0 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${order.historyClassification eq 'TEST'}"><span class="cell-note">测试订单</span></c:if>
+<c:if test="${order.historyClassification eq 'UNVERIFIED'}"><span class="status-pill unverified-order">订单类型待核实</span></c:if>
+<c:if test="${order.giftCardOnly}"><span class="status-pill gift-card-order" title="礼品卡购买金额单独保留在订单明细中">纯礼品卡订单</span></c:if>

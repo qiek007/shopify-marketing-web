@@ -311,6 +311,7 @@ body.shopify-console [hidden] { display: none !important; }
 .clear-filter-button { display: inline-flex; box-sizing: border-box; height: 34px; min-height: 34px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border: 1px solid #aebbc7; border-radius: 4px; background: #f4f7f6; color: #263746; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .clear-filter-button:hover, .clear-filter-button:focus-visible { border-color: #2b7a5d; background: #edf7f2; color: #185b43; text-decoration: none; }
 .status-pill.neutral { color: #34516e; background: #e8eff5; }
+.status-pill.gift-card-order, .status-pill.unverified-order { margin-inline-start: 4px; border: 1px solid #dda74b; background: #fff1cc; color: #754200; font-weight: 700; white-space: nowrap; }
 .status-pill.blocked { color: #963c3c; background: #f9e5e5; }
 .filter-heading { gap: 16px; }
 .search-form { display: flex; align-items: center; gap: 8px; }

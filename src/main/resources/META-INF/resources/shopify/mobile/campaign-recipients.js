@@ -48,6 +48,7 @@
         var navigation = win.performance && win.performance.getEntriesByType ? win.performance.getEntriesByType('navigation')[0] : null;
         var restoreScroll = navigation && navigation.type === 'back_forward' && saved && Number.isFinite(saved.scroll);
         var generation = 0, controller = null, applied = null, currentPage = 1;
+        var inFlight = null;
         function readFilters() {
             return normalizeFilters({q:form.elements.q.value,provider:form.elements.provider.value,lifecycle:form.elements.lifecycle.value});
         }
@@ -67,6 +68,8 @@
             var interactive = applied !== null;
             page = pageNumber(page);
             if (page > 1 && applied && JSON.stringify(filters) !== JSON.stringify(applied)) page = 1;
+            var url = requestUrl(root.dataset.url,win.location.origin,root.dataset.shop,root.dataset.campaign,filters,page);
+            if (inFlight && inFlight.url === url) return inFlight.promise;
             var version = ++generation;
             if (controller) controller.abort();
             controller = win.AbortController ? new win.AbortController() : null;
@@ -74,7 +77,7 @@
             status.textContent = '正在读取收件人明细…';
             var options = {credentials:'same-origin',cache:'no-store',headers:{Accept:'text/html'}};
             if (controller) options.signal = controller.signal;
-            return win.fetch(requestUrl(root.dataset.url,win.location.origin,root.dataset.shop,root.dataset.campaign,filters,page),options)
+            var promise = win.fetch(url,options)
                 .then(function (response) {
                     if (version !== generation) return null;
                     var message;
@@ -112,7 +115,14 @@
                     status.textContent = error && error.recipientMessage ? error.message : '明细读取失败，请点击“查询”重试。';
                     if (applied) status.textContent += ' 下方保留上一次成功查询的结果。';
                     if (interactive) reveal(status);
-                }).finally(function () { if (version === generation) host.removeAttribute('aria-busy'); });
+                }).finally(function () {
+                    if (version === generation) {
+                        inFlight = null;
+                        host.removeAttribute('aria-busy');
+                    }
+                });
+            inFlight = {url:url,promise:promise};
+            return promise;
         }
         form.addEventListener('submit',function (event) { event.preventDefault(); load(1); });
         if (clear) clear.addEventListener('click',function () {

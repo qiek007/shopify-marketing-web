@@ -79,7 +79,8 @@
         var select = createValueSelect(value, dictionary.label);
         var normalized = value.value.trim().toUpperCase();
         var known = dictionary.options.some(function (option) { return option[0] === normalized; });
-        renderValueOptions(select, known ? normalized : value.value, dictionary.options, '请选择' + dictionary.label);
+        value.value = known ? normalized : '';
+        renderValueOptions(select, value.value, dictionary.options, '请选择' + dictionary.label);
     }
 
     function fetchShopOptions(form, endpoint, query) {

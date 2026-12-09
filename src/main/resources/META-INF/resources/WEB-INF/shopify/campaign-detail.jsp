@@ -422,9 +422,9 @@
         </dialog>
         </c:if>
         <dialog id="campaign-customer-dialog" class="campaign-customer-dialog"
-                aria-label="客户详情">
+                aria-labelledby="campaign-customer-heading">
             <header class="campaign-customer-dialog-heading">
-                <div><p class="eyebrow">收件人执行明细</p></div>
+                <h2 id="campaign-customer-heading">客户详情</h2>
                 <button class="icon-button dialog-close-button" type="button"
                         data-campaign-customer-close title="关闭客户详情" aria-label="关闭客户详情">
                     <i class="fa fa-times" aria-hidden="true"></i>
@@ -998,31 +998,42 @@
 
         function loadRecipients(page) {
             if (!recipientForm || !recipientHost) return;
-            if (recipientRequest) recipientRequest.abort();
-            recipientRequest = new AbortController();
             var params = new URLSearchParams(new FormData(recipientForm));
             params.set('page', page || '1');
+            var url = recipientForm.action + '?' + params.toString();
+            if (recipientRequest && recipientRequest.url === url) return;
+            if (recipientRequest) recipientRequest.controller.abort();
+            var request = {url: url, controller: new AbortController()};
+            recipientRequest = request;
+            markRecipientExportUnqueried();
             recipientHost.setAttribute('aria-busy', 'true');
             recipientHost.innerHTML = '<div class="async-loading campaign-recipient-loading"><i class="fa fa-spinner fa-spin"></i><strong>正在加载执行明细</strong></div>';
-            fetch(recipientForm.action + '?' + params.toString(), {
-                credentials: 'same-origin', signal: recipientRequest.signal,
+            fetch(url, {
+                credentials: 'same-origin', signal: request.controller.signal,
                 headers: { Accept: 'text/html' }
             }).then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.text();
             }).then(function (html) {
+                if (recipientRequest !== request) return;
                 recipientHost.innerHTML = html;
-                if (recipientHost.querySelector('[data-campaign-recipient-syncing], [data-campaign-recipient-incomplete]')) {
+                var currentParams = new URLSearchParams(new FormData(recipientForm));
+                currentParams.set('page', page || '1');
+                if (currentParams.toString() !== params.toString()
+                        || recipientHost.querySelector('[data-campaign-recipient-syncing], [data-campaign-recipient-incomplete]')) {
                     markRecipientExportUnqueried();
                 } else {
                     markRecipientExportQueried();
                 }
             }).catch(function (error) {
-                if (error.name === 'AbortError') return;
+                if (recipientRequest !== request || error.name === 'AbortError') return;
                 markRecipientExportUnqueried();
                 recipientHost.innerHTML = '<div class="empty-state compact"><i class="fa fa-exclamation-circle"></i><strong>执行明细加载失败</strong><span>请稍后重新查询</span></div>';
             }).finally(function () {
-                recipientHost.removeAttribute('aria-busy');
+                if (recipientRequest === request) {
+                    recipientRequest = null;
+                    recipientHost.removeAttribute('aria-busy');
+                }
             });
         }
 

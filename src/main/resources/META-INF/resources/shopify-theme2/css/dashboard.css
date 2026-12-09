@@ -272,6 +272,7 @@ body.shopify-console {
 .action-button:focus-visible { outline: 2px solid #2b7a5d; outline-offset: 2px; }
 .action-button:disabled { cursor: wait; opacity: .6; }
 .status-pill.neutral { color: #34516e; background: #e8eff5; }
+.status-pill.gift-card-order, .status-pill.unverified-order { margin-inline-start: 4px; border: 1px solid #dda74b; background: #fff1cc; color: #754200; font-weight: 700; white-space: nowrap; }
 .status-pill.blocked { color: #963c3c; background: #f9e5e5; }
 .filter-heading { gap: 16px; }
 .search-form { display: flex; align-items: center; gap: 8px; }

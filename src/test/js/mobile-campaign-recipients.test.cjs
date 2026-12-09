@@ -69,9 +69,24 @@ test('a stale recipient reply or failure cannot replace the latest query', async
   second.resolve(f.reply(1,'new'));await flush();first.resolve(f.reply(1,'old'));await flush();
   assert.equal(f.host.children[0].tag,'new');
   f.form.listeners.submit({preventDefault(){}});const oldError=f.pending.shift();
+  f.form.elements.q.value='latest';
   f.form.listeners.submit({preventDefault(){}});f.pending.shift().resolve(f.reply(1,'latest'));await flush();
   oldError.reject(Error('late error'));await flush();
   assert.equal(f.host.children[0].tag,'latest');assert.doesNotMatch(f.status.textContent,/失败/);
+});
+
+test('identical recipient requests share the in-flight query and can refresh after it finishes', async () => {
+  const f=fixture(), recipient=api().install(f.win,f.root);
+  const first=recipient.load(1);
+  assert.equal(recipient.load(1),first);
+  assert.equal(f.requests.length,1);
+  f.pending.shift().resolve(f.reply(1,'first'));
+  await first;
+  const refreshed=recipient.load(1);
+  assert.equal(f.requests.length,2);
+  f.pending.shift().resolve(f.reply(1,'refreshed'));
+  await refreshed;
+  assert.equal(f.host.children[0].tag,'refreshed');
 });
 
 test('recipient failures show actionable messages and the query can be retried', async () => {

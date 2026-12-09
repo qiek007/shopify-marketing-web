@@ -57,7 +57,7 @@
         <template id="segment-group-template"><section class="segment-rule-group" data-group-id="__GROUP_ID__"><header><div><strong>条件组</strong><span>组内关系</span></div><input type="hidden" name="groupIds" value="__GROUP_ID__"><button class="secondary-button add-group-rule" type="button" <c:if test="${not canManageCampaigns}">disabled hidden</c:if>><i class="fa fa-plus"></i>组内添加条件</button><select name="groupMatchModes" aria-label="组内关系"><option value="ALL" selected>全部满足（且）</option><option value="ANY">任一满足（或）</option></select><button class="icon-button remove-group" type="button" <c:if test="${not canManageCampaigns}">disabled hidden</c:if> title="删除条件组"><i class="fa fa-times"></i></button></header><div class="segment-group-rules"></div></section></template>
 <script src="${ctx}/shopify/js/customer-timeline.js?v=20261105-shanghai1"></script>
 <script src="${ctx}/shopify/js/segment-behavior-metric.js?v=20261011-p3"></script>
-<script src="${ctx}/shopify/js/segment-rule-controls.js?v=20261128-locale"></script>
+<script src="${ctx}/shopify/js/segment-rule-controls.js?v=20261209-dictionary"></script>
 <script>
 (function () {
     var groups = document.getElementById('segment-groups');
