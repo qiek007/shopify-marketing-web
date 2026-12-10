@@ -32,7 +32,10 @@ class CampaignDraftAudienceJspRenderingTest {
                 editor.put("templateId","template-1");
                 editor.put("utmSource","newsletter");
                 if ("false".equals(req.getParameter("utmEnabled"))) editor.put("utmEnabled", false);
-                if (!"old".equals(req.getParameter("model"))) editor.put("segmentIds",List.of("seg-a","deleted"));
+                if (!"old".equals(req.getParameter("model"))) {
+                    editor.put("segmentIds",List.of("seg-a","deleted"));
+                    editor.put("excludeSegmentIds",List.of("seg-b","removed-exclusion"));
+                }
                 req.setAttribute("editorCampaign",editor);
                 req.setAttribute("logineduser",Map.of("lastName","测试用户","domainid","tenant","id","user"));
                 req.setAttribute("selectedShop","store.example");
@@ -68,12 +71,19 @@ class CampaignDraftAudienceJspRenderingTest {
                 assertThat(draft.select("input[name=segmentIds]").eachAttr("value")).contains("seg-b");
                 assertThat(draft.select("#campaign-segment-multi").text()).contains("原分群已失效");
                 assertThat(draft.select("input[name=includeTags][checked]").eachAttr("value")).containsExactly("VIP");
+                assertThat(draft.select("#campaign-audience-exclusions input[name=excludeTags][checked]").eachAttr("value"))
+                        .containsExactly("Blocked");
+                assertThat(draft.select("#campaign-audience-exclusions input[name=excludeSegmentIds][checked]").eachAttr("value"))
+                        .containsExactly("seg-b", "removed-exclusion");
+                assertThat(draft.select("#campaign-audience-exclusions input[name=includeTags], #campaign-audience-exclusions input[name=segmentIds]"))
+                        .isEmpty();
                 assertThat(draft.select("[data-draft-preview-open]").attr("type")).isEqualTo("button");
                 assertThat(draft.select("[data-draft-preview-open]").text()).as(theme).isEqualTo("预览受众");
                 var previewButton = draft.selectFirst(".campaign-audience-relation-options > [data-draft-preview-open]");
                 assertThat(previewButton).as(theme).isNotNull();
                 assertThat(previewButton.previousElementSibling().select("input[name=segmentTagRelation]").val()).isEqualTo("OR");
                 assertThat(draft.select("[data-draft-audience-preview][hidden]")).hasSize(1);
+                assertThat(draft.select("[data-draft-preview-count-retry][hidden]").text()).isEqualTo("重试总数");
                 assertThat(draft.select(".draft-preview-table th").eachText()).as(theme)
                         .containsExactly("客户", "邮箱", "订阅状态", "来源");
                 assertThat(draft.select("[data-draft-preview-prev], [data-draft-preview-next]").eachText()).as(theme)

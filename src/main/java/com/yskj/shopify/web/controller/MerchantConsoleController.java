@@ -42,7 +42,7 @@ public class MerchantConsoleController {
 
     private static final Set<String> ARRAY_PARAMETERS = Set.of(
             "fields", "operators", "values",
-            "groupIds", "groupMatchModes", "ruleGroupIds", "segmentIds");
+            "groupIds", "groupMatchModes", "ruleGroupIds", "segmentIds", "excludeSegmentIds");
 
     private final MerchantWebFacadeClient client;
     private final RemotePageSupport support;
@@ -781,7 +781,8 @@ public class MerchantConsoleController {
     @PostMapping("/campaigns")
     public String saveCampaign(@RequestParam MultiValueMap<String, String> params,
                                HttpSession session, Model model, RedirectAttributes redirect) {
-        return view("campaigns.save", params, session, model, redirect);
+        String operation = usesGlobalAudienceExclusions(params) ? "campaigns.save-audience-v2" : "campaigns.save";
+        return view(operation, params, session, model, redirect);
     }
 
     @PostMapping("/campaigns/test-send")
@@ -945,7 +946,13 @@ public class MerchantConsoleController {
 
     @PostMapping(value = "/campaigns/editor/audience-preview", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> draftAudiencePreview(@RequestParam MultiValueMap<String,String> params,HttpSession session) {
-        return audiencePreviewBody("campaigns.draft-audience-preview",params,session);
+        String operation = usesGlobalAudienceExclusions(params)
+                ? "campaigns.draft-audience-preview-v2" : "campaigns.draft-audience-preview";
+        return audiencePreviewBody(operation,params,session);
+    }
+
+    private boolean usesGlobalAudienceExclusions(MultiValueMap<String, String> params) {
+        return "2".equals(params.getFirst("audienceRuleVersion")) || params.containsKey("excludeSegmentIds");
     }
 
     private ResponseEntity<?> audiencePreviewBody(String operation, MultiValueMap<String,String> params,HttpSession session) {

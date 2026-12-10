@@ -222,7 +222,12 @@
         </section>
 
         <section class="campaign-policy-strip" aria-label="当前活动发送设置">
-            <div><i class="fa fa-filter"></i><span>客户分群</span><strong><c:out value="${campaignDetail.segmentName}"/></strong><c:if test="${campaignDetail.audienceSource eq 'SEGMENT_AND_TAGS' and not empty campaignDetail.segmentTagRelation}"><small style="grid-column:2"><c:out value="${campaignDetail.audienceSourceDisplayName}"/></small></c:if></div>
+            <div><i class="fa fa-filter"></i><span>目标受众</span><strong><c:out value="${campaignDetail.audienceSourceDisplayName}"/></strong>
+                <c:if test="${campaignDetail.hasSegmentAudience}"><small style="grid-column:2">分群：<c:out value="${campaignDetail.segmentName}"/></small></c:if>
+                <c:if test="${campaignDetail.hasIncludeTags}"><small style="grid-column:2">包含（<c:out value="${campaignDetail.includeTagModeDisplayName}"/>）：<c:out value="${campaignDetail.includeTagsDisplayName}"/></small></c:if>
+                <c:if test="${campaignDetail.hasExcludeTags}"><small style="grid-column:2">排除标签：<c:out value="${campaignDetail.excludeTagsDisplayName}"/></small></c:if>
+                <c:if test="${not empty campaignDetail.excludeSegmentsDisplayName}"><small style="grid-column:2">排除分群：<c:out value="${campaignDetail.excludeSegmentsDisplayName}"/></small></c:if>
+            </div>
             <div><i class="fa fa-file-text-o"></i><span>邮件模板</span><strong><c:out value="${campaignDetail.templateName}"/></strong></div>
             <div><i class="fa fa-envelope-o"></i><span>发送通道</span><strong><c:forEach items="${campaignDetail.providers}" var="provider" varStatus="status"><c:if test="${not status.first}">、</c:if><c:out value="${providerAliases[provider]}"/></c:forEach></strong><c:if test="${not empty campaignDetail.channelWeights}"><small style="grid-column:2" title="权重为计划分配比例，实际发送比例可能因限流或通道不可用而变化">配置权重：<c:forEach items="${campaignDetail.providers}" var="provider" varStatus="status"><c:if test="${not status.first}"> : </c:if><c:out value="${campaignDetail.channelWeights[provider]}"/></c:forEach></small></c:if></div>
             <div><i class="fa fa-clock-o"></i><span>重复发送间隔</span><strong><c:choose><c:when test="${campaignDetail.repeatIntervalHours == 0}">不限制</c:when><c:otherwise><c:out value="${campaignDetail.repeatIntervalHours}"/> 小时</c:otherwise></c:choose></strong></div>

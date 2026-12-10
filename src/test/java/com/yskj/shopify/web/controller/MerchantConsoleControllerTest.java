@@ -468,19 +468,24 @@ class MerchantConsoleControllerTest {
     @Test
     void passesCurrentDraftAudienceSelectionsAsArraysAndReturnsNoStore() {
         JSONObject result = new JSONObject(Map.of("total",0,"page",1,"pageSize",20));
-        when(client.exchange(eq("campaigns.draft-audience-preview"), any(), eq("demo.myshopify.com"), any(),eq(null)))
+        when(client.exchange(eq("campaigns.draft-audience-preview-v2"), any(), eq("demo.myshopify.com"), any(),eq(null)))
                 .thenReturn(MerchantWebProtocol.json(result));
         var params=new LinkedMultiValueMap<String,String>();
         params.add("shop","demo.myshopify.com");
         params.add("segmentIds","seg-a");
         params.add("segmentIds","seg-b");
+        params.add("excludeSegmentIds","seg-excluded");
+        params.add("audienceRuleVersion","2");
+        params.add("cursorPaging","true");
         params.add("includeTags","VIP");
         params.add("segmentTagRelation","AND");
         var response=controller.draftAudiencePreview(params,session());
         assertThat(response.getHeaders().getCacheControl()).contains("no-store");
         assertThat(response.getBody()).isEqualTo(result);
-        verify(client).exchange(eq("campaigns.draft-audience-preview"),any(),eq("demo.myshopify.com"),
+        verify(client).exchange(eq("campaigns.draft-audience-preview-v2"),any(),eq("demo.myshopify.com"),
                 org.mockito.ArgumentMatchers.argThat(p -> p.getJSONArray("segmentIds").toJavaList(String.class).equals(java.util.List.of("seg-a","seg-b"))
+                    && p.getJSONArray("excludeSegmentIds").toJavaList(String.class).equals(java.util.List.of("seg-excluded"))
+                    && p.getBooleanValue("cursorPaging")
                     && "VIP".equals(p.getString("includeTags"))),eq(null));
     }
 

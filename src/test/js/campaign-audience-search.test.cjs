@@ -30,9 +30,11 @@ test('searching segment options keeps selected form value and can select a match
   f.list.children[1].click(); assert.equal(f.select.value,'tw'); assert.equal(f.label.textContent,'台湾客户');
 });
 test('both themes add search fields without changing checkbox names', () => {
+  const exclusions=fs.readFileSync(path.join(root,'WEB-INF','shared','campaign-audience-exclusions.jspf'),'utf8');
+  for(const marker of ['搜索排除标签','搜索排除分群','name="excludeTags"','name="excludeSegmentIds"']) assert.ok(exclusions.includes(marker),`exclusions missing ${marker}`);
   for(const theme of ['shopify','shopify-theme2']) {
     const page=fs.readFileSync(path.join(root,'WEB-INF',theme,'campaign-editor.jsp'),'utf8');
-    for(const marker of ['campaign-segment-picker','搜索客户分群','搜索包含标签','搜索排除标签','name="segmentId"','name="includeTags"','name="excludeTags"']) assert.ok(page.includes(marker),`${theme} missing ${marker}`);
+    for(const marker of ['campaign-segment-picker','搜索客户分群','搜索包含标签','name="segmentId"','name="includeTags"','/WEB-INF/shared/campaign-audience-exclusions.jspf']) assert.ok(page.includes(marker),`${theme} missing ${marker}`);
   }
 });
 test('tag search filters independently and preserves checked hidden tags', () => {

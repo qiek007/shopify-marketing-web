@@ -159,6 +159,7 @@
         <div><dt>受众</dt><dd><c:out value="${campaignDetail.audienceSourceDisplayName}"/> <c:out value="${campaignDetail.segmentName}"/></dd></div>
         <c:if test="${campaignDetail.hasIncludeTags}"><div><dt>包含标签（<c:out value="${campaignDetail.includeTagModeDisplayName}"/>）</dt><dd><c:out value="${campaignDetail.includeTagsDisplayName}"/></dd></div></c:if>
         <c:if test="${campaignDetail.hasExcludeTags}"><div><dt>排除标签</dt><dd><c:out value="${campaignDetail.excludeTagsDisplayName}"/></dd></div></c:if>
+        <c:if test="${not empty campaignDetail.excludeSegmentsDisplayName}"><div><dt>排除分群</dt><dd><c:out value="${campaignDetail.excludeSegmentsDisplayName}"/></dd></div></c:if>
         <div><dt>邮件模板</dt><dd class="md-template-actions">
           <span><c:out value="${campaignDetail.templateName}" default="—"/></span>
           <c:if test="${not empty campaignPreview}">

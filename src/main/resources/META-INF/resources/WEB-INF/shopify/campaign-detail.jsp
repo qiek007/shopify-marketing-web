@@ -231,7 +231,8 @@
             <div class="campaign-audience-policy"><i class="fa fa-filter"></i><span>目标受众</span><strong><c:out value="${campaignDetail.audienceSourceDisplayName}"/></strong>
                 <c:if test="${campaignDetail.hasSegmentAudience}"><small>分群：<c:out value="${campaignDetail.segmentName}"/></small></c:if>
                 <c:if test="${campaignDetail.hasIncludeTags}"><small>包含（<c:out value="${campaignDetail.includeTagModeDisplayName}"/>）：<c:out value="${campaignDetail.includeTagsDisplayName}"/></small></c:if>
-                <c:if test="${campaignDetail.hasExcludeTags}"><small>排除：<c:out value="${campaignDetail.excludeTagsDisplayName}"/></small></c:if>
+                <c:if test="${campaignDetail.hasExcludeTags}"><small>排除标签：<c:out value="${campaignDetail.excludeTagsDisplayName}"/></small></c:if>
+                <c:if test="${not empty campaignDetail.excludeSegmentsDisplayName}"><small>排除分群：<c:out value="${campaignDetail.excludeSegmentsDisplayName}"/></small></c:if>
                 <c:if test="${canManageCampaigns && canViewCustomers && (campaignDetail.status eq 'DRAFT' or campaignDetail.status eq 'PENDING_APPROVAL')}"><button class="action-button campaign-audience-preview-button" type="button" data-campaign-audience-preview-open><i class="fa fa-users"></i>预览客户</button></c:if>
             </div>
             <div><i class="fa fa-file-text-o"></i><span>邮件模板</span><strong><c:out value="${campaignDetail.templateName}"/></strong></div>

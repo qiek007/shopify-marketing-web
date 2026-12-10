@@ -8,17 +8,18 @@
     var confirmation = root.querySelector('.checkbox-row');
     var confirmationCheckbox = root.querySelector('[name="allCustomersConfirmed"]');
 
-    function hasCriteria() {
+    function hasPositiveSelection() {
         return Boolean(segment && segment.value.trim())
-            || Boolean(root.querySelector('input[name="segmentIds"]:checked,input[name="includeTags"]:checked,input[name="excludeTags"]:checked'));
+            || Boolean(root.querySelector('input[name="segmentIds"]:checked,input[name="includeTags"]:checked'));
     }
 
     function syncAllCustomersConfirmation() {
         if (!confirmation || !confirmationCheckbox) return;
-        var hasAudienceCriteria = hasCriteria();
-        confirmation.hidden = hasAudienceCriteria;
-        confirmationCheckbox.disabled = hasAudienceCriteria;
-        if (hasAudienceCriteria) confirmationCheckbox.checked = false;
+        var hasSelection = hasPositiveSelection();
+        confirmation.hidden = hasSelection;
+        confirmationCheckbox.disabled = hasSelection;
+        confirmationCheckbox.required = !hasSelection;
+        if (hasSelection) confirmationCheckbox.checked = false;
     }
 
     function checkedLabels(details) {
@@ -104,38 +105,46 @@
     var previous = preview.querySelector('[data-draft-preview-prev]');
     var next = preview.querySelector('[data-draft-preview-next]');
     var pageLabel = preview.querySelector('[data-draft-preview-page]');
+    var countStatus = preview.querySelector('[data-draft-preview-count]');
+    var retryCount = preview.querySelector('[data-draft-preview-count-retry]');
     var audienceNames = ['shop','campaignId','segmentId','segmentIds','includeTags','excludeTags',
-        'includeTagMode','segmentTagRelation','allCustomersConfirmed','repeatIntervalHours'];
-    var request;
-    var page = 1;
+        'excludeSegmentIds','audienceRuleVersion','includeTagMode','segmentTagRelation','allCustomersConfirmed','repeatIntervalHours'];
+    var PAGE_CACHE_SIZE = 4;
+    var PAGE_CACHE_TTL_MS = 30000;
+    var session;
+
     function showStatus(text) {
         status.textContent = text;
         status.hidden = !text;
-        preview.hidden = !text;
+        if (text) preview.hidden = false;
     }
-    function clearResults() {
+
+    function clearSession() {
+        if (session) session.controller.abort();
+        session = null;
+        start.disabled = false;
         rows.replaceChildren();
         result.hidden = true;
+        countStatus.hidden = true;
+        retryCount.hidden = true;
     }
+
     function invalidate() {
-        if (request) request.abort();
-        request = null;
-        start.disabled = false;
-        clearResults();
-        if (!status.hidden) showStatus('受众条件已修改，请重新预览。');
+        var hadPreview = !preview.hidden;
+        clearSession();
+        if (hadPreview) showStatus('受众条件已修改，请重新预览。');
     }
+
     function validateAudience() {
-        var count = root.querySelectorAll('[name="segmentIds"]:checked').length;
-        if (count > 20) return '最多选择 20 个客户分群。';
-        if (!hasCriteria() && !confirmationCheckbox?.checked) return '请先选择客户分群或标签，或明确确认全部客户。';
+        if (root.querySelectorAll('[name="segmentIds"]:checked').length > 20) return '最多选择 20 个基础客户分群。';
+        if (root.querySelectorAll('[name="excludeSegmentIds"]:checked').length > 20) return '最多选择 20 个排除分群。';
+        if (!hasPositiveSelection() && !confirmationCheckbox?.checked) return '请选择基础分群或包含标签，或明确确认以全店客户为候选。';
         return '';
     }
-    function render(data) {
-        if (!Array.isArray(data.customers) || !Number.isInteger(data.total) || !Number.isInteger(data.page)
-                || !Number.isInteger(data.pageSize) || data.pageSize < 1) throw Error('受众预览响应无效');
-        page = data.page;
-        var pageCount = Math.ceil(data.total / data.pageSize);
-        for (var customer of data.customers) {
+
+    function renderRows(customers) {
+        rows.replaceChildren();
+        for (var customer of customers) {
             var row = document.createElement('tr');
             for (var text of [customer.customerName, customer.email,
                     customer.consentState === 'NOT_SUBSCRIBED' ? '未订阅（发送需确认）' : '已订阅',
@@ -146,50 +155,124 @@
             }
             rows.appendChild(row);
         }
-        previous.disabled = page <= 1;
-        next.disabled = page >= pageCount;
-        pageLabel.textContent = '第 ' + page + ' / ' + pageCount + ' 页';
-        result.hidden = data.total === 0;
-        showStatus(data.total ? '符合条件的客户：' + data.total.toLocaleString() + ' 人' : '没有符合当前条件且具备发送资格的客户。');
+        result.hidden = customers.length === 0;
     }
-    async function load(requestedPage) {
-        if (request) request.abort();
-        clearResults();
+
+    async function request(params, signal) {
+        var response = await fetch(preview.dataset.draftAudiencePreview, {
+            method: 'POST', body: params, signal: signal,
+            headers: {'Accept': 'application/json'}, cache: 'no-store'
+        });
+        var data = await response.json().catch(function () { return {}; });
+        if (!response.ok) throw Error(data.message || '暂时无法预览受众，请稍后重试。');
+        return data;
+    }
+
+    async function loadCount(current) {
+        if (current !== session || current.countPending) return;
+        current.countPending = true;
+        countStatus.hidden = false;
+        countStatus.textContent = '正在统计符合条件的客户总数…';
+        retryCount.hidden = true;
+        var params = new URLSearchParams(current.query);
+        params.set('countOnly', 'true');
+        try {
+            var data = await request(params, current.controller.signal);
+            if (current !== session) return;
+            if (!Number.isSafeInteger(data.total) || data.total < 0) throw Error('受众总数响应无效');
+            countStatus.textContent = data.total === 0 && !result.hidden
+                ? '受众数据已变化，请重新预览。'
+                : '符合条件的客户：' + data.total.toLocaleString() + ' 人';
+        } catch (error) {
+            if (current !== session) return;
+            countStatus.textContent = '暂无法统计总人数。';
+            retryCount.hidden = false;
+        } finally {
+            current.countPending = false;
+        }
+    }
+
+    function syncNavigation(current) {
+        start.disabled = current.pagePending;
+        previous.disabled = current.pagePending || current.page <= 1;
+        next.disabled = current.pagePending || current.page === 0 || current.page >= current.cursors.length;
+    }
+
+    function renderPage(current, requestedPage, data) {
+        var firstResponse = current.page === 0;
+        current.page = requestedPage;
+        current.cursors.length = requestedPage;
+        if (data.nextCursor) current.cursors.push(data.nextCursor);
+        renderRows(data.customers);
+        pageLabel.textContent = '第 ' + current.page + ' 页';
+        showStatus(data.customers.length ? '' : '没有符合当前条件且具备发送资格的客户。');
+        if (firstResponse && data.customers.length) loadCount(current);
+    }
+
+    async function loadPage(current, requestedPage) {
+        if (current !== session || current.pagePending || requestedPage < 1 || requestedPage > current.cursors.length) return;
+        var cursor = current.cursors[requestedPage - 1];
+        var cached = current.pages.get(cursor);
+        current.pages.delete(cursor);
+        if (cached && cached.expiresAt > Date.now()) {
+            current.pages.set(cursor, cached);
+            renderPage(current, requestedPage, cached.data);
+            syncNavigation(current);
+            return;
+        }
+        current.pagePending = true;
+        syncNavigation(current);
+        showStatus('正在匹配客户…');
+        var params = new URLSearchParams(current.query);
+        params.set('cursorPaging', 'true');
+        params.set('size', '20');
+        if (cursor) params.set('cursor', cursor);
+        try {
+            var data = await request(params, current.controller.signal);
+            if (current !== session) return;
+            if (!Array.isArray(data.customers) || (data.nextCursor != null && typeof data.nextCursor !== 'string')) {
+                throw Error('受众预览响应无效');
+            }
+            if (data.customers.length === 0 && requestedPage > 1) {
+                current.cursors.length = requestedPage - 1;
+                showStatus('没有更多符合条件的客户。');
+                return;
+            }
+            if (current.pages.size >= PAGE_CACHE_SIZE) current.pages.delete(current.pages.keys().next().value);
+            current.pages.set(cursor, {data: data, expiresAt: Date.now() + PAGE_CACHE_TTL_MS});
+            renderPage(current, requestedPage, data);
+        } catch (error) {
+            if (current === session) showStatus(error.message || '暂时无法预览受众，请稍后重试。');
+        } finally {
+            current.pagePending = false;
+            if (current === session) syncNavigation(current);
+        }
+    }
+
+    function startPreview() {
         var validationMessage = validateAudience();
-        if (validationMessage) { showStatus(validationMessage); return; }
+        if (validationMessage) {
+            clearSession();
+            showStatus(validationMessage);
+            return;
+        }
         var params = new URLSearchParams();
         for (var entry of new FormData(form)) {
             if (audienceNames.includes(entry[0])) params.append(entry[0], entry[1]);
         }
-        params.set('page', requestedPage);
-        params.set('size', '20');
-        var current = new AbortController();
-        request = current;
-        start.disabled = true;
-        showStatus('正在匹配客户…');
-        try {
-            var response = await fetch(preview.dataset.draftAudiencePreview, {
-                method: 'POST', body: params, signal: current.signal,
-                headers: {'Accept': 'application/json'}, cache: 'no-store'
-            });
-            var data = await response.json().catch(function () { return {}; });
-            if (request !== current) return;
-            if (!response.ok) throw Error(data.message || '暂时无法预览受众，请稍后重试。');
-            render(data);
-        } catch (error) {
-            if (request === current) showStatus(error.message || '暂时无法预览受众，请稍后重试。');
-        } finally {
-            if (request === current) {
-                request = null;
-                start.disabled = false;
-            }
-        }
+        var query = params.toString();
+        if (session?.query === query && (session.pagePending || session.countPending)) return;
+        clearSession();
+        session = {query: query, controller: new AbortController(), page: 0, cursors: [''], pages: new Map()};
+        loadPage(session, 1);
     }
+
     form.addEventListener('change', function (event) {
         if (audienceNames.includes(event.target.name)) invalidate();
     });
     form.querySelector('[name="repeatIntervalHours"]')?.addEventListener('input', invalidate);
-    start.addEventListener('click', function () { load(1); });
-    previous.addEventListener('click', function () { load(page - 1); });
-    next.addEventListener('click', function () { load(page + 1); });
+    start.addEventListener('click', startPreview);
+    previous.addEventListener('click', function () { if (session) loadPage(session, session.page - 1); });
+    next.addEventListener('click', function () { if (session?.page) loadPage(session, session.page + 1); });
+    retryCount.addEventListener('click', function () { if (session) loadCount(session); });
 })();

@@ -1,0 +1,45 @@
+<%@ page pageEncoding="UTF-8" %>
+<fieldset class="campaign-audience-relation" id="campaign-audience-exclusions">
+    <legend>排除受众</legend>
+    <input type="hidden" name="audienceRuleVersion" value="2">
+    <small>候选客户命中任一排除标签或排除分群时，会从最终名单移除。</small>
+    <div class="form-grid campaign-audience-fields">
+        <c:if test="${editorCampaign.excludeSegmentIds ne null}">
+            <div class="customer-tag-field">
+                <span>排除分群（可选）</span>
+                <details class="customer-tag-select" id="campaign-exclude-segment-multi">
+                    <summary><span>排除分群（多选）</span><i class="fa fa-angle-down" aria-hidden="true"></i></summary>
+                    <div class="customer-tag-options">
+                        <input type="search" data-tag-search placeholder="搜索排除分群" aria-label="搜索排除分群" autocomplete="off">
+                        <small>最多选择 20 个。</small>
+                        <span class="customer-tag-search-empty" data-tag-search-empty hidden>没有匹配分群</span>
+                        <c:forEach items="${segments}" var="segment">
+                            <label><input type="checkbox" name="excludeSegmentIds" value="<c:out value='${segment.segmentId}'/>" <c:if test="${editorCampaign.excludeSegmentIds.contains(segment.segmentId)}">checked</c:if>>
+                                <span class="campaign-segment-option-text" title="<c:out value='${segment.ruleSummary}'/>"><strong><c:out value="${segment.name}"/></strong><c:if test="${not empty segment.ruleSummary}"><small> · <c:out value="${segment.ruleSummary}"/></small></c:if></span>
+                            </label>
+                        </c:forEach>
+                        <c:forEach items="${editorCampaign.excludeSegmentIds}" var="excludedSegmentId">
+                            <c:set var="excludedSegmentAvailable" value="${false}"/>
+                            <c:forEach items="${segments}" var="segment"><c:if test="${segment.segmentId eq excludedSegmentId}"><c:set var="excludedSegmentAvailable" value="${true}"/></c:if></c:forEach>
+                            <c:if test="${not excludedSegmentAvailable}"><label><input type="checkbox" name="excludeSegmentIds" value="<c:out value='${excludedSegmentId}'/>" checked>
+                                <span>原排除分群已失效，请取消勾选或更换</span></label></c:if>
+                        </c:forEach>
+                    </div>
+                </details>
+            </div>
+        </c:if>
+        <div class="customer-tag-field">
+            <span>排除标签（可选）</span>
+            <details class="customer-tag-select">
+                <summary><span>排除标签（多选）</span><i class="fa fa-angle-down" aria-hidden="true"></i></summary>
+                <div class="customer-tag-options">
+                    <input type="search" data-tag-search placeholder="搜索排除标签" aria-label="搜索排除标签" autocomplete="off">
+                    <span class="customer-tag-search-empty" data-tag-search-empty hidden>没有匹配标签</span>
+                    <c:forEach items="${customerTags}" var="tag">
+                        <label><input type="checkbox" name="excludeTags" value="<c:out value='${tag}'/>" <c:if test="${editorCampaign.excludeTags.contains(tag)}">checked</c:if>><span><c:out value="${tag}"/></span></label>
+                    </c:forEach>
+                </div>
+            </details>
+        </div>
+    </div>
+</fieldset>
