@@ -1,0 +1,194 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:url var="workflowTemplatesUrl" value="/templates"><c:param name="shop" value="${selectedShop}"/></c:url>
+<div class="autom-workflows" data-workflow-root hidden data-shop="<c:out value='${selectedShop}'/>"
+     data-api-url="${ctx}/automation-workflows/api" data-tag-options-url="${ctx}/customers/tags/options"
+     data-templates-url="<c:out value='${workflowTemplatesUrl}'/>">
+    <section class="autom-workflow-panel" data-workflow-panel hidden aria-labelledby="autom-workflow-title">
+        <p class="autom-workflow-message" role="status" aria-live="polite" data-workflow-message hidden></p>
+        <div class="autom-workflow-library" data-workflow-library>
+            <header class="autom-workflow-heading">
+                <div>
+                    <h2 id="autom-workflow-title" tabindex="-1" data-workflow-title>自动营销新版</h2>
+                    <p>从空白编排流程，或使用模板快速开始。</p>
+                    <p data-workflow-source hidden></p>
+                    <p data-workflow-live-note hidden>此店铺可以编辑和模拟流程。发布前需连接并验证实时事件来源。</p>
+                </div>
+                <button type="button" class="autom-workflow-primary" data-workflow-new
+                        aria-expanded="false" aria-controls="automation-workflow-presets" hidden>
+                    <i class="fa fa-plus" aria-hidden="true"></i> 新建流程
+                </button>
+            </header>
+            <div class="autom-workflow-presets" id="automation-workflow-presets" data-workflow-presets
+                 aria-label="选择创建方式" hidden>
+                <section data-workflow-blank-choice hidden>
+                    <h3>从空白创建</h3>
+                    <div class="autom-workflow-preset-grid">
+                        <button type="button" class="autom-workflow-preset" data-workflow-preset="blank" hidden>
+                            <i class="fa fa-plus" aria-hidden="true"></i>
+                            <strong>空白流程</strong>
+                            <span>自行选择触发事件和添加步骤</span>
+                            <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </section>
+                <section data-workflow-template-choice>
+                    <h3>使用流程模板</h3>
+                    <p class="autom-workflow-hint">选择模板会打开一份独立草稿，编辑后可保存为自己的流程。</p>
+                    <div class="autom-workflow-preset-grid">
+                        <button type="button" class="autom-workflow-preset" data-workflow-preset="single">
+                            <i class="fa fa-envelope-o" aria-hidden="true"></i>
+                            <strong>单封弃单提醒</strong>
+                            <span>结账 1 小时后发送一封邮件</span>
+                            <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="autom-workflow-preset" data-workflow-preset="triple">
+                            <i class="fa fa-sitemap" aria-hidden="true"></i>
+                            <strong>三封弃单召回</strong>
+                            <span>结账约 1、12、24 小时后各发送一封</span>
+                            <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="autom-workflow-preset" data-workflow-preset="order-count" hidden>
+                            <i class="fa fa-code-fork" aria-hidden="true"></i>
+                            <strong>按下单次数分流</strong>
+                            <span>已有订单的客户继续主线，新客户多等 1 小时后汇合</span>
+                            <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </section>
+            </div>
+            <h3 class="autom-workflow-subtitle">已创建的流程</h3>
+            <ul class="autom-workflow-list" data-workflow-list></ul>
+        </div>
+        <div data-workflow-editor hidden>
+            <header class="autom-workflow-toolbar">
+                <nav class="autom-workflow-toolbar-nav" aria-label="流程导航">
+                    <button type="button" data-workflow-back><i class="fa fa-angle-left" aria-hidden="true"></i> 流程列表</button>
+                </nav>
+                <div class="autom-workflow-title">
+                    <label for="automation-workflow-name">标题：</label>
+                    <input id="automation-workflow-name" type="text" class="autom-workflow-name" maxlength="120"
+                           placeholder="未命名流程" data-workflow-name>
+                </div>
+                <div class="autom-workflow-actions">
+                    <button type="button" data-workflow-history>运行记录</button>
+                    <button type="button" data-workflow-simulation>测试流程</button>
+                    <button type="button" data-workflow-preflight aria-controls="workflow-preflight-panel" hidden>发布检查</button>
+                    <button type="button" data-workflow-pause>暂停</button>
+                    <button type="button" data-workflow-save>保存草稿</button>
+                    <button type="button" data-workflow-publish class="autom-workflow-primary">发布并启用</button>
+                </div>
+            </header>
+            <p class="autom-workflow-version" data-workflow-version></p>
+            <section class="autom-workflow-detail" id="workflow-preflight-panel" data-workflow-preflight-panel hidden
+                     aria-labelledby="workflow-preflight-title">
+                <h3 id="workflow-preflight-title" tabindex="-1">发布检查</h3>
+                <div data-workflow-preflight-result aria-live="polite"></div>
+            </section>
+            <section class="autom-workflow-detail" id="workflow-interruptions-panel" data-workflow-interruptions-panel hidden
+                     aria-labelledby="workflow-interruptions-title">
+                <h3 id="workflow-interruptions-title" tabindex="-1">中断规则</h3>
+                <p class="autom-workflow-hint">任一规则命中即结束当前旅程，尚未执行的节点会取消。</p>
+                <div class="autom-workflow-interruption-rules" data-workflow-interruptions-result></div>
+            </section>
+            <div class="autom-workflow-builder">
+                <aside class="autom-workflow-toolbox" aria-label="节点工具栏">
+                    <h3>节点</h3>
+                    <button type="button" draggable="true" data-workflow-tool="WAIT"><i class="fa fa-clock-o" aria-hidden="true"></i> 等待</button>
+                    <button type="button" draggable="true" data-workflow-tool="EMAIL"><i class="fa fa-envelope-o" aria-hidden="true"></i> 邮件</button>
+                    <button type="button" draggable="true" data-workflow-tool="BRANCH" hidden><i class="fa fa-code-fork" aria-hidden="true"></i> 条件分支</button>
+                    <button type="button" draggable="true" data-workflow-tool="AB" hidden><i class="fa fa-random" aria-hidden="true"></i> A/B 流量分配</button>
+                    <button type="button" draggable="true" data-workflow-tool="ADD_TAG" hidden><i class="fa fa-tag" aria-hidden="true"></i> 添加标签</button>
+                    <button type="button" draggable="true" data-workflow-tool="CONTINUE" hidden><i class="fa fa-arrow-down" aria-hidden="true"></i> 继续主线</button>
+                    <button type="button" draggable="true" data-workflow-tool="EXIT" hidden><i class="fa fa-stop-circle-o" aria-hidden="true"></i> 结束当前路径</button>
+                    <p class="autom-workflow-hint">点击插入选中的连线，或拖到画布连线的 + 处。</p>
+                </aside>
+                <div class="autom-workflow-canvas" aria-label="流程画布">
+                    <div class="autom-workflow-canvas-controls" role="group" aria-label="画布操作">
+                        <button type="button" class="autom-workflow-interruptions" data-workflow-interruptions hidden
+                                aria-controls="workflow-interruptions-panel" aria-expanded="false">中断规则</button>
+                        <button type="button" data-workflow-zoom-out aria-label="缩小画布">−</button>
+                        <output data-workflow-zoom-label>100%</output>
+                        <button type="button" data-workflow-zoom-in aria-label="放大画布">+</button>
+                        <button type="button" data-workflow-zoom-reset>重置视图</button>
+                        <button type="button" data-workflow-layout-reset hidden>恢复自动布局</button>
+                    </div>
+                    <div class="autom-workflow-canvas-body" data-workflow-canvas-body>
+                        <div class="autom-workflow-viewport" data-workflow-viewport tabindex="0" aria-label="画布内容">
+                            <div class="autom-workflow-surface" data-workflow-surface>
+                                <svg class="autom-workflow-edges" data-workflow-edges aria-hidden="true"></svg>
+                                <ol class="autom-workflow-nodes" data-workflow-nodes></ol>
+                            </div>
+                        </div>
+                        <aside id="workflow-node-inspector" class="autom-workflow-inspector" data-workflow-inspector
+                               aria-labelledby="workflow-node-inspector-title" hidden>
+                            <header class="autom-workflow-inspector-head" data-workflow-inspector-move tabindex="0"
+                                    role="group" aria-label="移动节点属性窗，可用方向键调整位置"
+                                    title="拖动属性窗，也可用方向键移动">
+                                <i class="fa fa-ellipsis-v" aria-hidden="true"></i>
+                                <h3 id="workflow-node-inspector-title" data-workflow-inspector-title>节点属性</h3>
+                                <button type="button" class="autom-workflow-inspector-close"
+                                        aria-label="关闭节点属性" data-workflow-inspector-close>
+                                    <i class="fa fa-times" aria-hidden="true"></i>
+                                </button>
+                            </header>
+                            <div class="autom-workflow-step-settings" data-workflow-step-settings></div>
+                        </aside>
+                    </div>
+                </div>
+            </div>
+            <section class="autom-workflow-detail" data-workflow-test-panel hidden aria-labelledby="workflow-test-title">
+                <h3 id="workflow-test-title" tabindex="-1">测试流程</h3>
+                <form class="autom-workflow-test-form" data-workflow-test-form>
+                    <label data-workflow-test-payment>开始结账后第几分钟付款
+                        <input type="number" min="0" max="43200" step="1" placeholder="留空代表未付款" data-workflow-paid-minute>
+                    </label>
+                    <fieldset class="autom-workflow-test-facts" data-workflow-test-interruption hidden>
+                        <legend>模拟中断</legend>
+                        <label>中断事件<select data-workflow-interruption-event></select></label>
+                        <label>入场后第几分钟发生
+                            <input type="number" min="0" max="43200" step="1" placeholder="例如 5" data-workflow-interruption-minute disabled>
+                        </label>
+                    </fieldset>
+                    <fieldset class="autom-workflow-test-facts" data-workflow-test-facts hidden>
+                        <legend>分支数据</legend>
+                        <div class="autom-workflow-test-interactions" data-workflow-test-condition-settings hidden>
+                            <label>历史下单次数<input type="number" min="0" step="1" value="0" data-workflow-test-orders></label>
+                            <label>客户标签<input type="text" placeholder="多个标签用逗号分隔" data-workflow-test-tags></label>
+                            <div class="autom-workflow-test-interactions" data-workflow-test-interactions></div>
+                        </div>
+                        <label data-workflow-test-ab-settings hidden>A/B 测试路径
+                            <select data-workflow-test-ab-variant>
+                                <option value="">按比例分配</option>
+                                <option value="A">强制走 A 路测试</option>
+                                <option value="B">强制走 B 路测试</option>
+                            </select>
+                        </label>
+                    </fieldset>
+                    <button type="submit" class="autom-workflow-primary" data-workflow-run-test>模拟运行</button>
+                </form>
+                <p class="autom-workflow-hint">模拟节点执行路径，不发送邮件。</p>
+                <div data-workflow-test-result aria-live="polite"></div>
+            </section>
+            <section class="autom-workflow-detail" data-workflow-history-panel hidden aria-labelledby="workflow-history-title">
+                <h3 id="workflow-history-title" tabindex="-1">运行记录</h3>
+                <section class="autom-workflow-diagnostics" data-workflow-entry-diagnostics hidden aria-label="未入场摘要"></section>
+                <form class="autom-workflow-history-form" data-workflow-history-form hidden>
+                    <label>旅程编号<input type="text" data-workflow-history-journey></label>
+                    <label>执行状态
+                        <select data-workflow-history-status>
+                            <option value="">全部状态</option>
+                            <option value="WAITING">等待中</option>
+                            <option value="COMPLETED">已完成</option>
+                            <option value="EXITED">已退出</option>
+                        </select>
+                    </label>
+                    <label>入场开始日期<input type="date" data-workflow-history-from></label>
+                    <label>入场结束日期<input type="date" data-workflow-history-to></label>
+                    <button type="submit" data-workflow-run-history>筛选记录</button>
+                    <p class="autom-workflow-hint">按北京时间的入场日期筛选，最多显示最近 50 条。</p>
+                </form>
+                <div data-workflow-history-result aria-live="polite"></div>
+            </section>
+        </div>
+    </section>
+</div>

@@ -5,7 +5,8 @@
 }(typeof window === 'undefined' ? null : window, function () {
     'use strict';
     var minute = 60000;
-    var leadTime = 60 * minute;
+    var leadTime = 10 * minute;
+    var defaultDelay = 20 * minute;
     var horizon = 30 * 24 * 60 * minute;
 
     function localValue(time) {
@@ -30,13 +31,14 @@
     function initialize(input, current, now) {
         setBounds(input, now);
         var existingMinute = current && new Date(Math.floor(current.getTime() / minute) * minute);
-        input.value = existingMinute && contains(existingMinute, now) ? localValue(existingMinute.getTime()) : input.min;
+        input.value = existingMinute && contains(existingMinute, now)
+            ? localValue(existingMinute.getTime()) : localValue(Math.ceil((now + defaultDelay) / minute) * minute);
     }
 
     return {
         setBounds: setBounds,
         contains: contains,
         initialize: initialize,
-        message: '发送时间须在当前时间的 60 分钟后至 30 天内'
+        message: '发送时间须在当前时间的 10 分钟后至 30 天内'
     };
 }));

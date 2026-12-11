@@ -451,7 +451,7 @@
         <script src="${ctx}/shopify/js/customer-timeline.js?v=20261105-shanghai1"></script>
     </main>
 </div>
-<script src="${ctx}/shopify/js/campaign-schedule-window.js?v=20261128-60min"></script>
+<script src="${ctx}/shopify/js/campaign-schedule-window.js?v=20261211-10min"></script>
 <div id="provider-alias-data" hidden><c:forEach items="${providerAliases}" var="entry"><span data-provider-code="<c:out value='${entry.key}'/>" data-provider-alias="<c:out value='${entry.value}'/>"></span></c:forEach></div>
 <script>
     (function () {

@@ -131,6 +131,7 @@
     }
     blocks.add('product-list', { label: '多商品列表', category: '商品内容', content: fixedProductListMarkup(configuredSlotCount) });
     blocks.add('coupon-code', { label: '优惠码', category: '商品内容', content: '<div style="padding:20px;border:1px dashed #16845b;text-align:center"><p style="margin:0 0 8px">{{couponTitle}}</p><strong style="font-size:22px;letter-spacing:0">{{couponCode}}</strong></div>' });
+    blocks.add('checkout-recovery', { label: '恢复结账按钮', category: '自动营销', content: '<p style="margin:20px 0;text-align:center"><a href="{{checkoutUrl}}" style="display:inline-block;background:#16845b;color:#fff;padding:8px 14px;text-decoration:none;border-radius:4px">继续结账</a></p>' });
     blocks.add('auw-coupon-code', { label: 'AUW 优惠券', category: '商品内容', content: '<div style="padding:20px;border:1px dashed #16845b;text-align:center"><p style="margin:0 0 8px">{{couponTitle}}</p><p style="margin:0 0 8px">{{couponSummary}}</p><strong style="font-size:22px">{{couponCode}}</strong><div style="margin-top:12px"><a href="{{couponUrl}}" style="display:inline-block;background:#16845b;color:#fff;padding:8px 14px;text-decoration:none;border-radius:4px">去店铺使用</a></div></div>' });
     var stateLabel = document.getElementById('editor-state');
     var visualEditorMode = document.getElementById('visual-editor-mode');
