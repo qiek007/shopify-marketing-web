@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="${ctx}/baseui/static/h-ui.admin/css/H-ui.admin.css">
     <link rel="stylesheet" href="${ctx}/baseui/lib/font-awesome-4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard.css?v=20261002-utm-override">
-    <link rel="stylesheet" href="${ctx}/shopify/css/automation-workflows.css?v=19">
+    <link rel="stylesheet" href="${ctx}/shopify/css/automation-workflows.css?v=37">
 </head>
 <body class="shopify-console">
 <%@ include file="fragments/header.jspf" %>
@@ -66,10 +66,6 @@
         .workspace-form .automation-status-options input[type="radio"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
         .automation-status-options input:disabled + span { opacity: .55; }
     </style>
-    <section class="page-heading autom-workflow-page-heading">
-        <div><p class="eyebrow">自动营销</p></div>
-        <span class="autom-workflow-status" role="status" data-workflow-state hidden></span>
-    </section>
     <c:if test="${not empty successMessage}"><div class="flash-message success"><i class="fa fa-check-circle"></i><c:out value="${successMessage}"/></div></c:if>
     <c:if test="${not empty errorMessage}"><div class="flash-message danger"><i class="fa fa-exclamation-circle"></i><c:out value="${errorMessage}"/></div></c:if>
 
@@ -208,7 +204,7 @@
         </c:otherwise>
     </c:choose>
     <script src="${ctx}/shopify/js/automations.js?v=20261004-recipient-export"></script>
-    <script src="${ctx}/shopify/js/automation-workflows.js?v=15"></script>
+    <script src="${ctx}/shopify/js/automation-workflows.js?v=35"></script>
 </main>
 </div>
 </body>

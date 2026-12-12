@@ -41,11 +41,19 @@ function initialRequest(project, instant, browserZone, initialFrom = '', initial
         }
         const script = fs.readFileSync(path.resolve(__dirname, '../../..',
             'src/main/resources/META-INF/resources/shopify/js/customer-timeline.js'), 'utf8');
+        const documentEvents = {};
+        const document = {
+            readyState: 'loading',
+            querySelectorAll() { return [root]; },
+            addEventListener(name, callback) { documentEvents[name] = callback; }
+        };
         vm.runInNewContext(script, {
             Date: FixedDate, Intl, URLSearchParams,
-            window: {}, document: { querySelectorAll() { return [root]; } },
+            window: {}, document,
             fetch(url) { requests.push(new URL(url, 'https://test.example')); return new Promise(() => {}); }
         });
+        document.readyState = 'interactive';
+        documentEvents.DOMContentLoaded?.();
         return { requests, rootEvents, form };
     } finally {
         if (oldZone === undefined) delete process.env.TZ;

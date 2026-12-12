@@ -7,7 +7,8 @@
         FAILED: '执行失败', QUEUED: '已排队', ENQUEUED: '已排队', ACCEPTED: '渠道已接收',
         SENT: '已发送', DELIVERED: '已送达', SUPPRESSED: '已抑制', SKIPPED: '已跳过',
         CANCELLED: '已取消', OPENED: '已打开', CLICKED: '已点击', WAIT: '等待', EMAIL: '邮件',
-        WAIT_COMPLETED: '等待结束', WOULD_SEND: '计划发送', TRIGGER: '开始结账', EXIT: '结束当前路径', END: '退出流程',
+        WAIT_COMPLETED: '等待结束', WOULD_SEND: '计划发送', TRIGGER: '开始结账', TRIGGER_MATCHED: '已入场',
+        EXIT: '结束本次流程', END: '退出流程',
         BRANCH: '条件分支', CONTINUE: '继续主线', BRANCH_YES: '走「是」路', BRANCH_NO: '走「否」路', CONTINUED: '继续执行',
         EXITED_TIMEOUT: '达到流程时限', EXITED_TRIGGER_FILTERED: '不满足进入条件', EXITED_INTERRUPTED: '已中断',
         EXITED_NODE: '已在退出节点结束', NODE_EXITED: '已在退出节点结束',
@@ -22,43 +23,91 @@
         DELIVERY_UNAVAILABLE: '邮件投递暂不可用', EXPIRED: '流程已超出执行期限',
         TEMPLATE_CHANGED: '邮件模板已变更', TEMPLATE_UNAVAILABLE: '邮件模板不可用',
         PARAMETER_REQUIRED: '邮件节点缺少模板参数', PARAMETER_INVALID: '邮件节点的模板参数无效',
+        PRODUCT_UNAVAILABLE: '邮件节点的商品不可用', PRODUCT_SLOT_LIMIT: '所选商品超过模板槽位',
+        PRODUCT_TEMPLATE_UNSUPPORTED: '邮件模板不支持关联商品',
+        COUPON_UNAVAILABLE: '邮件节点的优惠券已失效或不可用',
+        COUPON_TEMPLATE_UNSUPPORTED: '邮件模板不支持优惠券',
+        COUPON_LINK_UNAVAILABLE: '所选优惠券没有可用链接',
         TEMPLATE_INVALID: '邮件模板缺少必需链接', NOT_ELIGIBLE: '收件人不符合发送条件',
         CUSTOMER_NOT_FOUND: '找不到收件人', RECIPIENT_CHANGED: '收件人信息已变更',
         BRANCH_FACTS_UNAVAILABLE: '无法获取分支条件的数据', CUSTOMER_UNAVAILABLE: '客户已不可用',
-        TIMEOUT: '达到流程时限', NODE_EXIT: '到达退出节点', INTERRUPTED: '命中中断规则'};
+        TIMEOUT: '达到最长运行时间', NODE_EXIT: '到达退出节点', INTERRUPTED: '命中提前退出条件'};
     const interruptionOptions = [
         {id: 'CHECKOUT_STARTED', name: '开始结账', description: '客户开始为关联购物车结账。',
             triggers: ['PRODUCT_ADDED_TO_CART']},
         {id: 'CART_ITEM_REMOVED', name: '移出触发商品', description: '客户从关联购物车移出触发流程的商品。',
             triggers: ['PRODUCT_ADDED_TO_CART']},
         {id: 'ORDER_CANCELLED', name: '关联订单取消', description: '与本次旅程关联的订单已取消。',
-            triggers: ['CHECKOUT_STARTED', 'ORDER_CREATED']}
+            triggers: ['CHECKOUT_STARTED', 'ORDER_CREATED']},
+        {id: 'CART_ITEM_ADDED', name: '关联购物车再次加购', description: '入场后往同一购物车添加商品。'},
+        {id: 'ORDER_CREATED', name: '关联订单已下单', description: '关联购物车或结账已创建订单。'},
+        {id: 'ORDER_PAID', name: '关联订单已付款', description: '关联购物车或订单已完成付款。'},
+        {id: 'ELAPSED', name: '进入流程已满指定时长'}
     ];
-    const ruleFields = {
-        ORDER_COUNT: '历史下单次数', TAG: '客户标签', EMAIL_OPENED: '已打开前序邮件', EMAIL_CLICKED: '已点击前序邮件'
+    const ruleGroups = [
+        ['客户', [
+            {id: 'TAG', name: '客户标签', kind: 'tags'},
+            {id: 'CUSTOMER_AGE_DAYS', name: '注册距今天数', kind: 'days'},
+            {id: 'EMAIL_CONSENT', name: '邮件订阅状态', kind: 'consent'}
+        ]],
+        ['活跃', [
+            {id: 'LAST_ACTIVITY_DAYS', name: '距上次站内活跃天数', kind: 'days'},
+            {id: 'LAST_VIEW_DAYS', name: '距上次浏览天数', kind: 'days'},
+            {id: 'LAST_CART_DAYS', name: '距上次加购天数', kind: 'days'}
+        ]],
+        ['订单', [
+            {id: 'ORDER_COUNT', name: '历史下单次数', kind: 'count'},
+            {id: 'LAST_ORDER_DAYS', name: '距上次下单天数', kind: 'days'},
+            {id: 'LAST_ORDER_AMOUNT', name: '最近一笔有效订单金额', kind: 'money'},
+            {id: 'TOTAL_SPENT', name: '累计消费', kind: 'money'}
+        ]],
+        ['邮件', [
+            {id: 'LAST_MARKETING_SENT_DAYS', name: '距上次营销邮件发送天数', kind: 'days'},
+            {id: 'LAST_EMAIL_DELIVERED_DAYS', name: '距上次邮件送达天数', kind: 'days'},
+            {id: 'LAST_EMAIL_CLICKED_DAYS', name: '距上次邮件点击天数', kind: 'days'},
+            {id: 'EMAIL_OPENED', name: '已打开前序邮件', kind: 'previous-email'},
+            {id: 'EMAIL_CLICKED', name: '已点击前序邮件', kind: 'previous-email'}
+        ]]
+    ];
+    const ruleFields = Object.fromEntries(ruleGroups.flatMap(([, fields]) => fields.map(field => [field.id, field])));
+    const legacyRuleFields = ['ORDER_COUNT', 'TAG', 'EMAIL_OPENED', 'EMAIL_CLICKED'];
+    const consentLabels = {
+        SUBSCRIBED: '已订阅', NOT_SUBSCRIBED: '未订阅', UNSUBSCRIBED: '已退订',
+        PENDING: '待确认', INVALID: '无效', UNKNOWN: '未知'
     };
+    const simulationDateLabels = {
+        CUSTOMER_AGE_DAYS: '客户注册时间',
+        LAST_ACTIVITY_DAYS: '最近一次站内活跃',
+        LAST_VIEW_DAYS: '最近一次浏览',
+        LAST_CART_DAYS: '最近一次加购',
+        LAST_ORDER_DAYS: '最近一次下单',
+        LAST_MARKETING_SENT_DAYS: '最近一次发送营销邮件',
+        LAST_EMAIL_DELIVERED_DAYS: '最近一次邮件送达',
+        LAST_EMAIL_CLICKED_DAYS: '最近一次邮件点击'
+    };
+    const simulationDateOptions = [
+        {id: '0', name: '今天'}, {id: '1', name: '昨天'}, {id: '7', name: '7 天前'},
+        {id: '30', name: '30 天前'}, {id: '90', name: '90 天前'}, {id: 'CUSTOM', name: '自定义天数'}
+    ];
+    const simulationUnavailable = {id: 'UNAVAILABLE', name: '暂时取不到数据'};
     const maxRuleTags = 20;
-    const entryReasonLabels = {
-        PROFILE_UNAVAILABLE: '客户资料不可用',
-        CHECKOUT_UNAVAILABLE: '结账数据不可用',
-        ALREADY_PAID: '结账已付款',
-        TIMEOUT_BEFORE_ENTRY: '进入前已超时',
-        TRIGGER_FILTERED: '不满足进入条件',
-        ENTRY_FACTS_UNAVAILABLE: '无法获取进入条件所需的数据'
-    };
+    const defaultTimeoutMinutes = 60;
     const checkLabels = {PASS: '通过', WARN: '提醒', FAIL: '未通过'};
     const ruleOperators = {EQ: '等于', NE: '不等于', GT: '大于', GTE: '大于或等于', LT: '小于', LTE: '小于或等于'};
     const nodeIcons = {TRIGGER: 'fa-bolt', WAIT: 'fa-clock-o', EMAIL: 'fa-envelope-o', BRANCH: 'fa-code-fork',
         CONTINUE: 'fa-arrow-down', ADD_TAG: 'fa-tag', AB: 'fa-random', END: 'fa-stop-circle-o', EXIT: 'fa-stop-circle-o'};
     const insertionGroups = [
         {label: '消息与等待', types: ['WAIT', 'EMAIL']},
-        {label: '流程动作', types: ['BRANCH', 'AB', 'ADD_TAG', 'CONTINUE', 'EXIT']}
+        {label: '流程动作', types: ['BRANCH', 'AB', 'ADD_TAG', 'EXIT']}
     ];
     const checkoutTrigger = {
         id: 'CHECKOUT_STARTED', name: '客户开始结账', description: '客户开始结账时触发。', paymentExit: true
     };
     const dateFormat = new Intl.DateTimeFormat('zh-CN', {
         dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Shanghai'
+    });
+    const historyDateFormat = new Intl.DateTimeFormat('zh-CN', {
+        dateStyle: 'short', timeStyle: 'medium', timeZone: 'Asia/Shanghai', hourCycle: 'h23'
     });
 
     function createDraft(preset) {
@@ -87,8 +136,7 @@
         if (type === 'ADD_TAG') return {id, type, tag: ''};
         if (type === 'BRANCH' || type === 'AB') {
             const branch = type === 'AB' ? {percentA: 50} : {match: 'ALL', conditions: []};
-            return {id, type, branch: {...branch, yes: [{id: id + '-yes', type: 'CONTINUE'}],
-                no: [{id: id + '-no', type: 'CONTINUE'}]}};
+            return {id, type, branch: {...branch, yes: [], no: []}};
         }
         return {id, type};
     }
@@ -102,13 +150,13 @@
             && (!isSplit(step) || pathContinues(step.branch.yes) || pathContinues(step.branch.no)));
     }
 
-    function insertionTypes(isRoot, branching, flexible) {
+    function insertionTypes(branching, flexible) {
         return ['WAIT', 'EMAIL', ...(branching ? ['BRANCH', 'AB', 'ADD_TAG'] : []),
-            ...(branching && !isRoot ? ['CONTINUE'] : []), ...(flexible ? ['EXIT'] : [])];
+            ...(flexible ? ['EXIT'] : [])];
     }
 
     function canInsertStep(root, target, type, branching, flexible) {
-        if (!target || !insertionTypes(target.steps === root, branching, flexible).includes(type)) return false;
+        if (!target || !insertionTypes(branching, flexible).includes(type)) return false;
         if (flexible) {
             if (!pathContinues(target.steps.slice(0, target.index))) return false;
             if (type === 'EXIT' && target.index !== target.steps.length) return false;
@@ -121,7 +169,7 @@
         const graph = flatSteps(root);
         const addedSplit = type === 'BRANCH' || type === 'AB';
         const branchingPlan = addedSplit || graph.some(isSplit);
-        if (graph.length + (addedSplit ? 3 : 1) > (flexible || branchingPlan ? 36 : 12)) return false;
+        if (graph.length + 1 > (flexible || branchingPlan ? 36 : 12)) return false;
         return flexible || type !== 'EMAIL' || branchingPlan || graph.filter(step => step.type === 'EMAIL').length < 3;
     }
 
@@ -190,14 +238,51 @@
         if (branching) {
             copy.layout ||= {};
             copy.trigger ||= {event: checkoutTrigger.id, match: 'ALL', conditions: []};
-            copy.exit ||= {onPaid: copy.trigger.event === checkoutTrigger.id, timeoutMinutes: null};
+            copy.exit ||= {onPaid: copy.trigger.event === checkoutTrigger.id};
+            copy.exit.timeoutMinutes ??= defaultTimeoutMinutes;
         }
         return copy;
     }
 
+    function edgeBox(left, top, right, bottom) {
+        return {left, top, right, bottom, x: (left + right) / 2, y: (top + bottom) / 2};
+    }
+
+    function edgeMarker(start, end, badge) {
+        const verticalGap = Math.max(end.top - start.bottom, start.top - end.bottom);
+        const horizontalGap = Math.max(end.left - start.right, start.left - end.right);
+        if (verticalGap >= badge.bottom - badge.top + 12) {
+            return {x: end.x, y: start.y < end.y ? (start.bottom + end.top) / 2 : (start.top + end.bottom) / 2};
+        }
+        if (horizontalGap >= badge.right - badge.left + 12) {
+            return {x: start.x < end.x ? (start.right + end.left) / 2 : (start.left + end.right) / 2, y: end.y};
+        }
+        const clearance = (badge.right - badge.left) / 2 + 12;
+        const x = badge.x < end.x ? Math.min(start.left, end.left) - clearance : Math.max(start.right, end.right) + clearance;
+        return {x, y: end.y};
+    }
+
+    function edgePath(start, end) {
+        if (end.top < start.bottom && start.top < end.bottom
+            && (end.left >= start.right || start.left >= end.right)) {
+            const rightward = start.x < end.x;
+            const x1 = rightward ? start.right : start.left;
+            const x2 = rightward ? end.left : end.right;
+            const x = (x1 + x2) / 2;
+            return {path: `M ${x1} ${start.y} H ${x} V ${end.y} H ${x2}`, x, y: (start.y + end.y) / 2};
+        }
+        const downward = start.y <= end.y;
+        const y1 = downward ? start.bottom : start.top;
+        const y2 = downward ? end.top : end.bottom;
+        const y = (y1 + y2) / 2;
+        return {path: `M ${start.x} ${y1} V ${y} H ${end.x} V ${y2}`, x: (start.x + end.x) / 2, y};
+    }
+
+    const maxCardDownOffset = 4000;
+
     function moveCard(layout, id, x, y) {
         const coordinate = value => Math.max(-1000, Math.min(1000, Math.round(value)));
-        const offset = {x: coordinate(x), y: coordinate(y)};
+        const offset = {x: coordinate(x), y: Math.max(-1000, Math.min(maxCardDownOffset, Math.round(y)))};
         const moved = {...layout};
         if (offset.x || offset.y) moved[id] = offset;
         else delete moved[id];
@@ -219,7 +304,9 @@
             fields.set('paidAfterMinutes', paidAfterMinutes);
         }
         if (action === 'simulate' && facts) fields.set('facts', JSON.stringify(facts));
-        if (action === 'simulate' && interruption) {
+        if (action === 'simulate' && Array.isArray(interruption) && interruption.length) {
+            fields.set('interruptionEvents', JSON.stringify(interruption));
+        } else if (action === 'simulate' && interruption && !Array.isArray(interruption)) {
             fields.set('interruptionEvent', interruption.event);
             fields.set('interruptionAtMinute', interruption.minute);
         }
@@ -236,7 +323,7 @@
         return interruptionOptions.find(option => option.id === event)?.name || event;
     }
 
-    function formatTime(value) {
+    function formatTime(value, formatter = dateFormat) {
         if (value == null || value === '') return '—';
         let normalized = value;
         if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(value)) {
@@ -244,7 +331,7 @@
             if (Math.abs(normalized) < 1000000000000) normalized *= 1000;
         }
         const date = new Date(normalized);
-        return Number.isNaN(date.getTime()) ? String(value) : dateFormat.format(date);
+        return Number.isNaN(date.getTime()) ? String(value) : formatter.format(date);
     }
 
     function mount(host) {
@@ -257,7 +344,8 @@
         const library = find('library');
         const editor = find('editor');
         const nameInput = find('name');
-        const pageState = document.querySelector('[data-workflow-state]');
+        const pageHeading = find('page-heading');
+        const pageState = find('state');
         const nodeList = find('nodes');
         const settings = find('step-settings');
         const canvasBody = find('canvas-body');
@@ -272,20 +360,30 @@
         const triggerNode = {id: '__trigger', type: 'TRIGGER'};
         const endNode = {id: '__exit', type: 'END'};
         const controls = ['save', 'publish', 'pause', 'history', 'simulation', 'back', 'run-test', 'layout-reset',
-            'preflight', 'run-history', 'interruptions'];
+            'preflight', 'run-history'];
         const presets = root.querySelectorAll('[data-workflow-preset]');
         const tools = root.querySelectorAll('[data-workflow-tool]');
         let workflows = [];
+        let flowPage = null;
+        let emailPage = null;
+        let emailFilters = new URLSearchParams();
+        let canExportEmails = false;
+        let listRequest = 0;
+        let mailRequest = 0;
+        let trackingOnly = false;
         let templates = [];
         let providers = [];
+        const productLabels = new Map();
+        const discountLabels = new Map();
         let triggerOptions = [checkoutTrigger];
         let canManage = false;
         let canPublish = false;
         let branching = false;
         let flexible = false;
         let preflightAvailable = false;
-        let entryDiagnosticsAvailable = false;
         let interruptionsAvailable = false;
+        let earlyExitAvailable = false;
+        const testEventMinutes = new Map();
         let interruptionRules = null;
         let working = null;
         let selected = triggerNode.id;
@@ -298,6 +396,7 @@
         let simulated = new Map();
         let edges = [];
         let anchors = new Map();
+        let branchMarkers = [];
         let zoom = 1;
         let pan = null;
         let drawing = false;
@@ -306,6 +405,8 @@
         let matchGroupId = 0;
         let conditionPanelId = 0;
         let expandedConditions = new WeakSet();
+        let extendedRuleConditions = false;
+        let simulationObservationInputs = new Map();
 
         function element(tag, className, text) {
             const node = document.createElement(tag);
@@ -346,9 +447,13 @@
             select.value = current || '';
         }
 
-        async function request(suffix, fields, method) {
+        function request(suffix, fields, method) {
+            return requestJson(api + suffix, fields, method);
+        }
+
+        async function requestJson(url, fields, method) {
             const isPost = method === 'POST';
-            const response = await host.fetch(api + suffix + (isPost ? '' : '?' + fields), {
+            const response = await host.fetch(url + (isPost ? '' : '?' + fields), {
                 method, credentials: 'same-origin',
                 headers: {Accept: 'application/json', ...(isPost ? {'X-Requested-With': 'XMLHttpRequest'} : {})},
                 ...(isPost ? {body: fields} : {})
@@ -365,21 +470,98 @@
             const list = find('list');
             list.replaceChildren();
             if (workflows.length === 0) {
-                list.append(element('li', 'autom-workflow-empty', '暂无流程。'));
-                return;
+                list.append(emptyTableRow('暂无流程。', 6));
             }
             for (const workflow of workflows) {
-                const row = element('li');
-                const opener = button('autom-workflow-row', '', () => openEditor(workflow));
-                opener.append(element('strong', '', workflow.name),
-                    element('span', 'autom-workflow-status', statusLabel(workflow.status)),
-                    element('i', 'fa fa-angle-right'));
-                row.append(opener);
+                const row = element('tr');
+                const status = element('td');
+                status.append(element('span', 'autom-workflow-status', statusLabel(workflow.status)));
+                const actions = element('td', 'autom-workflow-row-actions');
+                actions.append(button('', '编辑', () => openListedFlow(workflow, false)),
+                    button('', '状态跟踪', () => openListedFlow(workflow, true)));
+                row.append(element('th', '', workflow.name), status,
+                    element('td', '', workflow.createdAt == null ? '未记录' : formatTime(workflow.createdAt)),
+                    element('td', 'autom-workflow-number', workflow.inJourney ?? '—'),
+                    element('td', 'autom-workflow-number', workflow.queuedEmails ?? '—'), actions);
+                row.children[0].setAttribute('scope', 'row');
                 list.append(row);
+            }
+            renderPager('list', flowPage);
+        }
+
+        function emptyTableRow(text, columns) {
+            const row = element('tr');
+            const cell = element('td', 'autom-workflow-empty', text);
+            cell.colSpan = columns;
+            row.append(cell);
+            return row;
+        }
+
+        function renderPager(kind, data, loading = false) {
+            const pager = find(kind + '-pager');
+            pager.hidden = !data || data.total === 0;
+            if (pager.hidden) return;
+            const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+            find(kind + '-page-label').textContent = '共 ' + data.total + ' 条 · 第 ' + data.page + ' / ' + pages + ' 页';
+            const previous = find(kind + '-prev');
+            const next = find(kind + '-next');
+            previous.disabled = loading || data.page <= 1;
+            next.disabled = loading || data.page >= pages;
+            previous.hidden = data.page <= 1;
+            next.hidden = data.page >= pages;
+            const size = find(kind + '-size');
+            size.disabled = loading;
+            if (!loading) size.value = String(data.pageSize);
+        }
+
+        async function loadFlowPage(page, size = flowPage.pageSize) {
+            const current = ++listRequest;
+            renderPager('list', flowPage, true);
+            try {
+                const result = await request('/flows', new URLSearchParams({shop, page, size}), 'GET');
+                if (current !== listRequest || library.hidden) return;
+                flowPage = result;
+                workflows = result.items;
+                updateList();
+            } catch (error) {
+                if (current === listRequest) {
+                    message(error.message || '无法读取流程列表。', true);
+                    renderPager('list', flowPage);
+                }
             }
         }
 
-        function openEditor(flow) {
+        async function openListedFlow(item, tracking) {
+            const current = ++listRequest;
+            try {
+                let flow = item;
+                if (!item.steps) {
+                    const result = await request('/flow', new URLSearchParams({shop, id: item.id}), 'GET');
+                    if (current !== listRequest || library.hidden) return;
+                    flow = result.workflow;
+                    for (const [id, name] of Object.entries(result.productLabels || {})) productLabels.set(id, name);
+                    for (const [id, name] of Object.entries(result.discountLabels || {})) discountLabels.set(id, name);
+                }
+                openEditor(flow, tracking);
+                if (tracking) openHistory();
+            } catch (error) {
+                if (current === listRequest) {
+                    message(error.message || '无法打开流程。', true);
+                    renderPager('list', flowPage);
+                }
+            }
+        }
+
+        function openEditor(flow, tracking = false) {
+            trackingOnly = tracking;
+            editor.dataset.tracking = String(tracking);
+            ++mailRequest;
+            emailPage = null;
+            emailFilters = new URLSearchParams();
+            for (const field of ['recipient', 'from', 'to']) find('email-' + field).value = '';
+            find('email-export').hidden = true;
+            find('email-list').replaceChildren();
+            renderPager('email', null);
             working = copyFlow(flow, branching || flexible || triggerOptions.length > 1);
             expandedConditions = new WeakSet(flow.id ? [] : [
                 ...(working.trigger?.conditions || []),
@@ -387,19 +569,20 @@
             ]);
             selected = triggerNode.id;
             inspector.hidden = true;
+            simulationObservationInputs.clear();
+            find('test-observations').replaceChildren();
             inspectorPosition = null;
             inspector.style.left = '';
             inspector.style.top = '';
             inspector.style.right = '';
             activeInsertion = null;
             simulated = new Map();
+            showSimulationNotice();
             dirty = !flow.id;
             message('');
             find('test-panel').hidden = true;
             find('history-panel').hidden = true;
             find('preflight-panel').hidden = true;
-            find('interruptions-panel').hidden = true;
-            find('interruptions').setAttribute('aria-expanded', 'false');
             find('preflight-result').replaceChildren();
             find('history-form').hidden = !preflightAvailable;
             find('history-journey').value = '';
@@ -407,22 +590,28 @@
             find('history-from').value = '';
             find('history-to').value = '';
             find('paid-minute').value = '';
-            find('interruption-event').value = '';
-            find('interruption-minute').value = '';
+            testEventMinutes.clear();
             find('test-orders').value = '0';
             find('test-tags').value = '';
             find('test-ab-variant').value = '';
             find('test-interactions').replaceChildren();
+            find('test-extra-interactions').replaceChildren();
+            find('test-extra').open = false;
             library.hidden = true;
+            pageHeading.hidden = false;
             editor.hidden = false;
             updateEditor();
             fitCanvasHeight();
             resetViewport();
-            (nameInput.disabled ? find('back') : nameInput).focus();
+            (tracking ? find('tracking-name') : nameInput.disabled ? find('back') : nameInput).focus();
         }
 
         function updateEditor() {
             nameInput.value = working.name;
+            nameInput.hidden = trackingOnly;
+            const name = find('tracking-name');
+            name.hidden = !trackingOnly;
+            name.textContent = working.name;
             renderActions();
             renderNodes();
         }
@@ -434,26 +623,23 @@
                 pageState.textContent = statusLabel(working.status);
                 pageState.hidden = false;
             }
-            find('version').textContent = published
+            const version = find('version');
+            version.hidden = trackingOnly;
+            version.textContent = published
                 ? '草稿版本 ' + working.revision + ' · 已发布版本 ' + working.publishedRevision + (dirty ? ' · 有未保存的更改' : '')
                 : (dirty ? '有未保存的更改' : '尚未发布');
             nameInput.disabled = !canManage || busy;
+            nameInput.readOnly = trackingOnly;
             for (const control of controls) find(control).disabled = busy;
             const editable = canEditGraph();
             find('save').hidden = find('simulation').hidden = !editable;
             find('publish').hidden = !canPublish;
             find('preflight').hidden = !preflightAvailable || !canManage;
-            find('interruptions').hidden = !interruptionsAvailable && !configuredInterruptions().length;
-            find('interruptions').textContent = '中断规则（' + configuredInterruptions().length + '）';
-            for (const row of find('interruptions-result').children) {
-                const input = row.children[0];
-                if (input?.dataset.interruption) input.disabled = !interruptionsAvailable || !editable || busy;
-            }
             find('pause').hidden = !canManage || working.status !== 'ACTIVE';
             find('history').hidden = !working.id;
             find('test-payment').hidden = !selectedTrigger()?.paymentExit;
             find('history').textContent = preflightAvailable ? '运行排查' : '运行记录';
-            document.getElementById('workflow-history-title').textContent = find('history').textContent;
+            find('history-panel').setAttribute('aria-label', find('history').textContent);
             find('layout-reset').hidden = !branching || !editable || !Object.keys(working.layout || {}).length;
             find('save').disabled ||= !dirty;
             find('publish').disabled ||= !editable || dirty || !working.id || upToDate;
@@ -474,7 +660,7 @@
             dirty = true;
             if (!layoutOnly) {
                 simulated.clear();
-                find('test-result').replaceChildren();
+                showSimulationNotice();
                 invalidatePreflight('流程配置已更改，请重新运行发布检查。');
             }
             renderActions();
@@ -492,10 +678,13 @@
         }
 
         function renderNodes(updateSettings = true) {
+            if (trackingOnly) return;
+            expandCanvas(working.layout);
             nodeList.replaceChildren();
             connectors = [];
             edges = [];
             anchors = new Map();
+            branchMarkers = [];
             if (!activeInsertion) {
                 const location = locateStep(working.steps, selected);
                 const entry = (flexible || branching) && selected === triggerNode.id ? 0 : Math.min(1, working.steps.length);
@@ -546,8 +735,7 @@
                 EXIT: '停止本次流程', CONTINUE: '沿本路走向汇合点', ADD_TAG: step.tag || '请填写标签'};
             if (step.type === 'BRANCH') {
                 const count = step.branch.conditions.length;
-                const incomplete = !count || !step.branch.yes.length || !step.branch.no.length
-                    || step.branch.conditions.some(rule => !String(rule.value ?? '').trim()
+                const incomplete = !count || step.branch.conditions.some(rule => !String(rule.value ?? '').trim()
                         || (rule.field.startsWith('EMAIL_') && !rule.emailStepId));
                 details.BRANCH = count ? (step.branch.match === 'ANY' ? '满足任一条件' : '满足全部条件') + ' · ' + count + ' 条'
                     : '请配置条件';
@@ -556,7 +744,6 @@
             if (step.type === 'AB') {
                 const percentA = step.branch.percentA ?? 50;
                 details.AB = 'A ' + percentA + '% · B ' + (100 - percentA) + '%';
-                action.dataset.incomplete = String(!step.branch.yes.length || !step.branch.no.length);
             }
             const text = element('span', 'autom-workflow-node-copy');
             const title = step.type === 'TRIGGER' ? (missingTrigger ? '选择触发事件' : trigger?.name || '触发事件不可用')
@@ -578,6 +765,7 @@
         function renderBranch(item, step) {
             const routes = element('div', 'autom-workflow-branch-routes');
             const join = pathContinues([step]) ? Symbol('join') : null;
+            const markers = [];
             const isTest = step.type === 'AB';
             const percentA = isTest ? step.branch.percentA ?? 50 : 0;
             const lanes = isTest ? [['yes', 'A · ' + percentA + '%', 'AB_A'], ['no', 'B · ' + (100 - percentA) + '%', 'AB_B']]
@@ -589,10 +777,13 @@
                 lane.dataset.route = name;
                 lane.dataset.taken = String(simulated.get(step.id) === result);
                 const laneKey = Symbol('lane');
-                const badge = element('span', 'autom-workflow-route-label', caption);
+                const first = step.branch[name][0]?.id;
+                const badge = element('span', 'autom-workflow-route-label',
+                    first ? caption : caption + ' · 直接汇入主线');
                 anchors.set(laneKey, badge);
+                markers.push({id: laneKey, first});
                 edges.push({from: step.id, to: laneKey});
-                lane.append(badge, renderConnector(step.branch[name], 0, true, laneKey, step.branch[name][0]?.id || join));
+                lane.append(badge, renderConnector(step.branch[name], 0, true, laneKey, first || join));
                 const steps = element('ol', 'autom-workflow-lane-nodes');
                 renderSequence(steps, step.branch[name], join);
                 lane.append(steps);
@@ -604,6 +795,7 @@
                 anchors.set(join, joinBadge);
                 item.append(joinBadge);
             }
+            branchMarkers.push({source: step.id, routes, lanes: markers, join});
             return join;
         }
 
@@ -628,7 +820,7 @@
             const connector = element('div', 'autom-workflow-connector');
             const target = {steps, index};
             edges.push({from, to, connector});
-            if (allow && insertionTypes(steps).some(type => canInsert(target, type))) addInsertion(connector, target);
+            if (allow && insertionTypes(branching, flexible).some(type => canInsert(target, type))) addInsertion(connector, target);
             return connector;
         }
 
@@ -637,14 +829,18 @@
             card.style.translate = offset ? offset.x + 'px ' + offset.y + 'px' : '';
         }
 
+        function expandCanvas(layout) {
+            const extra = Math.max(0, ...Object.values(layout || {}).map(offset => offset.y));
+            surface.style.setProperty?.('--flow-extra-bottom', extra + 'px');
+        }
+
         function offsetBounds(card, start) {
             const box = card.getBoundingClientRect();
             const bounds = surface.getBoundingClientRect();
             const left = start.x + (bounds.left - box.left) / zoom + 8;
             const right = start.x + (bounds.right - box.right) / zoom - 8;
             const top = start.y + (bounds.top - box.top) / zoom + 8;
-            const bottom = start.y + (bounds.bottom - box.bottom) / zoom - 8;
-            return (x, y) => [Math.min(right, Math.max(left, x)), Math.min(bottom, Math.max(top, y))];
+            return (x, y) => [Math.min(right, Math.max(left, x)), Math.max(top, y)];
         }
 
         function attachHandle(card, step) {
@@ -660,21 +856,46 @@
                 const constrain = offsetBounds(card, start);
                 const startX = event.clientX;
                 const startY = event.clientY;
+                const startScrollTop = viewport.scrollTop || 0;
                 let next = working.layout;
-                const move = pointer => {
-                    const [x, y] = constrain(start.x + (pointer.clientX - startX) / zoom,
-                        start.y + (pointer.clientY - startY) / zoom);
+                let pointerX = startX;
+                let pointerY = startY;
+                let scrollFrame;
+                const update = () => {
+                    const scrollDelta = (viewport.scrollTop || 0) - startScrollTop;
+                    const [x, y] = constrain(start.x + (pointerX - startX) / zoom,
+                        start.y + (pointerY - startY + scrollDelta) / zoom);
                     next = moveCard(working.layout, step.id, x, y);
                     applyOffset(card, next[step.id]);
+                    expandCanvas(next);
                     scheduleEdges();
+                };
+                const scrollDown = () => {
+                    scrollFrame = undefined;
+                    const bottom = viewport.getBoundingClientRect?.().bottom;
+                    const speed = Math.min(20, Math.ceil((pointerY - bottom + 42) / 3));
+                    if (handle.dataset.dragging !== 'true' || !(speed > 0) || next[step.id]?.y >= maxCardDownOffset) return;
+                    const previous = viewport.scrollTop;
+                    viewport.scrollTop += speed;
+                    if (viewport.scrollTop === previous) return;
+                    update();
+                    scrollFrame = host.requestAnimationFrame(scrollDown);
+                };
+                const move = pointer => {
+                    pointerX = pointer.clientX;
+                    pointerY = pointer.clientY;
+                    update();
+                    if (scrollFrame == null && host.requestAnimationFrame) scrollFrame = host.requestAnimationFrame(scrollDown);
                 };
                 const end = pointer => {
                     handle.removeEventListener('pointermove', move);
                     handle.removeEventListener('pointerup', end);
                     handle.removeEventListener('pointercancel', end);
                     handle.dataset.dragging = 'false';
+                    if (scrollFrame != null) host.cancelAnimationFrame?.(scrollFrame);
                     if (pointer.type === 'pointercancel') {
                         applyOffset(card, working.layout[step.id]);
+                        expandCanvas(working.layout);
                         scheduleEdges();
                         return;
                     }
@@ -697,6 +918,7 @@
                 const [x, y] = offsetBounds(card, start)(start.x + direction[0] * increment, start.y + direction[1] * increment);
                 working.layout = moveCard(working.layout, step.id, x, y);
                 applyOffset(card, working.layout[step.id]);
+                expandCanvas(working.layout);
                 markChanged(true);
                 scheduleEdges();
             });
@@ -716,26 +938,69 @@
             const bounds = surface.getBoundingClientRect();
             if (!bounds.width) return;
             const ns = 'http://www.w3.org/2000/svg';
+            const measure = element => {
+                const box = element.getBoundingClientRect();
+                return edgeBox((box.left - bounds.left) / zoom, (box.top - bounds.top) / zoom,
+                    (box.right - bounds.left) / zoom, (box.bottom - bounds.top) / zoom);
+            };
+            const markerIds = branchMarkers.flatMap(({lanes, join}) => [
+                ...lanes.map(lane => lane.id), ...(join == null ? [] : [join])
+            ]);
+            for (const id of markerIds) applyOffset(anchors.get(id));
+            const boxes = new Map(Array.from(anchors, ([id, anchor]) => [id, measure(anchor)]));
+            const markerPositions = new Map();
+            const placeMarker = (id, position) => {
+                const box = boxes.get(id);
+                const width = box.right - box.left;
+                const height = box.bottom - box.top;
+                const left = Math.max(0, Math.min(bounds.width / zoom - width, position.x - width / 2));
+                const top = Math.max(0, Math.min(bounds.height / zoom - height, position.y - height / 2));
+                markerPositions.set(id, {x: left - box.left, y: top - box.top});
+                boxes.set(id, edgeBox(left, top, left + width, top + height));
+            };
+            const mergeEdges = new Map(branchMarkers.filter(branch => branch.join != null)
+                .map(branch => [branch.join, {incoming: [], outgoing: null}]));
+            for (const {from, to} of edges) {
+                mergeEdges.get(to)?.incoming.push(from);
+                const merge = mergeEdges.get(from);
+                if (merge) merge.outgoing = to;
+            }
+            for (const {source, routes, lanes} of branchMarkers) {
+                const split = boxes.get(source);
+                const laneCenter = measure(routes).x;
+                for (const {id, first} of lanes) {
+                    const badge = boxes.get(id);
+                    const next = boxes.get(first);
+                    placeMarker(id, next ? edgeMarker(split, next, badge) : {
+                        x: split.x + badge.x - laneCenter,
+                        y: split.bottom + (badge.bottom - badge.top) / 2 + 14
+                    });
+                }
+            }
+            // Nested merges are rendered before the parent merge that receives their paths.
+            for (const [join, {incoming, outgoing}] of mergeEdges) {
+                const tails = incoming.map(id => boxes.get(id));
+                const next = boxes.get(outgoing);
+                if (!tails.length || !next) continue;
+                const span = edgeBox(Math.min(...tails.map(box => box.left)), Math.min(...tails.map(box => box.top)),
+                    Math.max(...tails.map(box => box.right)), Math.max(...tails.map(box => box.bottom)));
+                placeMarker(join, edgeMarker(span, next, boxes.get(join)));
+            }
+            for (const [id, position] of markerPositions) applyOffset(anchors.get(id), position);
             edgeLayer.replaceChildren();
             surface.dataset.edges = 'true';
             for (const {from, to, connector} of edges) {
-                const start = anchors.get(from)?.getBoundingClientRect();
-                const end = anchors.get(to)?.getBoundingClientRect();
+                const start = boxes.get(from);
+                const end = boxes.get(to);
                 if (!start || !end) continue;
-                const x1 = (start.left + start.width / 2 - bounds.left) / zoom;
-                const y1 = (start.bottom - bounds.top) / zoom;
-                const x2 = (end.left + end.width / 2 - bounds.left) / zoom;
-                const y2 = (end.top - bounds.top) / zoom;
-                const midpoint = (y1 + y2) / 2;
+                const line = edgePath(start, end);
                 const path = document.createElementNS(ns, 'path');
-                path.setAttribute('d', `M ${x1} ${y1} V ${midpoint} H ${x2} V ${y2}`);
+                path.setAttribute('d', line.path);
                 edgeLayer.append(path);
                 if (connector) {
-                    const box = connector.getBoundingClientRect();
-                    const centerX = (box.left + box.width / 2 - bounds.left) / zoom;
-                    const centerY = (box.top + box.height / 2 - bounds.top) / zoom;
-                    connector.style.setProperty('--flow-edge-x', ((x1 + x2) / 2 - centerX) + 'px');
-                    connector.style.setProperty('--flow-edge-y', (midpoint - centerY) + 'px');
+                    const box = measure(connector);
+                    connector.style.setProperty('--flow-edge-x', (line.x - box.x) + 'px');
+                    connector.style.setProperty('--flow-edge-y', (line.y - box.y) + 'px');
                 }
             }
             alignOpenInsertionMenu();
@@ -827,7 +1092,7 @@
             entry.alignMenu = () => positionInsertionMenu(choices, open);
             open.setAttribute('aria-label', '在此插入节点');
             open.setAttribute('aria-expanded', 'false');
-            const allowedTypes = insertionTypes(target.steps === working.steps, branching, flexible);
+            const allowedTypes = insertionTypes(branching, flexible);
             for (const {label, types} of insertionGroups) {
                 const available = types.filter(type => allowedTypes.includes(type));
                 if (!available.length) continue;
@@ -934,18 +1199,7 @@
                 return;
             }
             if (step.type === 'ADD_TAG') {
-                const tag = element('input');
-                tag.type = 'text';
-                tag.maxLength = 100;
-                tag.value = step.tag || '';
-                tag.placeholder = '请输入标签名称';
-                tag.disabled = !canEditGraph() || busy;
-                tag.addEventListener('input', () => {
-                    step.tag = tag.value;
-                    markChanged();
-                    renderNodes(false);
-                });
-                labeledControl(settings, '客户标签', tag);
+                renderTagAction(step);
                 settings.append(element('p', 'autom-workflow-hint', '执行到此节点时为客户添加标签。'));
                 addRemoveControl(step);
                 return;
@@ -975,52 +1229,256 @@
                 });
                 labeledControl(settings, '发件通道', provider);
             }
-            const isWait = step.type === 'WAIT';
-            const label = element('label', '', isWait ? '等待时长（分钟）' : '邮件模板');
-            const input = element(isWait ? 'input' : 'select');
-            if (isWait) {
+            if (step.type === 'WAIT') {
+                const input = element('input');
                 input.type = 'number';
                 input.min = '1';
                 input.max = '43200';
                 input.step = '1';
                 input.value = step.minutes;
+                input.disabled = !canEditGraph() || busy;
+                input.addEventListener('change', () => {
+                    if (!input.value || !input.checkValidity()) {
+                        input.value = step.minutes;
+                        message('等待时长请输入 1 至 43200 之间的整数分钟。', true);
+                        return;
+                    }
+                    step.minutes = Number(input.value);
+                    markChanged();
+                    message('');
+                    renderNodes(false);
+                });
+                labeledControl(settings, '等待时长（分钟）', input);
             } else {
-                selectOptions(input, selectableTemplates(), step.templateId, '请选择邮件模板');
-            }
-            input.disabled = !canEditGraph() || busy;
-            input.addEventListener('change', () => {
-                if (isWait && (!input.value || !input.checkValidity())) {
-                    input.value = step.minutes;
-                    message('等待时长请输入 1 至 43200 之间的整数分钟。', true);
-                    return;
-                }
-                if (isWait) step.minutes = Number(input.value);
-                else {
-                    step.templateId = input.value;
-                    const accepted = new Set(templateParameters(step).map(parameter => parameter.name));
-                    step.parameters = Object.fromEntries(Object.entries(step.parameters || {})
-                        .filter(([name]) => accepted.has(name)));
-                }
-                markChanged();
-                message('');
-                renderNodes(!isWait);
-                if (!isWait) find('email-template')?.focus();
-            });
-            if (!isWait) input.setAttribute('data-workflow-email-template', '');
-            label.append(input);
-            settings.append(label);
-            if (!isWait) renderTemplateParameters(step);
-            if (!isWait && canManage) {
-                const hint = element('p', 'autom-workflow-hint', selectedTrigger()?.paymentExit
-                    ? '模板需已发布并同步到发件通道，并包含恢复结账按钮。'
-                    : '模板需已发布并同步到发件通道，请选择适用于当前触发事件的邮件模板。');
-                const link = element('a', 'autom-workflow-templates', '打开邮件模板');
-                link.href = root.dataset.templatesUrl;
-                link.target = '_blank';
-                link.rel = 'noopener';
-                settings.append(hint, link);
+                renderEmailTemplatePicker(step);
+                renderTemplateParameters(step);
+                const template = selectableTemplates().find(item => item.id === step.templateId);
+                if (template?.productSlotCount > 0) renderTemplateAssetPicker(step, template, 'products');
+                if (template?.supportsCoupon) renderTemplateAssetPicker(step, template, 'discounts');
             }
             addRemoveControl(step);
+        }
+
+        function renderEmailTemplatePicker(step) {
+            const templates = selectableTemplates();
+            const current = templates.find(item => item.id === step.templateId);
+            const selectedName = current?.name || (step.templateId ? '当前模板不可用' : '请选择邮件模板');
+            const editable = canEditGraph() && !busy;
+            const picker = element('details', 'autom-workflow-template-picker');
+            const summary = element('summary');
+            summary.setAttribute('data-workflow-email-template', '');
+            summary.setAttribute('aria-label', '邮件模板，' + selectedName);
+            const arrow = element('i', 'fa fa-angle-down');
+            arrow.setAttribute('aria-hidden', 'true');
+            summary.append(element('span', '', selectedName), arrow);
+            if (!editable) {
+                summary.setAttribute('aria-disabled', 'true');
+                summary.addEventListener('click', event => event.preventDefault());
+            }
+
+            const panel = element('div', 'autom-workflow-template-panel');
+            const search = element('input');
+            search.type = 'search';
+            search.placeholder = '搜索邮件模板';
+            search.setAttribute('aria-label', '搜索邮件模板');
+            const options = element('div', 'autom-workflow-template-options');
+            const status = element('p', 'autom-workflow-hint');
+            status.setAttribute('role', 'status');
+            panel.append(search, status, options);
+
+            function selectTemplate(id) {
+                if (!canEditGraph() || busy) return;
+                if (id === step.templateId) {
+                    picker.open = false;
+                    summary.focus();
+                    return;
+                }
+                step.templateId = id;
+                const next = templates.find(item => item.id === id);
+                if (next?.productSlotCount > 0) {
+                    step.productSourceIds = (step.productSourceIds || []).slice(0, next.productSlotCount);
+                } else delete step.productSourceIds;
+                if (next?.supportsCoupon) step.discountSourceId ??= '';
+                else delete step.discountSourceId;
+                const accepted = new Set(templateParameters(step).map(parameter => parameter.name));
+                step.parameters = Object.fromEntries(Object.entries(step.parameters || {})
+                    .filter(([name]) => accepted.has(name)));
+                markChanged();
+                message('');
+                renderNodes();
+                find('email-template')?.focus();
+            }
+
+            function renderOptions() {
+                const query = (search.value || '').trim().toLocaleLowerCase();
+                const matches = templates.filter(item => !query || item.name.toLocaleLowerCase().includes(query));
+                options.replaceChildren();
+                status.textContent = matches.length ? '' : query ? '没有匹配的邮件模板' : '没有可用的邮件模板';
+                if (!query && step.templateId && editable) {
+                    options.append(button('autom-workflow-template-option', '清除选择', () => selectTemplate('')));
+                }
+                for (const item of matches) {
+                    const option = button('autom-workflow-template-option', item.name, () => selectTemplate(item.id));
+                    option.dataset.templateId = item.id;
+                    option.setAttribute('aria-pressed', String(item.id === step.templateId));
+                    option.disabled = !editable;
+                    options.append(option);
+                }
+            }
+
+            search.addEventListener('input', renderOptions);
+            picker.addEventListener('toggle', () => {
+                if (!picker.open || !editable) return;
+                search.value = '';
+                renderOptions();
+                search.focus();
+            });
+            picker.addEventListener('keydown', event => {
+                if (event.key !== 'Escape' || !picker.open) return;
+                event.preventDefault();
+                picker.open = false;
+                summary.focus();
+            });
+            picker.append(summary, panel);
+            settings.append(element('p', 'autom-workflow-template-label', '邮件模板'), picker);
+        }
+
+        function renderTemplateAssetPicker(step, template, kind) {
+            const products = kind === 'products';
+            const title = products ? '关联商品' : '优惠券';
+            const labels = products ? productLabels : discountLabels;
+            const url = products ? root.dataset.productOptionsUrl : root.dataset.discountOptionsUrl;
+            const max = template.productSlotCount;
+            const editable = canEditGraph() && !busy;
+            const selection = () => products ? step.productSourceIds || []
+                : step.discountSourceId ? [step.discountSourceId] : [];
+            const displayName = id => labels.get(id) || id;
+
+            const picker = element('details', 'autom-workflow-template-picker autom-workflow-asset-picker');
+            picker.dataset.assetPicker = kind;
+            const summary = element('summary');
+            const summaryText = element('span');
+            const arrow = element('i', 'fa fa-angle-down');
+            arrow.setAttribute('aria-hidden', 'true');
+            summary.append(summaryText, arrow);
+            const panel = element('div', 'autom-workflow-template-panel');
+            const search = element('input');
+            search.type = 'search';
+            search.maxLength = 120;
+            search.placeholder = products ? '搜索本店商品' : '搜索券名或优惠码';
+            search.setAttribute('aria-label', search.placeholder);
+            const status = element('p', 'autom-workflow-hint');
+            status.setAttribute('role', 'status');
+            const options = element('div', 'autom-workflow-template-options');
+            const list = {matches: [], revision: 0, timer: null};
+            const limit = products ? element('p', 'autom-workflow-asset-limit') : null;
+            panel.append(search, status, options);
+            if (limit) panel.append(limit);
+            picker.append(summary, panel);
+
+            function renderOptions() {
+                const selected = selection();
+                let value = selected.map(displayName).join('、');
+                if (products && selected.length) value = '（' + selected.length + '）' + value;
+                if (!value && products) value = template.defaultProductSourceId
+                    ? '模板默认商品 · ' + displayName(template.defaultProductSourceId) : '选择商品';
+                if (!value) value = step.discountSourceId == null ? '选择优惠券' : '不使用优惠券';
+                summaryText.textContent = value;
+                summary.title = value;
+                summary.setAttribute('aria-label', title + '，' + value);
+                if (limit) limit.textContent = '已选 ' + selected.length + ' / ' + max;
+                options.replaceChildren();
+                if (!products && editable) {
+                    const clear = button('autom-workflow-template-option', '不使用优惠券', () => choose(''));
+                    clear.setAttribute('aria-pressed', String(step.discountSourceId === ''));
+                    options.append(clear);
+                }
+                for (const id of new Set([...selected, ...list.matches])) {
+                    const index = selected.indexOf(id);
+                    const option = button('autom-workflow-template-option autom-workflow-asset-option', '', () => choose(id));
+                    if (products) {
+                        const icon = element('i', index >= 0 ? 'fa fa-check-square-o' : 'fa fa-square-o');
+                        icon.setAttribute('aria-hidden', 'true');
+                        option.append(icon);
+                    }
+                    option.append(element('span', '', products && index >= 0
+                        ? '槽位 ' + (index + 1) + ' · ' + displayName(id) : displayName(id)));
+                    option.dataset.assetId = id;
+                    option.setAttribute('aria-pressed', String(index >= 0));
+                    option.disabled = !editable || (products && index < 0 && selected.length >= max);
+                    options.append(option);
+                }
+            }
+
+            function choose(id) {
+                if (!canEditGraph() || busy) return;
+                if (products) {
+                    const selected = selection();
+                    if (selected.includes(id)) step.productSourceIds = selected.filter(item => item !== id);
+                    else if (selected.length < max) step.productSourceIds = [...selected, id];
+                    else return;
+                } else {
+                    if (step.discountSourceId !== id) {
+                        step.discountSourceId = id;
+                        markChanged();
+                    }
+                    renderOptions();
+                    picker.open = false;
+                    summary.focus();
+                    return;
+                }
+                markChanged();
+                renderOptions();
+                const active = Array.from(options.children).find(item => item.dataset.assetId === id);
+                (active || search).focus({preventScroll: true});
+            }
+
+            async function load(revision) {
+                const query = (search.value || '').trim();
+                const params = new URLSearchParams({shop});
+                if (query) params.set('q', query);
+                list.matches = [];
+                status.textContent = '正在搜索…';
+                renderOptions();
+                try {
+                    const response = await host.fetch(url + '?' + params, {
+                        method: 'GET', credentials: 'same-origin', headers: {Accept: 'application/json'}
+                    });
+                    const items = await response.json();
+                    if (!response.ok || response.redirected || !Array.isArray(items)) throw new Error();
+                    if (revision !== list.revision || picker.isConnected === false) return;
+                    list.matches = items.filter(item => typeof item?.sourceId === 'string' && item.sourceId).map(item => {
+                        labels.set(item.sourceId, [item.title, !products && item.code].filter(Boolean).join(' · ') || item.sourceId);
+                        return item.sourceId;
+                    });
+                    status.textContent = list.matches.length ? '' : (products ? '没有匹配的商品' : '没有匹配的有效优惠券');
+                    renderOptions();
+                } catch {
+                    if (revision === list.revision) status.textContent = '加载失败，请重新搜索。';
+                }
+            }
+
+            search.addEventListener('input', () => {
+                host.clearTimeout(list.timer);
+                const revision = ++list.revision;
+                list.timer = host.setTimeout(() => load(revision), 180);
+            });
+            picker.addEventListener('toggle', () => {
+                host.clearTimeout(list.timer);
+                const revision = ++list.revision;
+                if (!picker.open) return;
+                search.value = '';
+                load(revision);
+                search.focus();
+            });
+            picker.addEventListener('keydown', event => {
+                if (event.key !== 'Escape' || !picker.open) return;
+                event.preventDefault();
+                picker.open = false;
+                summary.focus();
+            });
+            renderOptions();
+            settings.append(element('p', 'autom-workflow-template-label', title), picker);
         }
 
         function templateParameters(step) {
@@ -1088,7 +1546,6 @@
                 if (!option?.paymentExit) find('paid-minute').value = '';
                 markChanged();
                 renderNodes();
-                if (!find('interruptions-panel').hidden) renderInterruptionRules();
                 if (!find('test-panel').hidden) renderTestInterruption();
                 settings.querySelector?.('select')?.focus();
             });
@@ -1112,11 +1569,13 @@
                 });
                 labeledControl(settings, '目标链接', link);
             }
-            renderConditions(working.trigger, ['ORDER_COUNT', 'TAG'], [], '', '进入条件');
+            renderConditions(working.trigger, availableRuleFields(false), [], '', '进入条件');
         }
 
         function renderExitSettings() {
-            settings.append(element('p', 'autom-workflow-hint', '所有步骤执行完毕后自动结束流程。以下条件可提前停止任意路径。'));
+            const hint = element('p', 'autom-workflow-hint', '所有步骤执行完毕后自动结束流程。');
+            hint.append(element('br'), element('span', '', '提前退出条件在流程运行期间一直生效。'));
+            settings.append(hint);
             if (!working.exit) return;
             if (selectedTrigger()?.paymentExit) {
                 const paid = element('input');
@@ -1133,66 +1592,60 @@
             timeout.min = '1';
             timeout.max = '43200';
             timeout.step = '1';
-            timeout.placeholder = '留空表示不按时长退出';
-            timeout.value = working.exit.timeoutMinutes ?? '';
+            timeout.placeholder = '默认 60 分钟';
+            timeout.value = working.exit.timeoutMinutes;
             timeout.disabled = !canEditGraph() || busy;
             timeout.addEventListener('change', () => {
                 if (timeout.value && !timeout.checkValidity()) {
-                    timeout.value = working.exit.timeoutMinutes ?? '';
+                    timeout.value = working.exit.timeoutMinutes;
                     message('退出时限请输入 1 至 43200 之间的整数分钟。', true);
                     return;
                 }
-                working.exit.timeoutMinutes = timeout.value === '' ? null : Number(timeout.value);
+                working.exit.timeoutMinutes = timeout.value === '' ? defaultTimeoutMinutes : Number(timeout.value);
+                timeout.value = working.exit.timeoutMinutes;
                 markChanged();
                 message('');
             });
-            labeledControl(settings, '从触发事件计算的退出时限（分钟）', timeout);
+            labeledControl(settings, '最长运行时间（从入场起算，分钟）', timeout);
+            renderEarlyExit();
         }
 
         function renderBranchSettings(step) {
             const prior = priorEmails(working.steps, step.id) || [];
-            renderConditions(step.branch, Object.keys(ruleFields), prior,
-                '条件成立时走「是」路，其余走「否」路。两路在后续步骤前汇合。', '分支条件');
+            renderConditions(step.branch, availableRuleFields(true), prior,
+                '条件成立时走「是」路，其余走「否」路。空路径直接汇入主线，其他路径执行完后汇合。', '分支条件');
         }
 
         function renderAbSettings(step) {
-            const disabled = !canEditGraph() || busy;
-            const ratio = element('input');
-            ratio.type = 'number';
-            ratio.min = '0';
+            const percentA = step.branch.percentA ?? 50;
+            const ratio = element('input', 'autom-workflow-ratio-slider');
+            ratio.type = 'range';
+            ratio.min = '1';
             ratio.max = '100';
-            ratio.step = '5';
-            ratio.value = step.branch.percentA ?? 50;
-            ratio.disabled = disabled;
-            const summary = element('p', 'autom-workflow-hint');
+            ratio.step = '1';
+            ratio.value = Math.max(1, percentA);
+            ratio.disabled = !canEditGraph() || busy;
+            const summary = element('p', 'autom-workflow-ratio-value');
             const showRatio = value => {
-                summary.textContent = 'A 路 ' + value + '%，B 路 ' + (100 - value) + '%。客户的分流结果稳定。';
+                const text = 'A 路 ' + value + '%，B 路 ' + (100 - value) + '%';
+                ratio.setAttribute('aria-valuetext', text);
+                summary.textContent = value === 0 ? text + '。拖动后可设置 1%–100%。' : text;
             };
-            const applyRatio = value => {
+            const applyRatio = () => {
+                const value = Number(ratio.value);
+                if (ratio.disabled || value === step.branch.percentA) return;
                 step.branch.percentA = value;
-                ratio.value = value;
                 showRatio(value);
                 markChanged();
                 renderNodes(false);
             };
-            showRatio(Number(ratio.value));
-            ratio.addEventListener('change', () => {
-                if (!ratio.value || !ratio.checkValidity()) {
-                    ratio.value = step.branch.percentA ?? 50;
-                    message('A 路占比请输入 0 至 100，步长为 5。', true);
-                    return;
-                }
-                applyRatio(Number(ratio.value));
-                message('');
+            showRatio(percentA);
+            ratio.addEventListener('input', applyRatio);
+            ratio.addEventListener('pointerup', () => {
+                if (step.branch.percentA === 0) applyRatio();
             });
-            labeledControl(settings, 'A 路占比（%）', ratio);
-            const presets = element('div', 'autom-workflow-ratio-presets');
-            for (const [value, name] of [[100, '全部走 A'], [50, '各占一半'], [0, '全部走 B']]) {
-                const choice = button('', name, () => applyRatio(value));
-                choice.disabled = disabled;
-                presets.append(choice);
-            }
-            settings.append(presets, summary);
+            labeledControl(settings, 'A 路占比', ratio);
+            settings.append(summary);
         }
 
         function matchRadios(title, selectedValue, labels, disabled, change) {
@@ -1277,26 +1730,84 @@
             });
         }
 
-        function renderRule(row, condition, fields, prior, disabled) {
+        function availableRuleFields(includePreviousEmails) {
+            const fields = extendedRuleConditions ? Object.keys(ruleFields) : legacyRuleFields;
+            return fields.filter(id => includePreviousEmails || ruleFields[id].kind !== 'previous-email');
+        }
+
+        function selectRuleField(fields, current) {
             const field = element('select');
-            selectOptions(field, fields.map(id => ({id, name: ruleFields[id]})),
-                condition.field, '选择条件字段');
-            field.remove?.(0);
+            if (!extendedRuleConditions) {
+                selectOptions(field, fields.map(id => ruleFields[id]), current, '选择条件字段');
+                field.remove?.(0);
+                return field;
+            }
+            for (const [label, items] of ruleGroups) {
+                const available = items.filter(item => fields.includes(item.id));
+                if (!available.length) continue;
+                const group = element('optgroup');
+                group.label = label;
+                for (const item of available) {
+                    const option = element('option', '', item.name);
+                    option.value = item.id;
+                    group.append(option);
+                }
+                field.append(group);
+            }
+            field.value = current;
+            return field;
+        }
+
+        function conditionValueInput(kind, value, placeholder) {
+            if (kind === 'consent') {
+                const select = element('select');
+                selectOptions(select, Object.entries(consentLabels).map(([id, name]) => ({id, name})),
+                    value, placeholder || '选择订阅状态');
+                return select;
+            }
+            const input = element('input');
+            input.type = 'number';
+            input.min = '0';
+            input.step = kind === 'money' ? 'any' : '1';
+            input.value = value || '';
+            if (placeholder) input.placeholder = placeholder;
+            return input;
+        }
+
+        function currencyInput(value, change) {
+            const input = element('input');
+            input.type = 'text';
+            input.maxLength = 3;
+            input.pattern = '[A-Z]{3}';
+            input.placeholder = '如 USD';
+            input.value = value || '';
+            input.addEventListener('input', () => {
+                input.value = input.value.toUpperCase();
+                change?.(input.value);
+            });
+            return input;
+        }
+
+        function renderRule(row, condition, fields, prior, disabled) {
+            const field = selectRuleField(fields, condition.field);
             field.disabled = disabled;
             field.addEventListener('change', () => {
                 condition.field = field.value;
-                condition.operator = condition.field === 'ORDER_COUNT' ? 'GTE' : 'EQ';
-                condition.value = condition.field === 'ORDER_COUNT' ? '1' : condition.field === 'TAG' ? '' : 'true';
+                const kind = ruleFields[condition.field].kind;
+                condition.operator = ['count', 'days', 'money'].includes(kind) ? 'GTE' : 'EQ';
+                condition.value = kind === 'count' ? '1' : kind === 'previous-email' ? 'true' : '';
                 delete condition.emailStepId;
                 delete condition.tags;
                 delete condition.tagMatch;
+                delete condition.currency;
                 markChanged();
                 renderNodes();
             });
             labeledControl(row, '条件字段', field);
 
+            const kind = ruleFields[condition.field]?.kind;
             const operator = element('select');
-            const options = condition.field === 'ORDER_COUNT' ? Object.keys(ruleOperators) : ['EQ', 'NE'];
+            const options = ['count', 'days', 'money'].includes(kind) ? Object.keys(ruleOperators) : ['EQ', 'NE'];
             selectOptions(operator, options.map(id => ({id, name: condition.field === 'TAG'
                 ? (id === 'EQ' ? '包含标签' : '不包含标签') : ruleOperators[id]})),
                 condition.operator, '选择比较方式');
@@ -1314,7 +1825,7 @@
                 return;
             }
 
-            if (condition.field.startsWith('EMAIL_')) {
+            if (kind === 'previous-email') {
                 const email = element('select');
                 selectOptions(email, prior.map(step => ({id: step.id, name: emailLabel(step)})),
                     condition.emailStepId, '选择前序邮件');
@@ -1336,17 +1847,172 @@
                 labeledControl(row, '结果', expected);
                 return;
             }
-            const value = element('input');
-            value.type = 'number';
-            value.min = '0';
-            value.step = '1';
-            value.value = condition.value || '';
+            const value = conditionValueInput(kind, condition.value);
             value.disabled = disabled;
-            value.addEventListener('input', () => {
+            value.addEventListener(kind === 'consent' ? 'change' : 'input', () => {
                 condition.value = value.value;
                 markChanged();
             });
-            labeledControl(row, '次数', value);
+            const valueLabel = {count: '次数', days: '天数', money: '金额', consent: '订阅状态'}[kind];
+            if (kind === 'money') {
+                const amount = element('div', 'autom-workflow-currency-value');
+                const currency = currencyInput(condition.currency, next => {
+                    condition.currency = next;
+                    markChanged();
+                });
+                currency.disabled = disabled;
+                labeledControl(amount, valueLabel, value);
+                labeledControl(amount, '币种', currency);
+                row.append(amount);
+            } else {
+                labeledControl(row, valueLabel, value);
+            }
+        }
+
+        async function fetchShopTags(query) {
+            const filters = new URLSearchParams({shop});
+            if (query) filters.set('q', query);
+            const result = await requestJson(root.dataset.tagOptionsUrl, filters, 'GET');
+            if (!Array.isArray(result)) throw new Error('Invalid tag options');
+            return result.filter(tag => typeof tag === 'string' && tag.trim() && tag !== '__UNTAGGED__');
+        }
+
+        function renderTagAction(step) {
+            const picker = element('details', 'autom-workflow-template-picker autom-workflow-create-tag-picker');
+            const summary = element('summary');
+            const value = element('span');
+            const arrow = element('i', 'fa fa-angle-down');
+            arrow.setAttribute('aria-hidden', 'true');
+            summary.append(value, arrow);
+            const search = element('input');
+            search.type = 'search';
+            search.maxLength = 100;
+            search.placeholder = '搜索或输入新标签';
+            search.setAttribute('aria-label', search.placeholder);
+            const status = element('p', 'autom-workflow-hint');
+            status.setAttribute('role', 'status');
+            const options = element('div', 'autom-workflow-template-options');
+            const panel = element('div', 'autom-workflow-template-panel');
+            panel.append(search, status, options);
+            picker.append(summary, panel);
+            settings.append(element('p', 'autom-workflow-tag-label', '客户标签'), picker);
+            const editable = canEditGraph() && !busy;
+            search.disabled = !editable;
+            let matches = [];
+            let timer;
+            let version = 0;
+            let creating = false;
+            const query = () => (search.value || '').trim();
+            const exactMatch = name => matches.find(tag => tag.toLowerCase() === name.toLowerCase());
+
+            function updateSummary() {
+                value.textContent = step.tag || '请选择或输入标签';
+                summary.setAttribute('aria-label', '客户标签，' + value.textContent);
+            }
+
+            function choose(tag) {
+                const location = working && locateStep(working.steps, step.id);
+                if (!editable || !location || location.steps[location.index] !== step) return;
+                if (step.tag !== tag) {
+                    step.tag = tag;
+                    markChanged();
+                    renderNodes(false);
+                }
+                updateSummary();
+                search.value = '';
+                picker.open = false;
+                summary.focus();
+                if (selected === step.id && picker.isConnected === false) renderSettings();
+            }
+
+            async function create() {
+                const name = query();
+                if (!editable || creating || !name) return;
+                if (name.toUpperCase() === '__UNTAGGED__') {
+                    status.textContent = '这是系统保留名称，请输入其他标签名称。';
+                    return;
+                }
+                const match = exactMatch(name);
+                if (match) {
+                    choose(match);
+                    return;
+                }
+                creating = true;
+                ++version;
+                search.disabled = true;
+                status.textContent = '正在创建标签…';
+                renderOptions();
+                try {
+                    const result = await requestJson(root.dataset.tagCreateUrl, new URLSearchParams({shop, tag: name}), 'POST');
+                    if (typeof result.tag !== 'string' || !result.tag.trim()) throw new Error('未收到已创建的标签。');
+                    choose(result.tag);
+                } catch (error) {
+                    status.textContent = error.message || '创建标签失败，请重试。';
+                } finally {
+                    creating = false;
+                    search.disabled = !editable;
+                    renderOptions();
+                }
+            }
+
+            function renderOptions() {
+                const name = query();
+                options.replaceChildren();
+                for (const tag of new Set([...(!name && step.tag ? [step.tag] : []), ...matches])) {
+                    const option = button('autom-workflow-template-option', tag, () => choose(tag));
+                    option.dataset.tagOption = tag;
+                    option.disabled = !editable || creating;
+                    option.setAttribute('aria-pressed', String(step.tag === tag));
+                    options.append(option);
+                }
+                if (name && name.toUpperCase() !== '__UNTAGGED__' && !exactMatch(name) && editable) {
+                    const add = button('autom-workflow-template-option', '创建并选用「' + name + '」', create);
+                    add.dataset.createTag = 'true';
+                    add.disabled = creating;
+                    options.append(add);
+                }
+                if (!name && step.tag && editable) {
+                    const clear = button('autom-workflow-template-option', '清除标签', () => choose(''));
+                    clear.disabled = creating;
+                    options.append(clear);
+                }
+            }
+
+            async function load(currentVersion) {
+                if (creating || currentVersion !== version) return;
+                const name = query();
+                status.textContent = '正在搜索标签…';
+                try {
+                    const result = await fetchShopTags(name);
+                    if (currentVersion !== version) return;
+                    matches = result;
+                    status.textContent = matches.length ? '' : name ? '没有匹配的标签' : '当前店铺暂无标签';
+                } catch {
+                    if (currentVersion !== version) return;
+                    status.textContent = '无法加载标签，请重新搜索。';
+                }
+                renderOptions();
+            }
+
+            picker.addEventListener('toggle', () => {
+                if (!picker.open || creating) return;
+                if (editable) search.focus({preventScroll: true});
+                load(++version);
+            });
+            search.addEventListener('input', () => {
+                const currentVersion = ++version;
+                matches = [];
+                renderOptions();
+                host.clearTimeout(timer);
+                timer = host.setTimeout(() => load(currentVersion), 180);
+            });
+            search.addEventListener('keydown', event => {
+                if (event.key !== 'Enter' || event.isComposing) return;
+                event.preventDefault();
+                create();
+            });
+            updateSummary();
+            renderOptions();
         }
 
         function renderTagCondition(row, condition, disabled) {
@@ -1366,7 +2032,6 @@
             status.setAttribute('role', 'status');
             const limit = element('p', 'autom-workflow-hint', '最多选择 ' + maxRuleTags + ' 个标签。');
             const options = element('div', 'autom-workflow-tag-options');
-            const filters = new URLSearchParams({shop});
             let matches = [];
             let searchVersion = 0;
             let searchTimer;
@@ -1408,20 +2073,13 @@
 
             async function searchTags(version) {
                 const query = (search.value || '').trim();
-                if (query) filters.set('q', query);
-                else filters.delete('q');
                 status.textContent = '正在搜索标签…';
                 matches = [];
                 renderOptions();
                 try {
-                    const response = await host.fetch(root.dataset.tagOptionsUrl + '?' + filters, {
-                        method: 'GET', credentials: 'same-origin', headers: {Accept: 'application/json'}
-                    });
-                    if (!response.ok || response.redirected) throw new Error('Tag options unavailable');
-                    const result = await response.json();
-                    if (!Array.isArray(result)) throw new Error('Invalid tag options');
+                    const result = await fetchShopTags(query);
                     if (version !== searchVersion) return;
-                    matches = result.filter(tag => typeof tag === 'string' && tag.trim() && tag !== '__UNTAGGED__');
+                    matches = result;
                     fetched = true;
                     status.textContent = matches.length ? '' : query ? '没有匹配标签' : '当前店铺暂无标签';
                     renderOptions();
@@ -1510,14 +2168,83 @@
             find('test-panel').hidden = kind !== 'test';
             find('history-panel').hidden = kind !== 'history';
             find('preflight-panel').hidden = kind !== 'preflight';
-            find('interruptions-panel').hidden = kind !== 'interruptions';
-            find('interruptions').setAttribute('aria-expanded', String(kind === 'interruptions'));
-            if (kind === 'interruptions') renderInterruptionRules();
             if (kind === 'test') {
                 renderFacts();
                 renderTestInterruption();
             }
-            document.getElementById('workflow-' + kind + '-title').focus();
+            const focusTarget = kind === 'history' ? find('history-panel') : document.getElementById('workflow-' + kind + '-title');
+            focusTarget.focus();
+        }
+
+        function openHistory() {
+            showDetail('history');
+            find('tracking-tabs').hidden = !flowPage;
+            showHistoryView(false);
+        }
+
+        function showHistoryView(emails) {
+            find('history-view').hidden = emails;
+            find('emails-view').hidden = !emails;
+            find('track-history').setAttribute('aria-pressed', String(!emails));
+            find('track-emails').setAttribute('aria-pressed', String(emails));
+            if (emails) loadEmails(emailPage?.page ?? 1);
+            else loadHistory();
+        }
+
+        function renderEmails(result) {
+            const list = find('email-list');
+            list.replaceChildren();
+            if (!result.items.length) list.append(emptyTableRow('暂无符合条件的邮件。', 10));
+            const statusNames = {READY: '待发', QUEUED: '已入队', LEASED: '发送中', ACCEPTED: '通道已受理',
+                COMPLETED: '已完成', DELIVERED: '已送达', BOUNCED: '退信', FAILED: '发送失败',
+                CANCELLED: '已取消', RETRY_WAIT: '待重试', RESULT_PENDING: '待回传', UNKNOWN: '结果待确认',
+                RESERVED: '已预留', PENDING_SETTLEMENT: '待核销', SETTLED: '已核销', NO_CHARGE: '无需核销'};
+            const label = status => status ? statusNames[status] || status : '—';
+            const names = new Map(providers.map(provider => [provider.id, provider.name]));
+            for (const email of result.items) {
+                const row = element('tr');
+                const journey = element('td', 'autom-workflow-table-token', email.journeyId);
+                journey.title = email.journeyId;
+                row.append(element('td', '', email.recipient || '—'), journey,
+                    element('td', '', formatTime(email.queuedAt)), element('td', '', formatTime(email.sentAt)),
+                    element('td', '', label(email.sendStatus)), element('td', '', names.get(email.provider) || email.provider || '—'),
+                    element('td', '', label(email.deliveryStatus)),
+                    element('td', '', email.openedAt ? '已打开 · ' + formatTime(email.openedAt) : '未记录打开'),
+                    element('td', '', email.clickedAt ? '已点击 · ' + formatTime(email.clickedAt) : '未记录点击'),
+                    element('td', '', label(email.quotaStatus)));
+                list.append(row);
+            }
+            renderPager('email', result);
+        }
+
+        async function loadEmails(page, size = emailPage?.pageSize) {
+            if (!working?.id) return;
+            const current = ++mailRequest;
+            const id = working.id;
+            const list = find('email-list');
+            list.replaceChildren(emptyTableRow('正在读取发送邮件…', 10));
+            const exportLink = find('email-export');
+            exportLink.hidden = true;
+            renderPager('email', emailPage, true);
+            try {
+                const fields = new URLSearchParams({shop, id, page});
+                if (size != null) fields.set('size', size);
+                for (const [key, value] of emailFilters) fields.set(key, value);
+                const result = await request('/emails', fields, 'GET');
+                if (current !== mailRequest || id !== working?.id) return;
+                emailPage = result;
+                renderEmails(result);
+                const exportFields = new URLSearchParams(fields);
+                exportFields.delete('page');
+                exportFields.delete('size');
+                exportLink.href = api + '/emails/export.csv?' + exportFields;
+                exportLink.hidden = !canExportEmails || result.total === 0;
+            } catch (error) {
+                if (current === mailRequest && id === working?.id) {
+                    list.replaceChildren(emptyTableRow(error.message || '无法读取发送邮件。', 10));
+                    renderPager('email', emailPage);
+                }
+            }
         }
 
         function configuredInterruptions() {
@@ -1528,98 +2255,241 @@
             const trigger = working.trigger?.event;
             const supported = interruptionRules ? (interruptionRules[trigger] || []) : null;
             return interruptionOptions.filter(option => supported ? supported.includes(option.id)
-                : option.triggers.includes(trigger));
+                : option.triggers?.includes(trigger));
         }
 
-        function renderInterruptionRules() {
-            const view = find('interruptions-result');
+        function renderEarlyExit() {
+            const view = element('fieldset', 'autom-workflow-parameters autom-workflow-early-exit');
+            view.append(element('legend', '', '提前退出'));
             const rules = configuredInterruptions();
             const applicable = applicableInterruptions();
-            const options = applicable.concat(rules.filter(id => !applicable.some(option => option.id === id))
-                .map(id => ({id, name: interruptionLabel(id)})));
-            view.replaceChildren();
-            if (!options.length) {
-                view.append(element('p', 'autom-workflow-hint', working.trigger?.event
-                    ? '当前触发事件暂无可用的中断规则。' : '先在触发节点选择触发事件。'));
-                return;
-            }
-            for (const option of options) {
-                const input = element('input');
-                input.type = 'checkbox';
-                input.dataset.interruption = option.id;
-                input.checked = rules.includes(option.id);
-                input.disabled = !interruptionsAvailable || !canEditGraph() || busy;
-                input.addEventListener('change', () => {
-                    const current = configuredInterruptions().filter(id => id !== option.id);
-                    if (input.checked) current.push(option.id);
-                    working.exit ||= {};
-                    working.exit.interruptions = current;
+            const disabled = !canEditGraph() || busy;
+            const update = () => {
+                markChanged();
+                renderSettings();
+            };
+            view.append(matchRadios('匹配方式', working.exit.earlyExitMatch || 'ANY',
+                {ALL: '满足全部条件', ANY: '满足任一条件'}, disabled || !earlyExitAvailable, value => {
+                    working.exit.earlyExitMatch = value;
                     markChanged();
-                    if (!option.description) renderInterruptionRules();
+                }));
+            const row = (title, remove) => {
+                const line = element('div', 'autom-workflow-exit-rule');
+                const removal = button('autom-workflow-remove', '移除', remove);
+                removal.setAttribute('aria-label', '移除' + title);
+                removal.disabled = disabled;
+                line.append(element('span', '', title), removal);
+                view.append(line);
+                return line;
+            };
+            for (const id of rules) {
+                const available = applicable.some(option => option.id === id);
+                row(interruptionLabel(id) + (available ? '' : '（当前事件不适用）'), () => {
+                    working.exit.interruptions = rules.filter(value => value !== id);
+                    update();
                 });
-                const label = element('label', 'autom-workflow-interruption-rule');
-                const copy = element('span');
-                copy.append(element('strong', '', option.name), element('small', '',
-                    option.description || '与当前触发事件不兼容，请移除后发布。'));
-                label.append(input, copy);
-                view.append(label);
             }
+            if (working.exit.earlyExitAfterMinutes != null) {
+                const elapsed = row('进入流程已满指定时长', () => {
+                    working.exit.earlyExitAfterMinutes = null;
+                    update();
+                });
+                const input = element('input');
+                input.type = 'number';
+                input.min = '1';
+                input.max = '43200';
+                input.step = '1';
+                input.value = working.exit.earlyExitAfterMinutes;
+                input.disabled = disabled || !earlyExitAvailable;
+                input.addEventListener('change', () => {
+                    if (!input.value || !input.checkValidity()) {
+                        input.value = working.exit.earlyExitAfterMinutes;
+                        message('请输入 1 至 43200 之间的整数分钟。', true);
+                        return;
+                    }
+                    working.exit.earlyExitAfterMinutes = Number(input.value);
+                    markChanged();
+                });
+                labeledControl(elapsed, '入场后经过（分钟）', input);
+            }
+            const choices = applicable.filter(option => interruptionsAvailable && !rules.includes(option.id));
+            if (earlyExitAvailable && working.exit.earlyExitAfterMinutes == null) {
+                choices.unshift({id: 'ELAPSED', name: interruptionLabel('ELAPSED')});
+            }
+            const chooser = element('select');
+            chooser.setAttribute('aria-label', '选择提前退出条件');
+            selectOptions(chooser, choices, '', '选择提前退出条件');
+            chooser.disabled = disabled || !choices.length;
+            const add = button('autom-workflow-add-condition', '添加条件', () => {
+                if (!choices.some(option => option.id === chooser.value)) return;
+                if (chooser.value === 'ELAPSED') working.exit.earlyExitAfterMinutes = 10;
+                else working.exit.interruptions = [...rules, chooser.value];
+                update();
+            });
+            add.disabled = true;
+            chooser.addEventListener('change', () => { add.disabled = chooser.disabled || !chooser.value; });
+            const toolbar = element('div', 'autom-workflow-condition-toolbar');
+            toolbar.append(chooser, add);
+            view.append(toolbar);
+            settings.append(view);
         }
 
         function renderTestInterruption() {
             const rules = configuredInterruptions();
             const options = interruptionsAvailable ? applicableInterruptions().filter(option => rules.includes(option.id)) : [];
-            const field = find('interruption-event');
-            const selectedEvent = options.some(option => option.id === field.value) ? field.value : '';
-            find('test-interruption').hidden = !options.length;
-            selectOptions(field, options, selectedEvent, '不模拟中断事件');
-            updateTestInterruptionMinute();
-        }
-
-        function updateTestInterruptionMinute() {
-            const minute = find('interruption-minute');
-            const selected = Boolean(find('interruption-event').value);
-            minute.disabled = !selected;
-            minute.required = selected;
-            if (selected && !minute.value) minute.value = '5';
+            const elapsed = earlyExitAvailable ? working.exit?.earlyExitAfterMinutes : null;
+            find('test-interruption').hidden = !options.length && elapsed == null;
+            const elapsedHint = find('test-elapsed');
+            elapsedHint.hidden = elapsed == null;
+            elapsedHint.textContent = elapsed == null ? '' : '入场后第 ' + elapsed + ' 分钟自动计入时长条件。';
+            const list = find('test-interruption-events');
+            list.replaceChildren();
+            for (const option of options) {
+                const minute = element('input');
+                minute.type = 'number';
+                minute.min = '0';
+                minute.max = '43200';
+                minute.step = '1';
+                minute.placeholder = '留空表示未发生';
+                minute.value = testEventMinutes.get(option.id) || '';
+                minute.dataset.event = option.id;
+                minute.addEventListener('input', () => testEventMinutes.set(option.id, minute.value));
+                labeledControl(list, option.name + '（入场后第几分钟）', minute);
+            }
         }
 
         function renderFacts() {
             const fields = find('test-facts');
             const steps = flatSteps(working.steps);
-            const hasAb = steps.some(step => step.type === 'AB');
-            const hasConditions = working.trigger?.conditions?.length || steps.some(step => step.type === 'BRANCH');
-            fields.hidden = !hasConditions && !hasAb;
-            find('test-ab-settings').hidden = !hasAb;
-            find('test-condition-settings').hidden = !hasConditions;
-            if (fields.hidden) return;
-            const interactions = find('test-interactions');
+            const branchRules = steps.filter(step => step.type === 'BRANCH')
+                .flatMap(step => step.branch.conditions);
+            const rules = [...(working.trigger?.conditions || []), ...branchRules];
+            const usedFields = new Set(rules.map(rule => rule.field));
             const previous = readFacts();
-            interactions.replaceChildren();
-            const usedEmails = new Set(steps.filter(step => step.type === 'BRANCH')
-                .flatMap(step => step.branch.conditions.map(condition => condition.emailStepId)).filter(Boolean));
-            for (const step of steps.filter(item => item.type === 'EMAIL' && usedEmails.has(item.id))) {
-                const choices = element('fieldset', 'autom-workflow-test-email');
-                choices.append(element('legend', '', emailLabel(step)));
-                for (const [field, name] of [['openedEmailStepIds', '已打开'], ['clickedEmailStepIds', '已点击']]) {
-                    const input = element('input');
-                    input.type = 'checkbox';
-                    input.dataset.simulationFact = field;
-                    input.value = step.id;
-                    input.checked = previous[field].includes(step.id);
-                    labeledControl(choices, name, input);
-                }
-                interactions.append(choices);
+            const available = new Set([...availableRuleFields(true), ...usedFields]);
+            const basics = [['ORDER_COUNT', find('test-orders-label')], ['TAG', find('test-tags-label')]];
+            const title = find('test-condition-title');
+            const active = find('test-condition-settings');
+            const extras = find('test-extra-fields');
+            const activeObservations = find('test-observations');
+            const extraObservations = find('test-extra-observations');
+            const activeInteractions = find('test-interactions');
+            const extraInteractions = find('test-extra-interactions');
+            active.replaceChildren(title, ...basics.filter(([id]) => usedFields.has(id)).map(([, input]) => input),
+                activeObservations, activeInteractions);
+            extras.replaceChildren(...basics.filter(([id]) => !usedFields.has(id)).map(([, input]) => input),
+                extraObservations, extraInteractions);
+            renderObservationInputs(rules, usedFields, available, activeObservations, extraObservations);
+            activeInteractions.replaceChildren();
+            extraInteractions.replaceChildren();
+            for (const step of steps.filter(item => item.type === 'EMAIL')) {
+                const options = [
+                    {condition: 'EMAIL_OPENED', fact: 'openedEmailStepIds', label: '已打开'},
+                    {condition: 'EMAIL_CLICKED', fact: 'clickedEmailStepIds', label: '已点击'}
+                ];
+                const used = new Set(branchRules.filter(rule => rule.emailStepId === step.id).map(rule => rule.field));
+                renderSimulationEmail(activeInteractions, step, options.filter(option => used.has(option.condition)), previous);
+                renderSimulationEmail(extraInteractions, step, options.filter(option => !used.has(option.condition)), previous);
             }
+            active.hidden = usedFields.size === 0;
+            find('test-extra').hidden = basics.every(([id]) => usedFields.has(id))
+                && extraObservations.hidden && !extraInteractions.childElementCount;
+            find('test-ab-settings').hidden = !steps.some(step => step.type === 'AB');
+            fields.hidden = false;
+        }
+
+        function renderSimulationEmail(view, step, options, previous) {
+            if (!options.length) return;
+            const choices = element('fieldset', 'autom-workflow-test-email');
+            choices.append(element('legend', '', emailLabel(step)));
+            for (const option of options) {
+                const input = element('input');
+                input.type = 'checkbox';
+                input.dataset.simulationFact = option.fact;
+                input.value = step.id;
+                input.checked = previous[option.fact].includes(step.id);
+                labeledControl(choices, option.label, input);
+            }
+            view.append(choices);
+        }
+
+        function renderObservationInputs(rules, usedFields, available, active, extra) {
+            const previous = new Map(simulationObservationInputs);
+            active.replaceChildren();
+            extra.replaceChildren();
+            simulationObservationInputs.clear();
+            for (const [groupName, fields] of ruleGroups) {
+                const optional = element('section', 'autom-workflow-test-observation-group');
+                optional.append(element('h5', '', groupName));
+                for (const field of fields) {
+                    if (!available.has(field.id) || legacyRuleFields.includes(field.id)) continue;
+                    const referenced = usedFields.has(field.id);
+                    const observation = renderSimulationObservation(field, rules, previous.get(field.id), referenced);
+                    (referenced ? active : optional).append(observation);
+                }
+                if (optional.childElementCount > 1) extra.append(optional);
+            }
+            active.hidden = !active.childElementCount;
+            extra.hidden = !extra.childElementCount;
+        }
+
+        function renderSimulationObservation(field, rules, prior, referenced) {
+            const observation = element('div', 'autom-workflow-test-observation');
+            observation.dataset.field = field.id;
+            const choice = element('select');
+            labeledControl(observation, simulationDateLabels[field.id] || field.name, choice);
+            if (field.kind === 'consent') {
+                const options = Object.entries(consentLabels).map(([id, name]) => ({id, name}));
+                selectOptions(choice, [...options, simulationUnavailable], prior?.choice.value, '没有记录');
+                simulationObservationInputs.set(field.id, {choice, referenced});
+                return observation;
+            }
+
+            const money = field.kind === 'money';
+            const group = element('div', money ? 'autom-workflow-currency-value' : '');
+            const custom = conditionValueInput(field.kind, prior?.custom.value, money ? '如 299.00' : '如 14');
+            labeledControl(group, money ? '金额' : '自定义天数（天）', custom);
+            let currency = null;
+            if (money) {
+                const configured = [...new Set(rules.filter(rule => rule.field === field.id && rule.currency)
+                    .map(rule => rule.currency))];
+                currency = currencyInput(prior?.currency?.value ?? (configured.length === 1 ? configured[0] : ''));
+                labeledControl(group, '币种', currency);
+            }
+            const options = money ? [{id: 'CUSTOM', name: '填写金额'}] : simulationDateOptions;
+            selectOptions(choice, [...options, simulationUnavailable],
+                prior?.choice.value ?? (money && referenced ? 'CUSTOM' : ''), '没有记录');
+            const update = () => {
+                group.hidden = choice.value !== 'CUSTOM';
+                custom.disabled = group.hidden;
+                if (currency) currency.disabled = group.hidden;
+            };
+            choice.addEventListener('change', update);
+            update();
+            observation.append(group);
+            simulationObservationInputs.set(field.id, {choice, custom, currency, referenced});
+            return observation;
         }
 
         function readFacts() {
-            const interactions = find('test-interactions');
-            const inputs = interactions.querySelectorAll?.('[data-simulation-fact]:checked') || [];
+            const inputs = find('test-facts').querySelectorAll?.('[data-simulation-fact]:checked') || [];
             const tags = (find('test-tags').value || '').split(/[,，\n]/).map(value => value.trim()).filter(Boolean);
             const facts = {orderCount: Number(find('test-orders').value || 0), tags: [...new Set(tags)],
                 openedEmailStepIds: [], clickedEmailStepIds: []};
             for (const input of inputs) facts[input.dataset.simulationFact].push(input.value);
+            const observations = {};
+            for (const [field, {choice, custom, currency, referenced}] of simulationObservationInputs) {
+                const selected = choice.value;
+                const unavailable = selected === simulationUnavailable.id;
+                const value = unavailable ? null : (selected === 'CUSTOM' ? custom.value : selected) || null;
+                if (!referenced && value === null && !unavailable) continue;
+                const code = value === null ? null : currency?.value || null;
+                const status = unavailable || (value !== null && currency && !/^[A-Z]{3}$/.test(code || ''))
+                    ? 'UNAVAILABLE' : value === null ? 'NO_RECORD' : 'OBSERVED';
+                observations[field] = {value: status === 'OBSERVED' ? value : null,
+                    currency: status === 'OBSERVED' ? code : null, status};
+            }
+            if (Object.keys(observations).length) facts.observations = observations;
             const ab = find('test-ab-variant');
             if (!find('test-ab-settings').hidden && (ab.value === 'A' || ab.value === 'B')) facts.abVariant = ab.value;
             return facts;
@@ -1629,13 +2499,27 @@
             const email = locateStep(working.steps, decision.emailStepId);
             const context = email ? emailLabel(email.steps[email.index]) + ' · ' : '';
             const isTagGroup = decision.field === 'TAG' && decision.tags?.length;
+            const field = ruleFields[decision.field];
             const value = isTagGroup ? decision.tags.join('、')
-                : decision.field.startsWith('EMAIL_') ? (decision.value === 'true' ? '是' : '否') : decision.value;
+                : describeObservationValue(field?.kind, decision.value, decision.currency);
             const operator = decision.field === 'TAG' ? (decision.operator === 'EQ' ? '包含' : '不包含')
                 : ruleOperators[decision.operator];
-            const parts = [ruleFields[decision.field], operator, value];
+            const parts = [field?.name || decision.field, operator, value];
             if (isTagGroup) parts.push(decision.tagMatch === 'ALL' ? '全部条件' : '任一条件');
+            if (decision.observed) {
+                const {status, value: observedValue, currency} = decision.observed;
+                parts.push(status === 'NO_RECORD' ? '无记录' : status === 'OBSERVED'
+                    ? '实际 ' + describeObservationValue(field?.kind, observedValue, currency) : '数据不足');
+            }
             return context + parts.concat(decision.matched ? '满足' : '未满足').join(' · ');
+        }
+
+        function describeObservationValue(kind, value, currency) {
+            if (kind === 'previous-email') return value === 'true' ? '是' : '否';
+            if (kind === 'consent') return consentLabels[value] || value;
+            if (kind === 'days') return value + ' 天';
+            if (kind === 'money' && currency) return value + ' ' + currency;
+            return value;
         }
 
         function renderDecisions(row, decisions) {
@@ -1653,25 +2537,55 @@
             if (details.length) row.append(element('small', '', details.join(' · ')));
         }
 
+        function showSimulationNotice(text = '运行模拟后，这里会显示经过的节点和退出原因。', error = false) {
+            find('test-status').hidden = true;
+            const notice = element('p', 'autom-workflow-hint autom-workflow-simulation-notice', text);
+            notice.dataset.error = String(error);
+            find('test-result').replaceChildren(notice);
+        }
+
         function renderSimulation(result) {
-            const view = find('test-result');
-            view.replaceChildren(element('p', 'autom-workflow-result-title', statusLabel(result.status)));
-            if (result.interruptionEvent) {
-                view.append(element('p', 'autom-workflow-hint', '第 ' + result.interruptionAtMinute
-                    + ' 分钟 · ' + interruptionLabel(result.interruptionEvent)));
+            const items = result.items || [];
+            const trigger = selectedTrigger()?.name || '进入流程';
+            const hits = result.exitHits?.length ? result.exitHits : result.interruptionEvent
+                ? [{event: result.interruptionEvent, atMinute: result.interruptionAtMinute}] : [];
+            const events = hits.map(hit => ({atMinute: hit.atMinute, event: hit.event}));
+            const entries = [...events, ...items];
+            simulated = new Map(items.map(item => [item.stepId, item.status]));
+            if (!simulated.has(triggerNode.id) && (items.length || hits.length)) {
+                entries.unshift({stepId: triggerNode.id, atMinute: 0, status: 'TRIGGER_MATCHED'});
+                simulated.set(triggerNode.id, 'TRIGGER_MATCHED');
             }
-            const log = element('ol', 'autom-workflow-log');
-            simulated = new Map((result.items || []).map(item => [item.stepId, item.status]));
-            for (const item of result.items || []) {
-                const row = element('li');
-                row.append(element('strong', '', '第 ' + item.atMinute + ' 分钟'),
-                    element('span', '', statusLabel(item.type) + ' · ' + statusLabel(item.status)));
-                if (item.tag) row.append(element('small', '', item.tag));
-                renderAbOutcome(row, item);
-                renderDecisions(row, item.decisions);
-                log.append(row);
+            entries.sort((a, b) => a.atMinute - b.atMinute);
+            const nodes = new Map(flatSteps(working.steps).map(step => [step.id, step]));
+            const templateNames = new Map(templates.map(template => [template.id, template.name]));
+            const providerNames = new Map(providers.map(provider => [provider.id, provider.name]));
+            const log = element('ol', 'autom-workflow-timeline');
+            for (const item of entries) {
+                const time = '第 ' + item.atMinute + ' 分钟';
+                if (item.event) {
+                    addTimelineEntry(log, time, 'EXIT', '命中提前退出条件 · ' + interruptionLabel(item.event));
+                    continue;
+                }
+                const node = nodes.get(item.stepId);
+                const type = item.stepId === triggerNode.id ? 'TRIGGER' : item.type || node?.type;
+                const name = type === 'TRIGGER' ? trigger : statusLabel(type);
+                const stopped = ['EXITED_PAID', 'EXITED_TIMEOUT', 'EXITED_INTERRUPTED'].includes(item.status);
+                const body = addTimelineEntry(log, time, stopped ? 'END' : type,
+                    stopped ? '退出流程 · ' + statusLabel(item.status) : name + ' · ' + statusLabel(item.status));
+                if (stopped && node) body.append(element('small', '', '原待执行节点 ' + name));
+                renderTimelineDetails(body, {...item, waitMinutes: node?.minutes, templateId: node?.templateId,
+                    provider: node?.provider}, templateNames, providerNames);
             }
-            view.append(log);
+            if (result.status === 'COMPLETED') {
+                addTimelineEntry(log, '第 ' + (items.at(-1)?.atMinute ?? 0) + ' 分钟', 'END', '流程执行完毕');
+            }
+            const status = find('test-status');
+            status.dataset.status = result.status === 'COMPLETED' ? 'COMPLETED' : 'EXITED';
+            status.textContent = statusLabel(result.status);
+            status.hidden = false;
+            find('test-result').replaceChildren(log.childElementCount ? log
+                : element('p', 'autom-workflow-hint autom-workflow-simulation-notice', '本次模拟没有节点记录。'));
         }
 
         function renderPreflight(result) {
@@ -1704,78 +2618,101 @@
             view.replaceChildren(summary, list);
         }
 
-        function renderEntryDiagnostics(diagnostics) {
-            const panel = find('entry-diagnostics');
-            panel.hidden = !entryDiagnosticsAvailable && !diagnostics?.available;
-            panel.replaceChildren();
-            if (panel.hidden) return;
-            panel.append(element('h4', '', '最近24小时未入场摘要'));
-            if (!diagnostics?.available) {
-                panel.append(element('p', 'autom-workflow-hint', '暂时无法读取未入场原因。'));
-                return;
-            }
-            const recent = diagnostics.recent || [];
-            panel.append(element('p', 'autom-workflow-hint', '按回调处理次数统计，可能包含重复回调。'));
-            if (!recent.length) {
-                panel.append(element('p', 'autom-workflow-hint', '最近24小时没有记录到未入场原因。'));
-                return;
-            }
-            const reasons = element('ul', 'autom-workflow-reason-list');
-            for (const entry of recent) {
-                const row = element('li');
-                row.append(element('strong', '', entryReasonLabels[entry.reason] || entry.reason),
-                    element('span', '', String(entry.count) + ' 次'),
-                    element('small', '', entry.lastSeenAt ? '最近 ' + formatTime(entry.lastSeenAt) : ''));
-                reasons.append(row);
-            }
-            panel.append(reasons);
+        function addTimelineEntry(list, time, type, title) {
+            const entry = element('li', 'autom-workflow-timeline-entry');
+            entry.dataset.type = type;
+            const marker = element('span', 'autom-workflow-timeline-marker');
+            marker.setAttribute('aria-hidden', 'true');
+            marker.append(element('i', 'fa ' + (nodeIcons[type] || (type === 'PENDING' ? nodeIcons.WAIT : 'fa-circle-o'))));
+            const body = element('div', 'autom-workflow-timeline-body');
+            body.append(element('strong', '', title));
+            entry.append(element('span', 'autom-workflow-timeline-time', time), marker, body);
+            list.append(entry);
+            return body;
+        }
+
+        function renderTimelineDetails(body, step, templateNames, providerNames) {
+            if (step.deliveryStatus) body.append(element('span', 'autom-workflow-timeline-status', statusLabel(step.deliveryStatus)));
+            if (step.waitMinutes != null) body.append(element('small', '', '配置等待 ' + step.waitMinutes + ' 分钟'));
+            if (step.templateId) body.append(element('small', '', '模板 ' + (templateNames.get(step.templateId) || step.templateId)));
+            if (step.provider) body.append(element('small', '', '发件通道 ' + (providerNames.get(step.provider) || step.provider)));
+            if (step.orderCount > 0) body.append(element('small', '', '转化订单 ' + step.orderCount));
+            if (step.tag) body.append(element('small', '', '标签 ' + step.tag));
+            if (step.messageId) body.append(element('small', 'autom-workflow-timeline-identifier', '邮件编号 ' + step.messageId));
+            renderAbOutcome(body, step);
+            renderDecisions(body, step.decisions);
         }
 
         function renderHistory(result, filtered) {
             const view = find('history-result');
             view.replaceChildren();
-            renderEntryDiagnostics(result.entryDiagnostics);
+            const templateNames = new Map(templates.map(template => [template.id, template.name]));
+            const providerNames = new Map(providers.map(provider => [provider.id, provider.name]));
             for (const journey of result.items || []) {
                 const details = element('details', 'autom-workflow-journey');
                 details.open = view.childElementCount === 0;
-                details.append(element('summary', '', statusLabel(journey.status) + ' · ' + journey.journeyId));
-                if (journey.startedAt) details.append(element('p', '', '入场时间 ' + formatTime(journey.startedAt)));
-                if (journey.nextAt) details.append(element('p', '', '下次执行 ' + formatTime(journey.nextAt)));
-                if (journey.attempts > 0) details.append(element('p', '', '已失败尝试 ' + journey.attempts + ' 次'));
-                if (journey.retryAt) details.append(element('p', '', '下次重试 ' + formatTime(journey.retryAt)));
-                if (journey.exitReason) details.append(element('p', '', '退出原因 ' +
-                    (exitLabels[journey.exitReason] || journey.exitReason)));
-                if (journey.interruption) {
-                    const {event, occurredAt, matchedAt, stepId} = journey.interruption;
-                    if (event) details.append(element('p', '', '中断原因 ' + interruptionLabel(event)));
-                    if (occurredAt) details.append(element('p', '', '事件时间 ' + formatTime(occurredAt)));
-                    if (matchedAt) details.append(element('p', '', '中断时间 ' + formatTime(matchedAt)));
-                    if (stepId) {
-                        const step = flatSteps(working.steps).find(item => item.id === stepId);
-                        const node = step ? statusLabel(step.type) + ' · ' + stepId : stepId;
-                        details.append(element('p', '', '原待执行节点 ' + node));
-                    }
-                }
-                const log = element('ol', 'autom-workflow-log');
-                for (const step of journey.steps || []) {
-                    const row = element('li');
-                    const type = step.type || flatSteps(working.steps).find(item => item.id === step.stepId)?.type;
-                    row.append(element('strong', '', formatTime(step.at)), element('span', '',
-                        [type ? statusLabel(type) : step.stepId,
-                            statusLabel(step.status), step.deliveryStatus && statusLabel(step.deliveryStatus)]
-                            .filter(Boolean).join(' · ')));
-                    if (step.orderCount > 0) row.append(element('span', '', '转化订单 ' + step.orderCount));
-                    if (step.messageId) row.append(element('small', '', step.messageId));
-                    if (step.tag) row.append(element('small', '', step.tag));
-                    renderAbOutcome(row, step);
-                    renderDecisions(row, step.decisions);
-                    log.append(row);
-                }
-                if (log.childElementCount) details.append(log);
+                const summary = element('summary');
+                const avatar = element('span', 'autom-workflow-journey-avatar');
+                avatar.setAttribute('aria-hidden', 'true');
+                avatar.append(element('i', 'fa fa-user-o'));
+                const identity = element('span', 'autom-workflow-journey-identity');
+                identity.append(element('strong', '', journey.customerName || (journey.customerEmail ? '未记录姓名' : '客户资料不可用')));
+                if (journey.customerEmail) identity.append(element('span', '', journey.customerEmail));
+                const meta = element('span', 'autom-workflow-journey-meta');
+                if (journey.startedAt) meta.append(element('span', '', '入场时间 ' + formatTime(journey.startedAt, historyDateFormat)));
+                meta.append(element('small', '', journey.journeyId));
+                const state = element('span', 'autom-workflow-journey-state',
+                    journey.status === 'WAITING' ? '进行中' : statusLabel(journey.status));
+                state.dataset.status = journey.status;
+                const arrow = element('i', 'fa fa-angle-down autom-workflow-journey-arrow');
+                arrow.setAttribute('aria-hidden', 'true');
+                summary.append(avatar, identity, meta, state, arrow);
+                details.append(summary);
+
+                const draw = () => renderJourneyTimeline(details, journey, templateNames, providerNames);
+                if (details.open) draw();
+                else details.addEventListener('toggle', () => { if (details.open && details.childElementCount === 1) draw(); });
                 view.append(details);
             }
             if (!view.childElementCount) view.append(element('p', 'autom-workflow-hint',
                 filtered ? '没有符合筛选条件的运行记录。' : '暂无运行记录。'));
+        }
+
+        function renderJourneyTimeline(details, journey, templateNames, providerNames) {
+            const steps = journey.steps || [];
+            const log = element('ol', 'autom-workflow-timeline');
+            const trigger = triggerOptions.find(option => option.id === journey.triggerEvent)?.name || '进入流程';
+            if (journey.startedAt && !steps.some(step => step.type === 'TRIGGER')) {
+                addTimelineEntry(log, formatTime(journey.startedAt, historyDateFormat), 'TRIGGER', trigger);
+            }
+            for (const step of steps) {
+                const name = step.type === 'TRIGGER' ? trigger : step.type ? statusLabel(step.type) : step.stepId;
+                const body = addTimelineEntry(log, formatTime(step.at, historyDateFormat), step.type,
+                    name + ' · ' + statusLabel(step.status));
+                renderTimelineDetails(body, step, templateNames, providerNames);
+            }
+            const exitReason = exitLabels[journey.exitReason] || journey.exitReason;
+            if (journey.interruption) {
+                const {event, occurredAt, matchedAt, stepId, hits} = journey.interruption;
+                const body = addTimelineEntry(log, formatTime(matchedAt || journey.finishedAt, historyDateFormat), 'EXIT', '提前退出时间');
+                if (hits?.length) {
+                    for (const hit of hits) body.append(element('small', 'autom-workflow-timeline-identifier',
+                        '命中 ' + interruptionLabel(hit.event) + ' · ' + formatTime(hit.occurredAtMillis, historyDateFormat)));
+                } else if (event) {
+                    body.append(element('small', '', interruptionLabel(event)));
+                    if (occurredAt) body.append(element('small', '', '事件时间 ' + formatTime(occurredAt, historyDateFormat)));
+                }
+                if (stepId) body.append(element('small', '', '原待执行节点 ' + stepId));
+            } else if (journey.finishedAt || exitReason) {
+                addTimelineEntry(log, formatTime(journey.finishedAt, historyDateFormat), 'END',
+                    exitReason ? '退出流程 · ' + exitReason : '流程执行完毕');
+            }
+            if (journey.status === 'WAITING' && (journey.retryAt || journey.nextAt)) {
+                const upcoming = addTimelineEntry(log, formatTime(journey.retryAt || journey.nextAt, historyDateFormat), 'PENDING',
+                    journey.retryAt ? '下次重试' : '下次执行');
+                if (journey.attempts > 0) upcoming.append(element('small', '', '已失败尝试 ' + journey.attempts + ' 次'));
+            }
+            details.append(log.childElementCount ? log : element('p', 'autom-workflow-hint', '暂无节点记录。'));
         }
 
         function loadHistory() {
@@ -1801,7 +2738,6 @@
                     renderHistory(await request('/history', fields, 'GET'), fields.size > 2);
                     message('');
                 } catch (error) {
-                    find('entry-diagnostics').hidden = true;
                     result.replaceChildren(element('p', 'autom-workflow-hint',
                         (error.message || '无法读取运行记录。') + ' 请重新打开运行记录或再次筛选。'));
                 }
@@ -1820,7 +2756,8 @@
                 const result = await request('', commandFields(shop, action, working), 'POST');
                 const flow = result.workflow;
                 if (!flow || !flow.id) throw new Error('未收到流程状态，请刷新后核对。');
-                workflows = [flow, ...workflows.filter(item => item.id !== flow.id)];
+                if (!flowPage) workflows = [flow, ...workflows.filter(item => item.id !== flow.id)];
+                else if (!working.id) flowPage.page = 1;
                 if (action === 'pause' && dirty) {
                     working = {...flow, name: working.name, steps: working.steps,
                         layout: working.layout, trigger: working.trigger, exit: working.exit};
@@ -1923,6 +2860,14 @@
             positionInspector(inspector.offsetLeft + direction[0] * 12, inspector.offsetTop + direction[1] * 12);
         });
         find('inspector-close').addEventListener('click', () => closeInspector());
+        document.addEventListener('pointerdown', event => {
+            if (inspector.hidden) return;
+            for (const kind of ['autom-workflow-asset-picker', 'autom-workflow-create-tag-picker']) {
+                for (const picker of settings.querySelectorAll('.' + kind + '[open]')) {
+                    if (!picker.contains(event.target)) picker.open = false;
+                }
+            }
+        }, true);
         root.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !event.defaultPrevented && !inspector.hidden) {
                 event.preventDefault();
@@ -1936,47 +2881,74 @@
         find('back').addEventListener('click', () => {
             if (dirty && !host.confirm('放弃未保存的更改并返回流程列表？')) return;
             closeInspector(false);
+            ++mailRequest;
             working = null;
             editor.hidden = true;
+            pageHeading.hidden = true;
             if (pageState) pageState.hidden = true;
             library.hidden = false;
             message('');
             find('title').focus();
+            if (flowPage) loadFlowPage(flowPage.page);
         });
+        for (const [suffix, delta] of [['prev', -1], ['next', 1]]) {
+            find('list-' + suffix).addEventListener('click', () => { if (flowPage) loadFlowPage(flowPage.page + delta); });
+            find('email-' + suffix).addEventListener('click', () => { if (emailPage) loadEmails(emailPage.page + delta); });
+        }
+        find('list-size').addEventListener('change', event => {
+            if (flowPage) loadFlowPage(1, event.target.value);
+        });
+        find('email-size').addEventListener('change', event => {
+            if (emailPage) loadEmails(1, event.target.value);
+        });
+        find('email-form').addEventListener('submit', event => {
+            event.preventDefault();
+            const next = new URLSearchParams();
+            for (const field of ['recipient', 'from', 'to']) {
+                const value = find('email-' + field).value.trim();
+                if (value) next.set(field, value);
+            }
+            if (next.has('from') && next.has('to') && next.get('from') > next.get('to')) {
+                message('发送结束日期不能早于开始日期。', true);
+                find('email-to').focus();
+                return;
+            }
+            message('');
+            emailFilters = next;
+            loadEmails(1);
+        });
+        find('track-history').addEventListener('click', () => showHistoryView(false));
+        find('track-emails').addEventListener('click', () => showHistoryView(true));
         for (const action of ['save', 'publish', 'pause']) {
             find(action).addEventListener('click', () => submit(action));
         }
         find('simulation').addEventListener('click', () => showDetail('test'));
-        find('interruptions').addEventListener('click', () => {
-            if (find('interruptions-panel').hidden) {
-                showDetail('interruptions');
-            } else {
-                find('interruptions-panel').hidden = true;
-                find('interruptions').setAttribute('aria-expanded', 'false');
-            }
-        });
-        find('interruption-event').addEventListener('change', updateTestInterruptionMinute);
+        const extraSimulationFields = find('test-extra');
+        extraSimulationFields.addEventListener('invalid', () => { extraSimulationFields.open = true; }, true);
         find('test-form').addEventListener('submit', event => {
             event.preventDefault();
+            if (busy) return;
             const payment = selectedTrigger()?.paymentExit ? find('paid-minute').value : undefined;
             const facts = find('test-facts').hidden ? undefined : readFacts();
-            const interruptionEvent = find('test-interruption').hidden ? '' : find('interruption-event').value;
-            const minute = find('interruption-minute').value;
-            if (interruptionEvent && (!/^\d+$/.test(minute) || Number(minute) > 43200)) {
+            const interruptions = [...find('test-interruption-events').children].map(label => label.children[0])
+                .filter(input => input.value !== '');
+            if (interruptions.some(input => !/^\d+$/.test(input.value) || Number(input.value) > 43200)) {
                 message('请输入 0 到 43200 之间的整数分钟。', true);
                 return;
             }
-            const interruption = interruptionEvent ? {event: interruptionEvent, minute} : undefined;
+            const timeline = interruptions.map(input => ({event: input.dataset.event, atMinute: Number(input.value)}));
+            simulated.clear();
             run(async () => {
-                find('test-result').replaceChildren();
-                renderSimulation(await request('', commandFields(shop, 'simulate', working, payment, facts, interruption), 'POST'));
+                showSimulationNotice('正在模拟执行…');
+                try {
+                    renderSimulation(await request('', commandFields(shop, 'simulate', working, payment, facts, timeline), 'POST'));
+                } catch (error) {
+                    showSimulationNotice(error.message || '模拟执行失败，请重试。', true);
+                }
                 message('');
             });
         });
-        find('history').addEventListener('click', () => {
-            showDetail('history');
-            loadHistory();
-        });
+        find('history').addEventListener('click', openHistory);
         find('history-form').addEventListener('submit', event => {
             event.preventDefault();
             loadHistory();
@@ -1996,18 +2968,23 @@
             });
         });
 
-        request('', new URLSearchParams({shop}), 'GET').then(result => {
+        request('', new URLSearchParams({shop, paged: 'true'}), 'GET').then(result => {
             if (!result.enabled) return;
             canManage = Boolean(result.canManage);
             canPublish = Boolean(result.canPublish);
             branching = Boolean(result.branching);
+            extendedRuleConditions = Boolean(result.extendedRuleConditions);
             flexible = Boolean(result.flexibleFlows);
             preflightAvailable = Boolean(result.preflightAvailable);
-            entryDiagnosticsAvailable = Boolean(result.entryDiagnosticsAvailable);
+            canExportEmails = Boolean(result.canExportEmails);
             interruptionsAvailable = Boolean(result.interruptionsAvailable);
-            workflows = result.workflows || [];
+            earlyExitAvailable = Boolean(result.earlyExitAvailable);
+            flowPage = result.flowPage || null;
+            workflows = flowPage?.items || result.workflows || [];
             templates = result.templates || [];
             providers = result.providers || [];
+            for (const [id, name] of Object.entries(result.productLabels || {})) productLabels.set(id, name);
+            for (const [id, name] of Object.entries(result.discountLabels || {})) discountLabels.set(id, name);
             if (Array.isArray(result.triggerOptions) && result.triggerOptions.length) {
                 triggerOptions = result.triggerOptions;
             }

@@ -105,7 +105,9 @@ function navigationHarness(script, campaign) {
   vm.runInNewContext(script, {window, document, URL, DOMParser, AbortController, setTimeout, clearTimeout, console});
   return {state, assigned, fetched, async click(target) {
     const link = {href: new URL(target, location).href, target: '', classList: {add() {}, remove() {}}};
-    const event = {button: 0, defaultPrevented: false, target: {closest: selector => selector === '[data-console-navigation] a[href]' ? link : null},
+    const event = {button: 0, defaultPrevented: false, target: {
+      closest: selector => selector === '[data-console-navigation] a[href]' ? link : null
+    },
       preventDefault() { this.defaultPrevented = true; }};
     for (const listener of docs.get('click') || []) listener(event);
     await new Promise(resolve => setImmediate(resolve));

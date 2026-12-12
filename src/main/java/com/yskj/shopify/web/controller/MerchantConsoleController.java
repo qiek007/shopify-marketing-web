@@ -395,6 +395,12 @@ public class MerchantConsoleController {
         return view("customer-tags.catalog.change", params, session, model, redirect);
     }
 
+    @PostMapping(value = "/customers/tags/catalog/ensure", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> ensureCustomerTagCatalogEntry(@RequestParam MultiValueMap<String, String> params,
+                                                           HttpSession session) {
+        return body("customer-tags.catalog.ensure", params, session, null);
+    }
+
     @PostMapping(value = "/customers/tags/add", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> addCustomerTag(@RequestParam MultiValueMap<String, String> params,
                                             HttpSession session) {

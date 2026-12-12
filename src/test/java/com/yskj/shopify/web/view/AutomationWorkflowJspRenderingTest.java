@@ -65,11 +65,35 @@ class AutomationWorkflowJspRenderingTest {
                 assertThat(entry.select("[data-workflow-preset] strong").eachText()).as(theme)
                         .containsExactly("空白流程", "单封弃单提醒", "三封弃单召回", "按下单次数分流");
                 assertThat(entry.select("[data-workflow-blank-choice] h3").text()).isEqualTo("从空白创建");
-                assertThat(entry.select("[data-workflow-tool=EXIT]").text()).isEqualTo("结束当前路径");
-                assertThat(page.select(".autom-workflow-page-heading .eyebrow").text()).isEqualTo("自动营销");
-                assertThat(page.select(".autom-workflow-page-heading [data-workflow-state][hidden]")).hasSize(1);
-                assertThat(entry.select(".autom-workflow-toolbar > nav [data-workflow-back]")).hasSize(1);
+                assertThat(entry.select("[data-workflow-tool=EXIT]").text()).isEqualTo("结束本次流程");
+                assertThat(entry.select("[data-workflow-tool=CONTINUE]")).isEmpty();
+                var pageHeading = entry.selectFirst(".autom-workflow-page-heading[hidden]");
+                assertThat(pageHeading).as(theme).isNotNull();
+                assertThat(pageHeading.text()).isEqualTo("流程列表");
+                assertThat(pageHeading.select("nav [data-workflow-back]")).hasSize(1);
+                assertThat(pageHeading.select("[data-workflow-state][hidden]")).hasSize(1);
+                assertThat(pageHeading.select("[data-workflow-version] + [data-workflow-state]")).hasSize(1);
+                assertThat(entry.select(".autom-workflow-toolbar [data-workflow-back]")).isEmpty();
+                assertThat(entry.select("[data-workflow-editor] [data-workflow-version]")).isEmpty();
+                assertThat(entry.select("[data-workflow-history-panel][tabindex='-1'][aria-label]")).hasSize(1);
+                assertThat(entry.select("[data-workflow-history-panel] > h3")).isEmpty();
+                assertThat(entry.select(".autom-workflow-test-workspace > form[data-workflow-test-form]")).hasSize(1);
+                assertThat(entry.select("details[data-workflow-test-extra] > summary").text()).isEqualTo("其他可模拟条件");
+                assertThat(entry.select("details[data-workflow-test-extra] > p")).isEmpty();
+                assertThat(entry.select(".autom-workflow-test-workspace .autom-workflow-journey [data-workflow-test-result]")).hasSize(1);
                 assertThat(entry.select("label[for=automation-workflow-name]").text()).isEqualTo("标题：");
+                assertThat(entry.select(".pagination-bar [data-workflow-list-size] option").eachText())
+                        .containsExactly("10 行", "20 行", "30 行");
+                assertThat(entry.select(".pagination-bar [data-workflow-email-size] option").eachText())
+                        .containsExactly("10 行", "20 行", "30 行");
+                assertThat(entry.select(".pagination-bar [data-workflow-email-size] option[selected]").eachText())
+                        .containsExactly("20 行");
+                assertThat(entry.select("[data-workflow-tracking-name][hidden]")).hasSize(1);
+                assertThat(entry.select("[data-workflow-entry-diagnostics]")).isEmpty();
+                assertThat(entry.select("[data-workflow-email-form] [data-workflow-email-export]")).hasSize(1);
+                assertThat(entry.select("[data-workflow-emails-view] th").eachText()).contains("发件通道");
+                assertThat(entry.select(".autom-workflow-table th.autom-workflow-number").eachText())
+                        .containsExactly("当前在流程中", "已触发邮件");
                 assertThat(page.select("[data-workflow-legacy]:not([hidden])")).hasSize(1);
                 assertThat(page.select("script[src*='/shopify/js/automation-workflows.js']")).hasSize(1);
             }

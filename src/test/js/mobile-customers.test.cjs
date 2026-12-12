@@ -70,12 +70,22 @@ test('customer consent labels include recognized states and escaped fallback', (
 });
 
 test('advanced filters expand when any advanced value is present and mobile assets are versioned', () => {
-  const list = view('customers.jsp');
-  assert.ok(/<details[^>]*<c:if test="\$\{[^}]*customerFilter\.fromDate[^}]*customerFilter\.maxUniqueBehaviorCount[^}]*\}"[^>]*>open<\/c:if>/.test(list));
-  for (const jsp of [list, view('customer-detail.jsp')]) {
-    assert.match(jsp, /mobile\.css\?v=[\w-]+/);
-    assert.match(jsp, /customers\.css\?v=[\w-]+/);
-    assert.ok(jsp.includes('customers.js?v=20261108-customers2'));
+  for (const project of ['public']) {
+    const mobilePath = path.resolve(__dirname, '../../..',
+      'src/main/resources/META-INF/resources/WEB-INF/mobile');
+    const list = fs.readFileSync(path.join(mobilePath, 'customers.jsp'), 'utf8');
+    const detail = fs.readFileSync(path.join(mobilePath, 'customer-detail.jsp'), 'utf8');
+    const disclosure = list.match(/<details\s+<c:if test="\$\{([^}]+)\}">open<\/c:if>><summary>更多筛选<\/summary>/);
+    assert.ok(disclosure, `${project} must open the advanced filters with existing filter values`);
+    for (const field of ['fromDate', 'toDate', 'minSpent', 'maxSpent', 'tags', 'minBehaviorCount',
+      'maxBehaviorCount', 'minUniqueBehaviorCount', 'maxUniqueBehaviorCount']) {
+      assert.match(disclosure[1], new RegExp('\\bnot empty customerFilter\\.' + field + '\\b'));
+    }
+    for (const jsp of [list, detail]) {
+      assert.match(jsp, /\/shopify\/mobile\/mobile\.css\?v=[\w-]+"/);
+      assert.match(jsp, /\/shopify\/mobile\/customers\.css\?v=[\w-]+"/);
+      assert.match(jsp, /\/shopify\/mobile\/customers\.js\?v=[\w-]+"/);
+    }
   }
 });
 

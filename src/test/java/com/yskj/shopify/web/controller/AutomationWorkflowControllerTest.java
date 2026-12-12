@@ -9,6 +9,8 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -25,6 +27,41 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AutomationWorkflowControllerTest {
+    @Test
+    void downloadsAllFilteredBatchesAsOneCsv() throws Exception {
+        var client = mock(MerchantWebFacadeClient.class);
+        var user = new LoginedUser();
+        user.setId("owner");
+        user.setDomainid("org");
+        user.setApplicationid("app");
+        var session = new MockHttpSession();
+        session.setAttribute("logineduser", user);
+        when(client.exchange(eq("automation-workflows.email-export-page"), eq(user), eq("test.myshopify.com"), any(), isNull()))
+                .thenAnswer(call -> {
+                    JSONObject filters = call.getArgument(3);
+                    assertThat(filters).containsEntry("id", "flow1").containsEntry("recipient", "test@")
+                            .containsEntry("from", "2026-12-12").doesNotContainKeys("page", "size");
+                    if (!filters.containsKey("beforeAt")) {
+                        return MerchantWebProtocol.json(new JSONObject(Map.of("rows", "batch1\r\n",
+                                "nextAt", "2026-12-12T02:00:00Z", "nextMessage", "message-2")));
+                    }
+                    assertThat(filters).containsEntry("beforeAt", "2026-12-12T02:00:00Z")
+                            .containsEntry("beforeMessage", "message-2");
+                    return MerchantWebProtocol.json(new JSONObject(Map.of("rows", "batch2\r\n")));
+                });
+        var mvc = MockMvcBuilders.standaloneSetup(new AutomationWorkflowController(client, new RemotePageSupport())).build();
+        var response = mvc.perform(get("/automation-workflows/api/emails/export.csv").session(session)
+                        .param("shop", "test.myshopify.com").param("id", "flow1")
+                        .param("recipient", "test@").param("from", "2026-12-12").param("page", "2").param("size", "10")
+                        .accept("text/csv"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"workflow-emails.csv\""))
+                .andReturn().getResponse();
+        assertThat(response.getContentAsString(StandardCharsets.UTF_8))
+                .startsWith("\ufeff收件邮箱,旅程").contains("发件通道").endsWith("batch1\r\nbatch2\r\n");
+    }
+
     @Test
     void workflowHistoryForwardsOnlySupportedFilters() throws Exception {
         var client = mock(MerchantWebFacadeClient.class);
@@ -51,6 +88,22 @@ class AutomationWorkflowControllerTest {
                 .containsEntry("id", "flow1").containsEntry("journeyId", "journey1")
                 .containsEntry("status", "EXITED").containsEntry("from", "2026-12-09")
                 .containsEntry("to", "2026-12-10");
+
+        mvc.perform(get("/automation-workflows/api/flows").session(session)
+                        .param("shop", "test.myshopify.com").param("page", "2").param("size", "30"))
+                .andExpect(status().isOk());
+        verify(client).exchange(eq("automation-workflows.flow-page"), eq(user), eq("test.myshopify.com"),
+                params.capture(), isNull());
+        assertThat(params.getValue()).containsOnlyKeys("page", "size")
+                .containsEntry("page", 2).containsEntry("size", 30);
+
+        mvc.perform(get("/automation-workflows/api/emails").session(session)
+                        .param("shop", "test.myshopify.com").param("id", "flow1").param("page", "2").param("size", "10"))
+                .andExpect(status().isOk());
+        verify(client).exchange(eq("automation-workflows.emails"), eq(user), eq("test.myshopify.com"),
+                params.capture(), isNull());
+        assertThat(params.getValue()).containsOnlyKeys("id", "page", "size")
+                .containsEntry("id", "flow1").containsEntry("page", 2).containsEntry("size", 10);
     }
 
     @Test
