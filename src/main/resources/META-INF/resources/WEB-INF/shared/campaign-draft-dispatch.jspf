@@ -1,0 +1,36 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${canDispatchDraft}">
+    <style>
+        .campaign-editor-top-actions { flex-wrap: wrap; }
+        #draft-dispatch-dialog [hidden] { display: none; }
+        #draft-dispatch-dialog h2 { overflow-wrap: anywhere; }
+    </style>
+    <dialog id="draft-dispatch-dialog" class="campaign-send-dialog campaign-schedule-dialog"
+            aria-labelledby="draft-dispatch-title" aria-describedby="draft-dispatch-description">
+        <div class="campaign-send-dialog-icon"><i class="fa fa-paper-plane" aria-hidden="true"></i></div>
+        <div>
+            <h2 id="draft-dispatch-title"></h2>
+            <p id="draft-dispatch-description"></p>
+        </div>
+        <form method="dialog">
+            <input type="hidden" name="draftVersion" value="<c:out value='${draftDispatchVersion}'/>">
+            <div data-dispatch-time hidden>
+                <label class="campaign-schedule-field">发送日期和时间
+                    <input type="datetime-local" step="60" required disabled>
+                </label>
+                <p class="campaign-schedule-timezone"></p>
+            </div>
+            <label class="campaign-send-confirmation">
+                <input type="checkbox" name="confirmNotSubscribed" value="true">
+                如有尚未明确订阅的客户，我确认向其发送
+            </label>
+            <p class="field-note">如未勾选且冻结名单中有这类客户，系统会暂停发送，等待你确认。</p>
+            <div class="campaign-send-dialog-actions">
+                <button type="button" class="action-button" autofocus>返回</button>
+                <button type="submit" class="primary-button"></button>
+            </div>
+        </form>
+    </dialog>
+    <script src="${ctx}/shopify/js/campaign-schedule-window.js?v=20261211"></script>
+    <script src="${ctx}/shopify/js/campaign-draft-dispatch.js?v=1"></script>
+</c:if>

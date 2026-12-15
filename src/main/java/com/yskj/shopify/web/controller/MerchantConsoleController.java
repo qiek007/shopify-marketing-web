@@ -787,7 +787,8 @@ public class MerchantConsoleController {
     @PostMapping("/campaigns")
     public String saveCampaign(@RequestParam MultiValueMap<String, String> params,
                                HttpSession session, Model model, RedirectAttributes redirect) {
-        String operation = usesGlobalAudienceExclusions(params) ? "campaigns.save-audience-v2" : "campaigns.save";
+        String operation = params.containsKey("draftDispatch") ? "campaigns.dispatch-draft"
+                : usesGlobalAudienceExclusions(params) ? "campaigns.save-audience-v2" : "campaigns.save";
         return view(operation, params, session, model, redirect);
     }
 

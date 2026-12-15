@@ -89,7 +89,7 @@ test('guard enables protected actions only after initialization', () => {
 test('mobile detail exposes only state-gated actions with confirmation and retained identity', () => {
     assert.ok(fs.existsSync(page), 'mobile campaign detail page must exist');
     const html = fs.readFileSync(page, 'utf8');
-    for (const action of ['SUBMIT', 'APPROVE', 'APPROVE_AND_SEND', 'SEND', 'PAUSE', 'RESUME', 'CANCEL']) {
+    for (const action of ['SUBMIT', 'APPROVE', 'APPROVE_AND_SEND', 'APPROVE_AND_SCHEDULE', 'SEND', 'PAUSE', 'RESUME', 'CANCEL']) {
         assert.match(html, new RegExp('name="action" value="' + action + '"'));
     }
     assert.match(html, /canManageCampaigns\s+and\s+campaignDetail\.pendingApproval/);

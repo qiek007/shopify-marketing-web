@@ -12,7 +12,21 @@
             var current = api.parseInstant(planned.dataset.scheduledAt);
             if (current && !isNaN(current.getTime())) planned.textContent = current.toLocaleString(undefined, {year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', timeZoneName:'short'});
         }
-        var reset = api.installActionGuard(forms, function (message) { return root.confirm(message); });
+        var approvalButton = root.document.getElementById('campaign-approve-schedule-open');
+    var approvalDialog = root.document.getElementById('campaign-approve-schedule-dialog');
+    if (approvalButton && approvalDialog) {
+        approvalButton.addEventListener('click', function () {
+            var form = approvalDialog.querySelector('form');
+            form.reset();
+            var local = form.elements.scheduleLocal;
+            local.setCustomValidity('');
+            root.CampaignScheduleWindow.setBounds(local, Date.now());
+            form.elements.confirmNotSubscribed.checked = !!root.document.querySelector('input[value="APPROVE_AND_SEND"] + label input:checked');
+            approvalDialog.showModal();
+        });
+        approvalDialog.querySelector('[data-approval-back]').addEventListener('click', function () { approvalDialog.close(); });
+    }
+    var reset = api.installActionGuard(forms, function (message) { return root.confirm(message); });
         api.installTemplatePreview(root.document.querySelector('[data-mobile-template-preview-open]'),
             root.document.querySelector('[data-mobile-template-preview]'));
         var loading = root.document.querySelector('[data-mobile-action-loading]');

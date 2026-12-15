@@ -378,6 +378,28 @@ class MerchantConsoleControllerTest {
     }
 
     @Test
+    void draftDispatchUsesDedicatedCommandWithTheWholeForm() {
+        String shop = "demo.myshopify.com";
+        when(client.exchange(eq("campaigns.dispatch-draft"), any(), eq(shop), any(), eq(null)))
+                .thenReturn(MerchantWebProtocol.redirect("/campaigns/detail", "已批准", null,
+                        new JSONObject(Map.of("shop",shop,"campaignId","campaign-1"))));
+        var params = new LinkedMultiValueMap<String,String>();
+        params.add("shop",shop);
+        params.add("draftDispatch","SEND");
+        params.add("draftVersion","3");
+        params.add("campaignId","campaign-1");
+        params.add("name","Edited");
+        params.add("excludeSegmentIds","s2");
+        assertThat(controller.saveCampaign(params, session(), new ExtendedModelMap(), new RedirectAttributesModelMap()))
+                .isEqualTo("redirect:/campaigns/detail");
+        verify(client).exchange(eq("campaigns.dispatch-draft"),any(),eq(shop),
+                org.mockito.ArgumentMatchers.argThat(values -> "Edited".equals(values.getString("name"))
+                        && "SEND".equals(values.getString("draftDispatch"))
+                        && "3".equals(values.getString("draftVersion"))
+                        && "s2".equals(values.getJSONArray("excludeSegmentIds").getString(0))),eq(null));
+    }
+
+    @Test
     void campaignActionsReturnRemoteRedirectAndFlash() {
         MockHttpSession session = session();
         when(client.exchange(eq("campaigns.action"), any(), eq("demo.myshopify.com"),

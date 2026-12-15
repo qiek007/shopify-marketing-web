@@ -31,9 +31,19 @@
                         <input type="hidden" name="shop" value="${selectedShop}">
                         <input type="hidden" name="campaignId" value="${editorCampaign.campaignId}">
                         <input id="campaign-variables" type="hidden" name="campaignVariables" value="<c:out value='${editorCampaign.campaignVariablesJson}'/>">
-                        <div class="form-actions spaced-actions campaign-editor-top-actions"><a class="action-button" href="${ctx}/campaigns?shop=${selectedShop}">取消</a><c:if test="${canManageCampaigns and editorCampaign.existing and editorCampaign.status eq 'DRAFT'}"><button class="action-button" type="button" data-campaign-approval-submit title="将当前已保存版本提交审批"><i class="fa fa-check"></i>提交审批</button></c:if><button class="primary-button" type="submit" <c:if test="${not canManageCampaigns}">disabled hidden</c:if>><i class="fa fa-save"></i>保存活动</button><c:if test="${canManageCampaigns and editorCampaign.existing and editorCampaign.status eq 'DRAFT'}"><button class="action-button danger-action" type="submit" form="campaign-draft-delete-form" formnovalidate><i class="fa fa-trash" aria-hidden="true"></i><span>删除草稿</span></button></c:if></div>
+                        <c:set var="canDispatchDraft" value="${canManageCampaigns and editorCampaign.existing and editorCampaign.status eq 'DRAFT' and not empty draftDispatchVersion and not empty senderSettings}"/>
+                        <div class="form-actions spaced-actions campaign-editor-top-actions">
+                            <a class="action-button" href="${ctx}/campaigns?shop=${selectedShop}">取消</a>
+                            <c:if test="${canManageCampaigns and editorCampaign.existing and editorCampaign.status eq 'DRAFT'}"><button class="action-button" type="button" data-campaign-approval-submit title="将当前已保存版本提交审批"><i class="fa fa-check"></i>提交审批</button></c:if>
+                            <c:if test="${canDispatchDraft}">
+                                <button class="primary-button" type="button" data-draft-dispatch="SEND" aria-haspopup="dialog" aria-controls="draft-dispatch-dialog" disabled><i class="fa fa-paper-plane" aria-hidden="true"></i>发送</button>
+                                <button class="action-button" type="button" data-draft-dispatch="SCHEDULE" aria-haspopup="dialog" aria-controls="draft-dispatch-dialog" disabled><i class="fa fa-clock-o" aria-hidden="true"></i>定时发送</button>
+                            </c:if>
+                            <button class="primary-button" type="submit" <c:if test="${not canManageCampaigns}">disabled hidden</c:if>><i class="fa fa-save"></i>保存活动</button>
+                            <c:if test="${canManageCampaigns and editorCampaign.existing and editorCampaign.status eq 'DRAFT'}"><button class="action-button danger-action" type="submit" form="campaign-draft-delete-form" formnovalidate><i class="fa fa-trash" aria-hidden="true"></i><span>删除草稿</span></button></c:if>
+                        </div>
                         <div class="form-grid campaign-editor-basics">
-                            <label><span>活动名称 <span class="required-marker" aria-hidden="true">*</span></span><input name="name" value="${editorCampaign.name}" required maxlength="255"></label>
+                            <label><span>活动名称 <span class="required-marker" aria-hidden="true">*</span></span><input name="name" value="<c:out value='${editorCampaign.name}'/>" required maxlength="255"></label>
                             <div class="campaign-segment-field"><label for="campaign-template">邮件模板</label><div class="campaign-search-picker" id="campaign-template-picker"><select id="campaign-template" name="templateId" required><c:forEach items="${templates}" var="template"><option value="${template.templateId}" ${template.templateId eq editorCampaign.templateId ? 'selected' : ''}><c:out value="${template.name}"/></option></c:forEach></select><button class="campaign-picker-trigger" type="button" data-picker-trigger hidden aria-label="选择邮件模板" aria-haspopup="listbox" aria-expanded="false" aria-controls="campaign-template-options"><span data-picker-label>选择邮件模板</span><i class="fa fa-angle-down" aria-hidden="true"></i></button><div class="campaign-picker-panel" data-picker-panel hidden><input class="campaign-picker-search" type="search" data-picker-search placeholder="搜索邮件模板" aria-label="搜索邮件模板" autocomplete="off"><div class="campaign-picker-options" id="campaign-template-options" data-picker-options role="listbox" aria-label="邮件模板列表"></div><span class="campaign-picker-status" data-picker-status role="status" hidden></span></div></div></div>
                             <label><span>限制重复发送间隔（小时，0为不限制）</span><input name="repeatIntervalHours" type="number" min="0" max="8760" step="1" value="${editorCampaign.repeatIntervalHours}" required></label>
                             <label><span>活动有效天数（7-60天）</span><input name="hotRetentionDays" type="number" min="7" max="60" step="1" value="${editorCampaign.hotRetentionDays}" required></label>
@@ -97,6 +107,7 @@
                             <p class="channel-weight-note">比例为计划分配目标。通道不可用或限流时，系统可使用其他已选通道，实际占比可能变化。</p>
                         </fieldset>
                     </form>
+                    <%@ include file="/WEB-INF/shared/campaign-draft-dispatch.jspf" %>
                     <c:if test="${canManageCampaigns and editorCampaign.existing and editorCampaign.status eq 'DRAFT'}"><form id="campaign-draft-delete-form" method="post" action="${ctx}/campaigns/action" hidden><input type="hidden" name="shop" value="${selectedShop}"><input type="hidden" name="campaignId" value="${editorCampaign.campaignId}"><input type="hidden" name="action" value="DELETE"></form></c:if>
 
                     <c:if test="${canManageCampaigns and editorCampaign.existing and editorCampaign.status eq 'DRAFT'}"><form id="campaign-approval-form" method="post" action="${ctx}/campaigns/action" hidden><input type="hidden" name="shop" value="${selectedShop}"><input type="hidden" name="campaignId" value="${editorCampaign.campaignId}"><input type="hidden" name="action" value="SUBMIT"></form></c:if>
@@ -370,9 +381,13 @@
             if (discountPicker) discountPicker.refresh();
         });
     }
+    var templateRequest = 0;
     function loadTemplateOptions(reset) {
+        var request = ++templateRequest;
+        if (window.CampaignDraftDispatch) window.CampaignDraftDispatch.setReady(false);
         return api('/campaigns/template-options', { shop: shop, templateId: templateSelect.value })
             .then(function (options) {
+                if (request !== templateRequest) return;
                 if (reset) variables = {};
                 renderVariables(options.customVariables || {});
                 if (reset) selectedProducts = [];
@@ -380,9 +395,23 @@
                     selectedProducts.push({ sourceId: options.productSourceId, title: options.productSourceId });
                 }
                 return loadProducts('');
-            }).catch(function (error) { alert(error.message); });
+            });
     }
-    templateSelect.addEventListener('change', function () { loadTemplateOptions(true); });
+    function prepareEditor(reset) {
+        var options = loadTemplateOptions(reset);
+        var request = templateRequest;
+        Promise.all([discountsReady, options]).then(function () {
+            if (request !== templateRequest) return;
+            if (window.CampaignDraftDispatch) window.CampaignDraftDispatch.setReady(true);
+            if (!reset) {
+                campaignEditorBaseline = campaignEditorState();
+                refreshCampaignApprovalState();
+            }
+        }).catch(function (error) {
+            if (request === templateRequest) alert(error.message);
+        });
+    }
+    templateSelect.addEventListener('change', function () { prepareEditor(true); });
 
     document.getElementById('campaign-product').addEventListener('change', function (event) {
         var product = productCatalog[event.target.value];
@@ -397,11 +426,8 @@
         invalidate: function () { discountLookupVersion++; }
     });
     renderSelectedProducts();
-    Promise.all([loadDiscounts('', initialDiscount), loadTemplateOptions(false)])
-        .then(function () {
-            campaignEditorBaseline = campaignEditorState();
-            refreshCampaignApprovalState();
-        }).catch(function (error) { alert(error.message); });
+    var discountsReady = loadDiscounts('', initialDiscount);
+    prepareEditor(false);
 })();
 </script>
 </body>

@@ -54,7 +54,10 @@
     .md-template-button { min-height:44px; padding:6px 12px; border:1px solid #bfd7c9; border-radius:8px; background:#fff; color:#17644a; font:inherit; font-weight:700; cursor:pointer; }
     .md-template-button:hover { background:#eef6f1; }
     .md-template-dialog { box-sizing:border-box; width:min(720px,calc(100% - 24px)); max-width:none; max-height:calc(100% - 24px); padding:0; border:1px solid #dce8e2; border-radius:12px; background:#fff; color:#123e31; }
-    .md-template-dialog::backdrop { background:rgba(16,46,36,.55); }
+    .md-approval-dialog { box-sizing:border-box; width:min(410px,calc(100% - 28px)); padding:20px; border:0; border-radius:12px; color:inherit; }
+        .md-approval-dialog p { color:#546765; font-size:13px; line-height:1.55; }
+        .md-approval-dialog button + button { margin-top:10px; }
+        .md-approval-dialog::backdrop, .md-template-dialog::backdrop { background:rgba(16,46,36,.55); }
     .md-template-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:14px 16px; border-bottom:1px solid #dce8e2; }
     .md-template-header h2 { margin:0; font-size:18px; }
     .md-template-header p { margin:6px 0 0; overflow-wrap:anywhere; }
@@ -90,6 +93,12 @@
         <c:if test="${campaignDetail.status eq 'CANCELLED'}"><p class="md-detail-note" role="status" data-campaign-cancel-notice>活动已取消。取消仅停止尚未提交的后续发送。本平台无法撤回已提交或正在提交给邮件通道的邮件，这些邮件仍可能继续送达。活动有效期内回调继续统计，已产生的明细和统计保留，并按有效期规则归档。</p></c:if>
     <c:if test="${not empty successMessage}"><p role="status" class="md-detail-note"><c:out value="${successMessage}"/></p></c:if>
     <c:if test="${not empty errorMessage}"><p role="alert" class="md-detail-note md-detail-error"><c:out value="${errorMessage}"/></p></c:if>
+    <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SCHEDULE'}">
+        <p role="status" class="md-detail-note">已批准，受众冻结完成后将自动设置定时。计划发送时间 <time data-mobile-scheduled-time data-scheduled-at="<c:out value='${campaignDetail.scheduledAt}'/>"><c:out value="${campaignDetail.scheduledAt}"/></time>。请刷新查看结果。</p>
+    </c:if>
+    <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SCHEDULE_FAILED'}">
+        <p role="alert" class="md-detail-note md-detail-error">未能设置定时，未发送邮件。请检查受众、额度、订阅确认和计划时间，再重新定时。</p>
+    </c:if>
     <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND'}"><p class="md-detail-note">已批准，系统正在冻结受众；完成后自动提交发送。</p></c:if>
     <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND_FAILED'}"><p role="alert" class="md-detail-note md-detail-error">自动发送未完成，请检查受众、额度和模板状态，刷新后确认是否需要手动发送。</p></c:if>
     <c:if test="${campaignDetail.status eq 'SCHEDULED'}"><p class="md-detail-note">计划发送：<time data-mobile-scheduled-time data-scheduled-at="<c:out value='${campaignDetail.scheduledAt}'/>"><c:out value="${campaignDetail.scheduledAt}" default="时间未设置"/></time><c:if test="${not empty campaignDetail.scheduleErrorSummary}"><br><c:out value="${campaignDetail.scheduleErrorSummary}"/></c:if></p></c:if>
@@ -203,6 +212,21 @@
               <input type="hidden" name="shop" value="<c:out value='${campaignDetail.shopDomain}'/>"><input type="hidden" name="campaignId" value="<c:out value='${campaignDetail.campaignId}'/>"><input type="hidden" name="action" value="APPROVE_AND_SEND">
               <label><input type="checkbox" name="confirmNotSubscribed" value="true"><span>如有尚未明确订阅的客户，我确认向其发送</span></label><button type="submit" class="secondary" disabled>批准并发送</button>
             </form>
+            <button type="button" class="secondary" id="campaign-approve-schedule-open" aria-haspopup="dialog" aria-controls="campaign-approve-schedule-dialog">批准并定时发送</button>
+            <dialog id="campaign-approve-schedule-dialog" aria-labelledby="mobile-approve-schedule-title" class="md-approval-dialog">
+                <h2 id="mobile-approve-schedule-title">批准并定时发送</h2>
+                <form method="post" action="${ctx}/mobile/campaigns/action" data-mobile-campaign-action data-requires-guard="true" data-schedule-action="true">
+                    <input type="hidden" name="shop" value="<c:out value='${campaignDetail.shopDomain}'/>">
+                    <input type="hidden" name="campaignId" value="<c:out value='${campaignDetail.campaignId}'/>">
+                    <input type="hidden" name="action" value="APPROVE_AND_SCHEDULE"><input type="hidden" name="scheduledAt">
+                    <label class="md-detail-field">发送日期和时间<input type="datetime-local" name="scheduleLocal" required step="60"></label>
+                    <p data-mobile-schedule-timezone>按当前设备时区选择时间</p>
+                    <p>确认后批准并冻结受众。若冻结完成时已错过计划时间，须重新定时。</p>
+                    <label><input type="checkbox" name="confirmNotSubscribed" value="true">如有尚未明确订阅的客户，我确认向其发送</label>
+                    <button type="submit" disabled>确认批准并定时发送</button>
+                    <button type="button" class="secondary" data-approval-back>返回</button>
+                </form>
+            </dialog>
             <form method="post" action="${ctx}/mobile/campaigns/action" data-mobile-campaign-action data-requires-guard="true" data-reject-action="true" data-confirm-message="确认驳回？活动将返回草稿。">
               <input type="hidden" name="shop" value="<c:out value='${campaignDetail.shopDomain}'/>"><input type="hidden" name="campaignId" value="<c:out value='${campaignDetail.campaignId}'/>"><input type="hidden" name="action" value="REJECT">
               <label class="md-detail-field">驳回原因<textarea name="reason" required maxlength="500" rows="2" placeholder="请填写驳回原因"></textarea></label><button type="submit" class="danger" disabled>驳回活动</button>
@@ -319,7 +343,7 @@
   </c:if>
   <%@ include file="fragments/footer.jspf" %>
   <script src="${ctx}/shopify/js/campaign-schedule-window.js?v=20261211-10min" defer></script>
-  <script src="${ctx}/shopify/mobile/campaign-detail.js?v=20261128-schedule-window" defer></script>
+  <script src="${ctx}/shopify/mobile/campaign-detail.js?v=20261215-approval-time" defer></script>
   <script src="${ctx}/shopify/mobile/campaign-recipients.js?v=20261110-3" defer></script>
 </body>
 </html>

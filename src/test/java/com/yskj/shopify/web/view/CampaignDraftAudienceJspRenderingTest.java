@@ -30,6 +30,7 @@ class CampaignDraftAudienceJspRenderingTest {
                         "includeTags",List.of("VIP"),"excludeTags",List.of("Blocked"),"providers",List.of(),
                         "providerSelections",Map.of(),"campaignVariablesJson","{}"));
                 editor.put("templateId","template-1");
+                editor.put("name","活动 \"A\" & B");
                 editor.put("utmSource","newsletter");
                 if ("false".equals(req.getParameter("utmEnabled"))) editor.put("utmEnabled", false);
                 if (!"old".equals(req.getParameter("model"))) {
@@ -39,7 +40,9 @@ class CampaignDraftAudienceJspRenderingTest {
                 req.setAttribute("editorCampaign",editor);
                 req.setAttribute("logineduser",Map.of("lastName","测试用户","domainid","tenant","id","user"));
                 req.setAttribute("selectedShop","store.example");
-                req.setAttribute("canManageCampaigns",true);
+                req.setAttribute("canManageCampaigns",!"viewer".equals(req.getParameter("role")));
+                if (!"blocked".equals(req.getParameter("role"))) req.setAttribute("draftDispatchVersion","3");
+                if ("new".equals(req.getParameter("role"))) editor.put("existing",false);
                 req.setAttribute("canPreviewDraftAudience","yes".equals(req.getParameter("access")));
                 req.setAttribute("customerTags",List.of("VIP","Blocked"));
                 req.setAttribute("senderSettings",List.of(Map.of("provider","SENDGRID","fromHeader","sender@example.com")));
@@ -56,6 +59,23 @@ class CampaignDraftAudienceJspRenderingTest {
             var client = HttpClient.newHttpClient();
             for (String theme:List.of("shopify","shopify-theme2")) {
                 var draft = render(client,base+theme+"&status=DRAFT&access=yes");
+                assertThat(draft.select(".campaign-editor-top-actions [data-draft-dispatch]").eachText())
+                        .as(theme).containsExactly("发送", "定时发送");
+                assertThat(draft.select("input[name=draftVersion]").val()).isEqualTo("3");
+                assertThat(draft.select("input[name=name]").val()).isEqualTo("活动 \"A\" & B");
+                assertThat(draft.select("#draft-dispatch-dialog [name=confirmNotSubscribed][checked]")).isEmpty();
+                var dispatch = draft.select("#draft-dispatch-dialog");
+                assertThat(dispatch.select(".campaign-schedule-field").text()).as(theme).isEqualTo("发送日期和时间");
+                assertThat(dispatch.select(".campaign-send-confirmation").text()).as(theme)
+                        .isEqualTo("如有尚未明确订阅的客户，我确认向其发送");
+                assertThat(dispatch.select(".field-note").text()).as(theme)
+                        .isEqualTo("如未勾选且冻结名单中有这类客户，系统会暂停发送，等待你确认。");
+                assertThat(dispatch.select("button[type=button]").text()).as(theme).isEqualTo("返回");
+                for (String query : List.of("status=PENDING_APPROVAL","status=DRAFT&role=viewer",
+                        "status=DRAFT&role=new","status=DRAFT&role=blocked")) {
+                    assertThat(render(client,base+theme+"&"+query).select("[data-draft-dispatch], #draft-dispatch-dialog"))
+                            .as(theme + query).isEmpty();
+                }
                 assertThat(draft.select("fieldset.campaign-utm-panel > legend input[type=radio][name=utmEnabled]").eachAttr("value"))
                         .as(theme).containsExactly("true", "false");
                 assertThat(draft.select("input[type=radio][name=utmEnabled][checked]").eachAttr("value"))

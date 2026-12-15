@@ -85,12 +85,21 @@
                 <div><strong>执行人</strong> <c:out value="${campaignActors.executor}" default="未记录"/><br><span>执行时间 </span><c:choose><c:when test="${not empty campaignActors.executedAt}"><time data-browser-time="<c:out value='${campaignActors.executedAt}'/>" data-browser-time-format="date-time"><c:out value="${campaignActors.executedAt}"/></time></c:when><c:otherwise>未执行</c:otherwise></c:choose></div>
             </div>
         </section>
-        <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND'}"><div class="system-notice"><strong>已批准并发送</strong><span>正在冻结受众，完成后自动提交发送。</span></div></c:if>
+        <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND'}"><div class="system-notice" role="status" id="campaign-approval-sending"><strong>已批准，等待发送</strong><span>受众冻结完成并通过发送校验后，系统将自动提交发送。</span></div></c:if>
         <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND_FAILED'}"><div class="system-notice"><strong>自动发送未完成</strong><span>请检查冻结受众、额度及模板状态；如有尚未明确订阅的客户，请确认后手动发送。</span></div></c:if>
+        <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SCHEDULE'}">
+            <div class="system-notice" role="status" id="campaign-approval-scheduling">
+                <strong>已批准，等待完成定时</strong>
+                <span>受众冻结后将自动设定发送时间 <time data-browser-time="<c:out value='${campaignDetail.scheduledAt}'/>"><c:out value="${campaignDetail.scheduledAt}"/></time>。如需停止，请撤回审批。</span>
+            </div>
+        </c:if>
+        <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SCHEDULE_FAILED'}">
+            <div class="system-notice" role="alert"><strong>未能设置定时，未发送邮件</strong><span>请检查冻结结果、发送额度、订阅确认和计划时间，再重新定时。</span></div>
+        </c:if>
         <section class="campaign-command-bar">
             <div>
                 <strong>审批与执行</strong>
-                <span>批准后系统冻结受众，完成后可立即发送或设定发送时间。</span>
+                <span>批准后系统冻结受众。可选择冻结完成后立即发送，或按指定时间发送。</span>
                 <c:if test="${campaignDetail.pendingApproval}">
                     <form id="campaign-approve-send-form" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px" method="post" action="${ctx}/campaigns/action" onsubmit="return confirm('确认批准活动并在受众冻结完成后自动发送？');">
                         <input type="hidden" name="shop" value="${campaignDetail.shopDomain}">
@@ -132,6 +141,9 @@
                         <button class="primary-button" type="submit"><i class="fa fa-check"></i>批准</button>
                     </form>
                     <button class="primary-button" type="submit" form="campaign-approve-send-form"><i class="fa fa-paper-plane"></i>批准并发送</button>
+                    <c:if test="${canManageCampaigns}">
+                        <button type="button" id="campaign-approve-schedule-open" class="primary-button" aria-haspopup="dialog" aria-controls="campaign-schedule-dialog"><i class="fa fa-clock-o" aria-hidden="true"></i>批准并定时发送</button>
+                    </c:if>
 
                     <button class="action-button danger-text" type="button" onclick="document.getElementById('campaign-reject-dialog').showModal()"><i class="fa fa-times"></i>驳回</button>
                     <dialog id="campaign-reject-dialog" class="campaign-send-dialog campaign-schedule-dialog" aria-labelledby="campaign-reject-title">
@@ -178,7 +190,7 @@
                     </form>
                 </c:if>
                 <c:if test="${canManageCampaigns}">
-                    <form id="campaign-send-form" class="campaign-send-form" method="post" action="${ctx}/campaigns/action" data-campaign-send-gate="sendable"<c:if test="${not campaignDetail.sendable}"> hidden</c:if>>
+                    <form id="campaign-send-form" class="campaign-send-form" method="post" action="${ctx}/campaigns/action" data-campaign-send-gate="sendable"<c:if test="${not campaignDetail.sendable or approvedSendState eq 'APPROVE_AND_SEND'}"> hidden</c:if>>
                         <input type="hidden" name="shop" value="${campaignDetail.shopDomain}">
                         <input type="hidden" name="campaignId" value="${campaignDetail.campaignId}">
                         <input type="hidden" name="action" value="SEND">
@@ -189,7 +201,7 @@
                         <button id="campaign-send-open" class="primary-button" type="button"><i class="fa fa-paper-plane"></i>立即发送</button>
                     </form>
                     <button id="campaign-schedule-open" class="action-button" type="button"
-                            data-campaign-schedule-gate="open"<c:if test="${not (campaignDetail.sendable or campaignDetail.status eq 'SCHEDULED')}"> hidden</c:if>>
+                            data-campaign-schedule-gate="open"<c:if test="${not (campaignDetail.sendable or campaignDetail.status eq 'SCHEDULED') or approvedSendState eq 'APPROVE_AND_SEND'}"> hidden</c:if>>
                         <i class="fa fa-clock-o"></i> <span id="campaign-schedule-open-label"><c:choose><c:when test="${campaignDetail.status eq 'SCHEDULED'}">修改定时</c:when><c:otherwise>定时发送</c:otherwise></c:choose></span>
                     </button>
                     <form method="post" action="${ctx}/campaigns/action" data-campaign-schedule-gate="cancel"<c:if test="${campaignDetail.status ne 'SCHEDULED'}"> hidden</c:if>
@@ -250,25 +262,35 @@
             <dialog id="campaign-schedule-dialog" class="campaign-send-dialog campaign-schedule-dialog" aria-labelledby="campaign-schedule-dialog-title">
                 <div class="campaign-send-dialog-icon"><i class="fa fa-clock-o"></i></div>
                 <div>
-                    <h2 id="campaign-schedule-dialog-title">定时发送</h2>
-                    <p>到达设定时间后，系统会向当前冻结受众自动创建发送任务。开始执行前可修改或取消定时。</p>
+                    <h2 id="campaign-schedule-dialog-title">${campaignDetail.pendingApproval ? '批准并定时发送' : '定时发送'}</h2>
+                    <c:choose>
+                        <c:when test="${campaignDetail.pendingApproval}"><p>确认后批准活动并冻结受众。冻结完成后按所选时间发送，若已错过时间则停止并提示重新定时。</p></c:when>
+                        <c:otherwise><p>到达设定时间后，系统会向当前冻结受众自动创建发送任务。开始执行前可修改或取消定时。</p></c:otherwise>
+                    </c:choose>
                 </div>
                 <form id="campaign-schedule-form" method="post" action="${ctx}/campaigns/action">
                     <input type="hidden" name="shop" value="${campaignDetail.shopDomain}">
                     <input type="hidden" name="campaignId" value="${campaignDetail.campaignId}">
-                    <input id="campaign-schedule-action" type="hidden" name="action" value="${campaignDetail.status eq 'SCHEDULED' ? 'RESCHEDULE' : 'SCHEDULE'}">
+                    <input id="campaign-schedule-action" type="hidden" name="action" value="${campaignDetail.pendingApproval ? 'APPROVE_AND_SCHEDULE' : (campaignDetail.status eq 'SCHEDULED' ? 'RESCHEDULE' : 'SCHEDULE')}">
                     <input id="campaign-schedule-instant" type="hidden" name="scheduledAt">
                     <label class="campaign-schedule-field" for="campaign-schedule-local">发送日期和时间
                         <input id="campaign-schedule-local" type="datetime-local" required step="60">
                     </label>
                     <p id="campaign-schedule-timezone" class="campaign-schedule-timezone"></p>
+                    <c:choose>
+                        <c:when test="${campaignDetail.pendingApproval}">
+                            <label class="campaign-send-confirmation"><input id="campaign-approval-confirmation" type="checkbox" name="confirmNotSubscribed" value="true">如有尚未明确订阅的客户，我确认向其发送</label>
+                        </c:when>
+                        <c:otherwise>
                     <label id="campaign-schedule-confirmation" class="campaign-send-confirmation"<c:if test="${campaignDetail.confirmationRequiredCount le 0}"> hidden</c:if>>
                         <input id="campaign-schedule-confirmation-input" type="checkbox" name="confirmNotSubscribed" value="true"<c:if test="${campaignDetail.confirmationRequiredCount gt 0}"> required</c:if>>
                         我已确认向 <span id="campaign-schedule-confirmation-count"><c:out value="${campaignDetail.confirmationRequiredCount}"/></span> 位尚未明确订阅的客户发送
                     </label>
+                        </c:otherwise>
+                    </c:choose>
                     <div class="campaign-send-dialog-actions">
                         <button id="campaign-schedule-close" class="action-button" type="button">返回</button>
-                        <button class="primary-button" type="submit"><i class="fa fa-clock-o"></i>保存定时</button>
+                        <button class="primary-button" type="submit"><i class="fa fa-clock-o"></i>${campaignDetail.pendingApproval ? '确认批准并定时发送' : '保存定时'}</button>
                     </div>
                 </form>
             </dialog>
@@ -284,7 +306,7 @@
             </div>
         </div>
 
-        <div class="system-notice campaign-consent-warning" data-campaign-send-gate="consent"<c:if test="${not (campaignDetail.confirmationRequiredCount gt 0 && campaignDetail.sendable)}"> hidden</c:if>><i class="fa fa-exclamation-triangle"></i><div><strong>发送前需要额外确认</strong><span>冻结受众中有 <span id="campaign-consent-count"><c:out value="${campaignDetail.confirmationRequiredCount}"/></span> 位客户尚未明确订阅邮件营销，但未退订且不在抑制名单。勾选确认后才会创建发送任务。</span></div></div>
+        <div class="system-notice campaign-consent-warning" data-campaign-send-gate="consent"<c:if test="${not (campaignDetail.confirmationRequiredCount gt 0 && campaignDetail.sendable) or approvedSendState eq 'APPROVE_AND_SEND'}"> hidden</c:if>><i class="fa fa-exclamation-triangle"></i><div><strong>发送前需要额外确认</strong><span>冻结受众中有 <span id="campaign-consent-count"><c:out value="${campaignDetail.confirmationRequiredCount}"/></span> 位客户尚未明确订阅邮件营销，但未退订且不在抑制名单。勾选确认后才会创建发送任务。</span></div></div>
 
         <div class="system-notice campaign-snapshot-progress" data-campaign-send-gate="waiting"<c:if test="${not (campaignDetail.status eq 'APPROVED' && not campaignDetail.audienceReady)}"> hidden</c:if>><i class="fa fa-spinner fa-spin"></i><div><strong>冻结受众计算中，暂不可发送</strong><span id="campaign-snapshot-progress-note">已检查 <c:out value="${campaignDetail.snapshotProcessedCount}"/> 条候选记录，当前冻结 <c:out value="${campaignDetail.summary.audience}"/> 位客户。页面会自动刷新，也可点击“刷新执行数据”。</span></div></div>
 
@@ -434,7 +456,8 @@
         }
 
         var scheduleDialog = document.getElementById('campaign-schedule-dialog');
-        var scheduleOpen = document.getElementById('campaign-schedule-open');
+        var approveSchedule = document.getElementById('campaign-approve-schedule-open');
+        var scheduleOpen = approveSchedule || document.getElementById('campaign-schedule-open');
         var scheduleClose = document.getElementById('campaign-schedule-close');
         var scheduleForm = document.getElementById('campaign-schedule-form');
         var scheduleLocal = document.getElementById('campaign-schedule-local');
@@ -484,6 +507,12 @@
                 var current = scheduleTime && scheduleTime.dataset.scheduledAt
                         ? normalizeInstantValue(scheduleTime.dataset.scheduledAt) : null;
                 scheduleWindow.initialize(scheduleLocal, current, Date.now());
+                if (approveSchedule) {
+                    scheduleLocal.value = '';
+                    scheduleInstant.value = '';
+                    document.getElementById('campaign-approval-confirmation').checked =
+                        document.querySelector('#campaign-approve-send-form [name="confirmNotSubscribed"]').checked;
+                }
                 scheduleLocal.setCustomValidity('');
                 scheduleDialog.showModal();
             });
@@ -525,7 +554,9 @@
 
         var refreshLink = document.getElementById('campaign-detail-refresh');
         var campaignSnapshotRefresh = document.getElementById('campaign-snapshot-refresh');
-        var autoRefresh = ${campaignDetail.summary.statisticsStatus eq 'INITIALIZING'
+        var approvalSending = !!document.getElementById('campaign-approval-sending');
+        var approvalScheduling = !!document.getElementById('campaign-approval-scheduling');
+        var autoRefresh = approvalScheduling || approvalSending || ${campaignDetail.summary.statisticsStatus eq 'INITIALIZING'
                 || campaignDetail.snapshotBuilding
                 || campaignDetail.status eq 'PREPARING'
                 || campaignDetail.status eq 'SCHEDULED'
@@ -577,6 +608,7 @@
         }
 
         function applyScheduleGate(progress) {
+            if (approveSchedule) return;
             var scheduled = progress.status === 'SCHEDULED';
             document.querySelectorAll('[data-campaign-schedule-gate]').forEach(function (element) {
                 var gate = element.dataset.campaignScheduleGate;
@@ -715,6 +747,12 @@
         }
 
         function applyProgress(progress) {
+            if (approvalSending && (progress.status !== 'APPROVED' || progress.approvalSending === false) ||
+                    approveSchedule && progress.status !== 'PENDING_APPROVAL' ||
+                    approvalScheduling && (progress.status !== 'APPROVED' || !progress.scheduledAt)) {
+                window.location.reload();
+                return;
+            }
             if (${campaignDetail.status eq 'SCHEDULED'} && progress.status !== 'SCHEDULED') {
                 window.location.reload();
                 return;
@@ -745,7 +783,7 @@
             renderJobs(progress.jobs);
             applySendGate(progress);
             applyScheduleGate(progress);
-            autoRefresh = summary.statisticsStatus === 'INITIALIZING' || ['PREPARING', 'SCHEDULED', 'QUEUED', 'RUNNING'].includes(progress.status)
+            autoRefresh = approvalScheduling || approvalSending || summary.statisticsStatus === 'INITIALIZING' || ['PREPARING', 'SCHEDULED', 'QUEUED', 'RUNNING'].includes(progress.status)
                     || ['BUILDING', 'PROCESSING'].includes(progress.snapshotStatus)
                     || (summary.statisticsStatus === 'INCREMENTAL' && ['COMPLETED', 'CANCELLED'].includes(progress.status));
         }
