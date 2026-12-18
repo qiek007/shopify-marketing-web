@@ -1,0 +1,41 @@
+.segment-builder-section:has(.segment-tag-picker[open]),
+.segment-rule-group:has(.segment-tag-picker[open]) { overflow:visible; }
+@supports not selector(:has(*)) {
+    .segment-rule-group .segment-tag-picker .stp-panel { position:static; }
+}
+.segment-tag-picker { position:relative; min-width:0; width:100%; color:#263746; }
+.segment-tag-picker > summary {
+    display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px;
+    box-sizing:border-box; padding:7px 10px; border:1px solid #bcc7d1; border-radius:4px;
+    cursor:pointer; list-style:none; background:#fff; font-size:14px; font-weight:400;
+}
+.segment-tag-picker > summary::-webkit-details-marker { display:none; }
+.segment-tag-picker > summary span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.segment-tag-picker > summary::after {
+    content:""; flex:none; width:6px; height:6px; border:solid #556575; border-width:0 1px 1px 0;
+    transform:rotate(45deg); margin:0 3px 3px 0;
+}
+.segment-tag-picker[open] > summary::after { transform:rotate(225deg); margin-top:6px; }
+.segment-tag-picker[open] > summary { border-color:#17865f; }
+.segment-tag-picker .stp-panel {
+    position:absolute; z-index:60; top:calc(100% + 4px); left:0; right:0; padding:8px; box-sizing:border-box;
+    background:#fff; border:1px solid #bcc7d1; border-radius:5px; box-shadow:0 10px 24px rgba(28,52,84,.16);
+    font-size:13px; line-height:1.5;
+}
+.segment-tag-picker .stp-tools, .segment-tag-picker .stp-modes {
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px;
+}
+.segment-tag-picker input[type="search"] { flex:1 1 150px; min-width:0; width:100%; box-sizing:border-box; }
+.segment-tag-picker .stp-list { max-height:min(230px,36vh); overflow-y:auto; margin-top:5px; }
+.segment-tag-picker .stp-panel label {
+    display:flex; align-items:center; gap:7px; margin:0; padding:7px 4px; font-size:13px;
+    line-height:1.5; font-weight:500; cursor:pointer; overflow-wrap:anywhere; border-radius:3px;
+}
+.segment-tag-picker .stp-list label:hover { background:#edf7f2; }
+.segment-tag-picker .stp-panel input:is([type="checkbox"],[type="radio"]) {
+    width:16px; height:16px; min-height:16px; padding:0; margin:0; flex:none; accent-color:#15845f;
+}
+.segment-tag-picker .stp-status { color:#536979; padding:6px; }
+.ms-row .segment-tag-picker .stp-panel { position:static; margin-top:4px; box-shadow:none; }
+.ms-row .segment-tag-picker > summary { min-height:44px; }
+.ms-row .segment-tag-picker .stp-panel label { padding:11px 4px; }

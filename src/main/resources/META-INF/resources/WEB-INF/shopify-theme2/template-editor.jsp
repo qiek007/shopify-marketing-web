@@ -13,7 +13,7 @@
 <form id="template-form" class="editor-meta" method="post" action="${ctx}/templates/draft">
 <input type="hidden" name="saveMode" value="DRAFT"><input type="hidden" name="shop" value="${selectedShop}"><input type="hidden" name="templateId" value="${editorTemplate.templateId}"><input id="template-html" type="hidden" name="html"><input id="custom-variables" type="hidden" name="customVariables" value="<c:out value='${editorTemplate.customVariablesJson}'/>"><input id="content-config" type="hidden" name="contentConfig" value="<c:out value='${editorTemplate.contentConfigJson}'/>">
 <div class="editor-meta-row editor-meta-primary"><label><span>模板名称</span><input name="name" value="<c:out value='${editorTemplate.name}'/>" maxlength="255" required></label><label class="subject-field"><span>邮件主题</span><input name="subject" value="<c:out value='${editorTemplate.subject}'/>" placeholder="欢迎加入，{{firstName}}" required></label><label><span>纯文本备用内容</span><input name="text" value="<c:out value='${editorTemplate.text}'/>" placeholder="不支持 HTML 时显示"></label></div>
-<div class="editor-meta-row editor-meta-secondary"><label><span>退订文案</span><input id="unsubscribe-label" maxlength="120" required placeholder="系统会自动生成 {{unsubscribeUrl}} 链接"></label><label><span>模板语言</span><select id="template-language" required><option value="zh-CN">简体中文（zh-CN）</option><option value="en-US">英语（en-US）</option><option value="ja-JP">日语（ja-JP）</option><option value="de-DE">德语（de-DE）</option></select></label><div class="section-heading-actions"><button class="action-button" type="submit" data-template-save-mode="DRAFT" <c:if test="${not canManageCampaigns}">disabled hidden</c:if>><i class="fa fa-save"></i><span>保存草稿</span></button><button class="primary-button" type="submit" data-template-save-mode="SYNC" formaction="${ctx}/templates" <c:if test="${not canManageCampaigns}">disabled hidden</c:if>><i class="fa fa-cloud-upload"></i><span>同步到通道</span></button></div></div>
+<div class="editor-meta-row editor-meta-secondary"><label><span>退订文案</span><input id="unsubscribe-label" maxlength="120" required placeholder="系统会自动生成 {{unsubscribeUrl}} 链接"></label><label><span>模板语言</span><select id="template-language" required><option value="zh-CN">简体中文（zh-CN）</option><option value="en-US">英语（en-US）</option><option value="ja-JP">日语（ja-JP）</option><option value="de-DE">德语（de-DE）</option></select></label><div class="section-heading-actions"><button class="action-button" type="submit" data-template-save-mode="DRAFT" <c:if test="${not canManageCampaigns}">disabled hidden</c:if>><i class="fa fa-save"></i><span>保存草稿</span></button><button class="action-button" type="submit" data-template-save-mode="LOCAL" formaction="${ctx}/templates" <c:if test="${not canManageCampaigns}">disabled hidden</c:if> title="仅发布到本店，发送前自动同步所选通道"><i class="fa fa-check"></i><span>本地发布</span></button><button class="primary-button" type="submit" data-template-save-mode="SYNC" formaction="${ctx}/templates" <c:if test="${not canManageCampaigns}">disabled hidden</c:if>><i class="fa fa-cloud-upload"></i><span>同步到通道</span></button></div></div>
 </form>
 <section class="template-version-status" aria-label="模板版本">
  <article class="template-version-card ${editorTemplate.hasDraft ? 'is-draft' : ''}"><header><h2>当前编辑内容</h2><span class="status-pill neutral"><c:choose><c:when test="${editorTemplate.hasDraft}">有未同步草稿</c:when><c:when test="${templateVersions.publishedAvailable}">与已发布一致</c:when><c:otherwise>尚未发布</c:otherwise></c:choose></span></header>
@@ -227,7 +227,8 @@
         var form = event.currentTarget;
         if (form.dataset.templateSaving === 'true') { event.preventDefault(); return; }
         var saveMode = event.submitter && event.submitter.dataset.templateSaveMode;
-        saveMode = String(saveMode || 'DRAFT').toUpperCase() === 'SYNC' ? 'SYNC' : 'DRAFT';
+        saveMode = String(saveMode || 'DRAFT').toUpperCase();
+        if (saveMode !== 'SYNC' && saveMode !== 'LOCAL') saveMode = 'DRAFT';
         form.elements.saveMode.value = saveMode;
         var html = activeEditorMode === 'source' ? sourceEditor.value.trim() : visualHtml();
         var subject = form.querySelector('[name="subject"]').value || '';
@@ -240,6 +241,7 @@
             alert('模板主题、正文和嵌入图片合计不能超过 18 MiB');
             return;
         }
+        if (saveMode === 'LOCAL' && !window.confirm('发布当前内容到本店，发送前再同步所选通道。确认发布？')) { event.preventDefault(); return; }
         if (saveMode === 'SYNC' && !window.confirm('保存当前内容并同步到邮件通道')) {
             event.preventDefault();
             return;
@@ -256,11 +258,11 @@
             button.setAttribute('aria-disabled', 'true');
         });
         if (event.submitter) event.submitter.querySelector('i').className = 'fa fa-spinner fa-spin';
-        saveOverlay.querySelector('[data-template-save-title]').textContent = saveMode === 'SYNC' ? '正在同步到通道' : '正在保存草稿';
-        saveOverlay.querySelector('[data-template-save-message]').textContent = saveMode === 'SYNC' ? '正在同步邮件通道，请稍候' : '正在暂存编辑内容，请稍候';
+        saveOverlay.querySelector('[data-template-save-title]').textContent = saveMode === 'SYNC' ? '正在同步到通道' : saveMode === 'LOCAL' ? '正在本地发布' : '正在保存草稿';
+        saveOverlay.querySelector('[data-template-save-message]').textContent = saveMode === 'SYNC' ? '正在同步邮件通道，请稍候' : saveMode === 'LOCAL' ? '正在保存正式版本，请稍候' : '正在暂存编辑内容，请稍候';
         saveOverlay.hidden = false;
         document.body.classList.add('template-save-pending');
-        stateLabel.textContent = saveMode === 'SYNC' ? '正在同步到通道' : '正在保存草稿';
+        stateLabel.textContent = saveMode === 'SYNC' ? '正在同步到通道' : saveMode === 'LOCAL' ? '正在本地发布' : '正在保存草稿';
     });
 })();
 </script></body></html>

@@ -236,6 +236,8 @@ function fixture(response, postResponse, historyResponse, host = {}) {
     }
     const root = field('[data-workflow-root]');
     const legacy = field('[data-workflow-legacy]');
+    const styles = field('link[data-workflow-styles]');
+    styles.sheet = host.stylesPending ? null : {};
     const preset = element();
     preset.dataset.workflowPreset = 'triple';
     const orderPreset = field('[data-workflow-preset="order-count"]');
@@ -272,7 +274,7 @@ function fixture(response, postResponse, historyResponse, host = {}) {
             return Promise.resolve({ok: true, json: async () => body});
         }
     }));
-    return {root, legacy, fetches, fetchOptions, preset, orderPreset, blankPreset, tagTool, field, document};
+    return {root, legacy, styles, fetches, fetchOptions, preset, orderPreset, blankPreset, tagTool, field, document};
 }
 
 test('the legacy list stays visible when the selected store is not enabled', async () => {
@@ -281,6 +283,17 @@ test('the legacy list stays visible when the selected store is not enabled', asy
     assert.deepEqual(page.fetches, ['/automation-workflows/api?shop=test.myshopify.com&paged=true']);
     assert.equal(page.root.hidden, true);
     assert.equal(page.legacy.hidden, false);
+});
+
+test('a fast workflow response waits for the stylesheet on first sidebar entry', async () => {
+    const page = fixture({enabled: true, workflows: []}, null, null, {stylesPending: true});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page.root.hidden, true);
+    assert.equal(page.legacy.hidden, false);
+    page.styles.sheet = {};
+    page.styles.listeners.load();
+    assert.equal(page.root.hidden, false);
+    assert.equal(page.legacy.hidden, true);
 });
 
 test('an enabled store opens the new workspace directly', async () => {

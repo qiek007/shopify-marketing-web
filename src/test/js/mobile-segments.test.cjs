@@ -36,6 +36,192 @@ test('fixed segment dropdowns clear unsupported stored values and preserve known
   const known = render('ACCOUNT_STATE',' enabled ');
   assert.equal(known.value.value,'ENABLED');
   assert.equal(known.select.value,'ENABLED');
+  const suppressed = render('SUPPRESSED','YES');
+  assert.deepEqual(suppressed.select.options.map(o=>o.label), ['请选择是否在抑制名单中','是','否']);
+  assert.equal(suppressed.select.value,'YES');
+  assert.equal(render('SUPPRESSED','NO').select.value,'NO');
+  assert.equal(render('SUPPRESSED','unknown').value.value,'');
+});
+
+test('email keeps a saved exclusion and drops it when switching to customer name', () => {
+  const base = path.resolve(__dirname, '../../main/resources/META-INF/resources');
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(base, 'shopify/js/segment-rule-controls.js'), 'utf8'), {window});
+  for (const theme of ['shopify', 'shopify-theme2']) {
+    const markup = fs.readFileSync(path.join(base, 'WEB-INF', theme, 'fragments/segment-operator-options.jspf'), 'utf8');
+    const field = {value:'EMAIL'};
+    const operator = {value:'NOT_CONTAINS',
+      options:Array.from(markup.matchAll(/<option value="(\w+)"[^>]*>([^<]*)/g),
+        ([,value,label]) => ({value,label,dataset:{}})),
+      replaceChildren(...options) { this.options = options; }};
+    const row = {dataset:{}, querySelector:key => ({
+      'select[name="fields"]':field, 'select[name="operators"]':operator, 'input[name="values"]':{}
+    })[key]};
+    window.SegmentRuleControls.sync(row, true);
+    assert.deepEqual(operator.options.map(o => o.label), ['等于', '不等于', '包含', '不包含']);
+    assert.equal(operator.value, 'NOT_CONTAINS');
+    field.value = 'CUSTOMER_NAME';
+    window.SegmentRuleControls.sync(row, true);
+    assert.deepEqual(operator.options.map(o => o.value), ['CONTAINS']);
+    assert.equal(operator.value, 'CONTAINS');
+  }
+});
+
+test('tag equality keeps one form value per rule and can restore either local match mode', () => {
+  const window = {};
+  const base = path.resolve(__dirname, '../../main/resources/META-INF/resources/');
+  vm.runInNewContext(fs.readFileSync(path.join(base, 'shopify/js/segment-tag-picker.js'), 'utf8'), {window});
+  const picker = window.SegmentTagPicker;
+  const tags = ['北区,客户', 'VIP', 'A "B"'];
+  for (const mode of ['ANY','ALL','NONE']) {
+    const stored = picker.encode(tags,mode);
+    assert.equal(stored.operator, 'TAG_' + mode);
+    assert.deepEqual(JSON.parse(stored.value), tags);
+    const restored = picker.decode(stored.operator,stored.value);
+    assert.deepEqual(Array.from(restored.tags), tags);
+    assert.equal(restored.mode, mode);
+    for (const theme of ['shopify','shopify-theme2']) {
+      const options = fs.readFileSync(path.join(base, 'WEB-INF', theme, 'fragments/segment-operator-options.jspf'), 'utf8');
+      assert.ok(options.includes('value="' + stored.operator + '"'));
+    }
+  }
+  assert.equal(picker.encode(['VIP'],'ANY').operator, 'EQ');
+  assert.equal(picker.encode(['VIP'],'ALL').operator, 'TAG_ALL');
+  assert.equal(picker.encode(['VIP'],'NONE').operator, 'NE');
+  assert.equal(picker.decode('NE', 'VIP').mode, 'NONE');
+  assert.equal(picker.encode([],'ANY').value, '');
+  assert.deepEqual(Array.from(picker.decode('EQ', '["a","b"]').tags), ['["a","b"]']);
+});
+
+test('campaign participation lists the three modes and restores selected campaign IDs', () => {
+  const base = path.resolve(__dirname, '../../main/resources/META-INF/resources/');
+  const window = {};
+  const campaign = {value:'CAMPAIGN_PARTICIPATION'};
+  const choices = ['CAMPAIGN_ANY','CAMPAIGN_ALL','CAMPAIGN_NONE'];
+  const operator = {value:'CAMPAIGN_NONE',options:choices.concat(['EQ','EXISTS']).map(value=>({value,dataset:{}})),
+    replaceChildren(...options){this.options=options;}};
+  const value = {value:'["first","second"]'};
+  const row = {dataset:{}, querySelector:key => ({
+    'select[name="fields"]':campaign, 'select[name="operators"]':operator, 'input[name="values"]':value
+  })[key]};
+  const controls = fs.readFileSync(path.join(base,'shopify/js/segment-rule-controls.js'),'utf8');
+  vm.runInNewContext(controls,{window});
+  assert.ok(window.SegmentRuleControls.supportsField(campaign.value));
+  let selected;
+  window.SegmentTagPicker = {mountCampaigns(input){ selected = JSON.parse(input.value); }};
+  window.SegmentRuleControls.sync(row, true);
+  assert.deepEqual(selected,['first','second']);
+  assert.deepEqual(operator.options.map(o=>o.value),choices);
+  assert.equal(operator.value,'CAMPAIGN_NONE');
+  for (const theme of ['shopify','shopify-theme2','mobile']) {
+    const dir = path.join(base,'WEB-INF',theme);
+    const editor = fs.readFileSync(path.join(dir,'segment-editor.jsp'),'utf8');
+    assert.ok(editor.includes('segment-campaign-options'));
+    if (theme === 'mobile') continue;
+    assert.ok(fs.readFileSync(path.join(dir,'fragments/segment-field-options.jspf'),'utf8').includes(campaign.value));
+    const comparisons = fs.readFileSync(path.join(dir,'fragments/segment-operator-options.jspf'),'utf8');
+    for (const name of choices) assert.ok(comparisons.includes(name));
+  }
+});
+
+test('time rules switch between fixed dates and rolling days without losing either input', () => {
+  const base = path.resolve(__dirname, '../../main/resources/META-INF/resources');
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(base, 'shopify/js/segment-rule-controls.js'), 'utf8'), {window});
+  const markup = fs.readFileSync(path.join(base, 'WEB-INF/shopify-theme2/fragments/segment-operator-options.jspf'), 'utf8');
+  const field = {value:'EMAIL_DELIVERED_AT'};
+  const operator = {value:'ON_OR_AFTER', options:Array.from(markup.matchAll(/<option value="(\w+)"/g),
+      ([,value]) => ({value,dataset:{}})), replaceChildren(...options) {this.options = options;}};
+  const value = {value:'2026-12-07', removeAttribute(key){delete this[key];}, classList:{toggle(){}}};
+  const row = {dataset:{}, querySelector:key => ({
+    'select[name="fields"]':field, 'select[name="operators"]':operator, 'input[name="values"]':value
+  })[key]};
+  const sync = () => window.SegmentRuleControls.sync(row);
+  sync();
+  assert.equal(value.type, 'date');
+  assert.ok(operator.options.some(o => o.value === 'WITHIN_LAST_DAYS'));
+  operator.value = 'WITHIN_LAST_DAYS';
+  sync();
+  assert.equal(value.type, 'number');
+  assert.equal(value.min, '1');
+  assert.equal(value.value, '7');
+  value.value = '3';
+  operator.value = 'OLDER_THAN_DAYS';
+  sync();
+  assert.equal(value.value, '3');
+  operator.value = 'BEFORE';
+  sync();
+  assert.equal(value.type, 'date');
+  assert.equal(value.value, '2026-12-07');
+  assert.equal(value.max, undefined);
+  operator.value = 'OLDER_THAN_DAYS';
+  sync();
+  assert.equal(value.value, '3');
+  for (const name of ['CUSTOMER_CREATED_AT','LAST_ACTIVITY_AT','LAST_ORDER_AT','RECENCY_DAYS',
+      'WEB_CARTED_AT','WEB_VIEWED_AT','EMAIL_DELIVERED_AT','EMAIL_OPENED_AT','EMAIL_CLICKED_AT',
+      'EMAIL_FAILED_AT','EMAIL_DELIVERED_NOT_OPENED_AT','EMAIL_OPENED_NOT_CLICKED_AT']) {
+    field.value = name;
+    sync();
+    assert.equal(operator.value, 'OLDER_THAN_DAYS', name);
+    assert.equal(value.type, 'number');
+  }
+  field.value = 'EMAIL';
+  sync();
+  assert.equal(operator.value, 'EQ');
+  assert.equal(value.type, 'text');
+  assert.equal(value.value, '');
+});
+
+test('switching between metric and event time keeps days and submits only the active range', () => {
+  const base = path.resolve(__dirname, '../../main/resources/META-INF/resources/shopify/js');
+  const inputs = {};
+  const editor = {querySelector:key => inputs[key] ||= {
+    get value(){return this.text || '';}, set value(input){this.text = String(input);}
+  }, addEventListener(){}, remove(){mounted = null;}};
+  const window = {}, document = {getElementById:()=>true, createElement:()=>editor};
+  for (const script of ['segment-behavior-metric.js','segment-rule-controls.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(base,script),'utf8'), {window, document});
+  }
+  const field = {value:'BEHAVIOR_EMAIL_OPENED',dataset:{segmentOptionsGrouped:'true'}};
+  const operator = {value:'WITHIN_LAST_DAYS', options:['WITHIN_LAST_DAYS','OLDER_THAN_DAYS','EXISTS']
+    .map(value=>({value,dataset:{}})), replaceChildren(...options){this.options=options;}};
+  const metric = {activity:'EMAIL_OPENED',relativeDays:14,minTotalCount:2,maxTotalCount:null,
+    minUniqueCount:1,maxUniqueCount:null};
+  const value = {value:JSON.stringify(metric),removeAttribute(key){delete this[key];},classList:{toggle(){}}};
+  let mounted;
+  const row = {dataset:{},classList:{add(){},remove(){}},appendChild(el){mounted=el;},querySelector:key=>({
+    'select[name="fields"]':field,'select[name="operators"]':operator,'input[name="values"]':value,
+    '.behavior-metric-editor':mounted
+  })[key]};
+  const sync = () => window.SegmentRuleControls.sync(row);
+  sync();
+  assert.deepEqual(JSON.parse(value.value),metric);
+  operator.value = 'EXISTS';
+  sync();
+  inputs['[data-metric-from]'].value = '2026-11-01';
+  sync();
+  assert.equal(JSON.parse(value.value).fromDate, '2026-11-01');
+  assert.equal(JSON.parse(value.value).relativeDays, undefined);
+  operator.value = 'WITHIN_LAST_DAYS';
+  sync();
+  assert.deepEqual(JSON.parse(value.value),metric);
+  field.value = 'EMAIL_OPENED_AT';
+  sync();
+  assert.equal(value.type,'number');
+  assert.equal(value.value,'14');
+  value.value = '9';
+  field.value = 'BEHAVIOR_EMAIL_OPENED';
+  sync();
+  assert.equal(JSON.parse(value.value).relativeDays,9);
+});
+
+test('mobile allows relative behavior day counts and rejects malformed ranges', () => {
+  const valid = {activity:'EMAIL_CLICKED',relativeDays:7,minTotalCount:2};
+  assert.equal(segment.safeBehaviorValue(JSON.stringify(valid)), true);
+  for (const bad of [0, -1, 0.5, 36501]) {
+    assert.equal(segment.safeBehaviorValue(JSON.stringify({...valid,relativeDays:bad})), false);
+  }
+  assert.equal(segment.safeBehaviorValue(JSON.stringify({...valid,toDate:'2026-01-01'})), false);
 });
 
 test('rule controls explain minimum groups and conditions and enforce the twenty rule limit', () => {

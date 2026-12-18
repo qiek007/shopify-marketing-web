@@ -1,4 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
+<%-- Keep the stylesheet with the workflow when sidebar navigation replaces .console-main. --%>
+<link rel="stylesheet" data-workflow-styles href="${ctx}/shopify/css/automation-workflows.css?v=37">
 <div class="autom-workflows" data-workflow-root hidden data-shop="<c:out value='${selectedShop}'/>"
      data-api-url="${ctx}/automation-workflows/api" data-tag-options-url="${ctx}/customers/tags/options"
      data-tag-create-url="${ctx}/customers/tags/catalog/ensure"

@@ -7,11 +7,14 @@
     function safeBehaviorValue(value) {
         try {
             var parsed = JSON.parse(value);
-            var keys = ['activity', 'fromDate', 'toDate', 'minTotalCount', 'maxTotalCount', 'minUniqueCount', 'maxUniqueCount'];
+            var keys = ['activity', 'fromDate', 'toDate', 'relativeDays', 'minTotalCount', 'maxTotalCount', 'minUniqueCount', 'maxUniqueCount'];
             var activities = ['EMAIL_DELIVERED','EMAIL_OPENED','EMAIL_CLICKED','EMAIL_FAILED','PRODUCT_VIEWED','PRODUCT_ADDED_TO_CART','ORDER_COMPLETED'];
             return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
                 && Object.keys(parsed).every(function (key) { return keys.indexOf(key) >= 0; })
                 && activities.indexOf(parsed.activity) >= 0
+                && (parsed.relativeDays === undefined || (Number.isInteger(parsed.relativeDays)
+                    && parsed.relativeDays >= 1 && parsed.relativeDays <= 36500
+                    && parsed.fromDate == null && parsed.toDate == null))
                 && ['fromDate','toDate'].every(function (key) { return parsed[key] == null || (typeof parsed[key] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed[key])); })
                 && ['minTotalCount','maxTotalCount','minUniqueCount','maxUniqueCount'].every(function (key) { return parsed[key] == null || (Number.isInteger(parsed[key]) && parsed[key] >= 0); });
         } catch (error) { return false; }
@@ -167,8 +170,14 @@
                 row.dataset.dirty = 'true';
                 syncRow(row, false);
             } else if (/^BEHAVIOR_/.test(original.field)) {
-                if (original.operator === 'EXISTS') controls.showOperators(rowParts(row)[1], ['EXISTS']);
-                if (lockUnknownRule(row)) notice.textContent = '部分行为规则含未知参数，将原样保留；请在电脑端修改这些规则。';
+                if (lockUnknownRule(row)) {
+                    notice.textContent = '部分行为规则含未知参数，将原样保留；请在电脑端修改这些规则。';
+                } else if (original.operator === 'WITHIN_LAST_DAYS' || original.operator === 'OLDER_THAN_DAYS') {
+                    syncRow(row, true);
+                    row.querySelector('.edit-metric').hidden = true;
+                } else {
+                    controls.showMetricOperators(rowParts(row)[1]);
+                }
             } else {
                 syncRow(row, false, true);
                 if (original.operator !== rowParts(row)[1].value) row.dataset.dirty = 'true';

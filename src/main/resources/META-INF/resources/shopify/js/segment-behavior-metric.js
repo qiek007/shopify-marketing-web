@@ -34,6 +34,7 @@
         style.textContent = '.segment-rule-row.behavior-metric-rule-row{align-items:start}'
             + '.behavior-metric-editor{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border:1px solid #d7e1dc;border-radius:8px;background:#f8fbf9}'
             + '.behavior-metric-editor label{display:grid;gap:6px}.behavior-metric-editor .behavior-metric-range{display:flex;align-items:center;gap:8px}'
+            + '.behavior-metric-editor [hidden]{display:none!important}'
             + '.behavior-metric-editor .behavior-metric-range input{min-width:0;width:100%}.behavior-metric-editor small{grid-column:1/-1;color:#66756e}'
             + '@media(max-width:900px){.behavior-metric-editor{grid-template-columns:1fr}}';
         document.head.appendChild(style);
@@ -69,7 +70,8 @@
         moveOptions(profile, ['SEARCH_TEXT', 'EMAIL', 'CUSTOMER_NAME', 'LOCALE',
             'ACCOUNT_STATE', 'CUSTOMER_CREATED_AT', 'LAST_ACTIVITY_AT']);
         var eligibility = group('订阅与标签');
-        moveOptions(eligibility, ['CONSENT_STATE', 'TAG', 'NO_TAG']);
+        moveOptions(eligibility, ['CONSENT_STATE', 'SUPPRESSED', 'TAG', 'NO_TAG']);
+        moveOptions(group('营销活动'), ['CAMPAIGN_PARTICIPATION']);
         var commerce = group('订单与消费');
         moveOptions(commerce, ['ORDER_COUNT', 'TOTAL_SPENT', 'LAST_ORDER_AT', 'RECENCY_DAYS']);
 
@@ -104,15 +106,34 @@
         var editor = row.querySelector('.behavior-metric-editor');
         var value = row.querySelector('input[name="values"]');
         if (!editor || !value) return;
-        value.value = JSON.stringify({
+        var days = editor.querySelector('[data-metric-days]');
+        var metric = {
             activity: row.dataset.behaviorActivity,
-            fromDate: editor.querySelector('[data-metric-from]').value || null,
-            toDate: editor.querySelector('[data-metric-to]').value || null,
             minTotalCount: nullableCount(editor.querySelector('[data-metric-min-total]').value),
             maxTotalCount: nullableCount(editor.querySelector('[data-metric-max-total]').value),
             minUniqueCount: nullableCount(editor.querySelector('[data-metric-min-unique]').value),
             maxUniqueCount: nullableCount(editor.querySelector('[data-metric-max-unique]').value)
-        });
+        };
+        if (days.disabled) {
+            metric.fromDate = editor.querySelector('[data-metric-from]').value || null;
+            metric.toDate = editor.querySelector('[data-metric-to]').value || null;
+        } else {
+            metric.relativeDays = days.value ? Number(days.value) : null;
+        }
+        value.value = JSON.stringify(metric);
+    }
+
+    function setTimeMode(editor, operator) {
+        var fixed = operator === 'EXISTS';
+        editor.querySelector('[data-metric-dates]').hidden = !fixed;
+        editor.querySelector('[data-metric-from]').disabled = !fixed;
+        editor.querySelector('[data-metric-to]').disabled = !fixed;
+        editor.querySelector('[data-metric-rolling]').hidden = fixed;
+        var days = editor.querySelector('[data-metric-days]');
+        days.disabled = fixed;
+        if (!fixed && !days.value) days.value = operator === 'WITHIN_LAST_DAYS' ? '7' : '3';
+        editor.querySelector('[data-metric-days-label]').textContent = operator === 'WITHIN_LAST_DAYS'
+            ? '天数（含今天，按 UTC 自然日统计）' : '天数（含第 N 天，按 UTC 自然日统计）';
     }
 
     function uniqueLabel(activity) {
@@ -123,10 +144,11 @@
         return '去重邮件数';
     }
 
-    function mount(row, value, activity) {
+    function mount(row, value, activity, operator) {
         var existing = row.querySelector('.behavior-metric-editor');
         row.dataset.behaviorActivity = activity;
         if (existing) {
+            setTimeMode(existing, operator);
             existing.querySelector('[data-metric-unique-label]').textContent = uniqueLabel(activity);
             serialize(row);
             return;
@@ -134,11 +156,14 @@
         var initial = parse(value.value) || {};
         var editor = document.createElement('div');
         editor.className = 'behavior-metric-editor';
-        editor.innerHTML = '<label><span>时间范围</span><span class="behavior-metric-range"><input type="date" data-metric-from aria-label="行为开始日期"><span>至</span><input type="date" data-metric-to aria-label="行为结束日期"></span></label>'
+        editor.innerHTML = '<label data-metric-dates><span>时间范围（可留空）</span><span class="behavior-metric-range"><input type="date" data-metric-from aria-label="行为开始日期"><span>至</span><input type="date" data-metric-to aria-label="行为结束日期"></span></label>'
+            + '<label data-metric-rolling hidden><span data-metric-days-label></span><input type="number" min="1" max="36500" step="1" required data-metric-days aria-label="行为统计天数" placeholder="输入天数"></label>'
             + '<label><span>行为总次数</span><span class="behavior-metric-range"><input type="number" min="0" step="1" data-metric-min-total aria-label="行为总次数下限"><span>至</span><input type="number" min="0" step="1" data-metric-max-total aria-label="行为总次数上限"></span></label>'
             + '<label><span data-metric-unique-label>' + uniqueLabel(activity) + '</span><span class="behavior-metric-range"><input type="number" min="0" step="1" data-metric-min-unique aria-label="去重对象数下限"><span>至</span><input type="number" min="0" step="1" data-metric-max-unique aria-label="去重对象数上限"></span></label>'
             + '<small>邮件按邮件去重（链接点击不按 URL 去重），商品行为按商品去重，订单按订单去重；两个次数范围均可只填写一组。</small>';
         row.appendChild(editor);
+        editor.querySelector('[data-metric-days]').value = initial.relativeDays || row.dataset.relativeDays || '';
+        setTimeMode(editor, operator);
         editor.querySelector('[data-metric-from]').value = initial.fromDate || '';
         editor.querySelector('[data-metric-to]').value = initial.toDate || '';
         editor.querySelector('[data-metric-min-total]').value = initial.minTotalCount == null ? '' : initial.minTotalCount;
@@ -163,7 +188,11 @@
         var activity = fieldActivities[field.value];
         if (!activity) {
             var editor = row.querySelector('.behavior-metric-editor');
-            if (editor) editor.remove();
+            if (editor) {
+                var days = editor.querySelector('[data-metric-days]');
+                if (!days.disabled) row.dataset.relativeDays = days.value;
+                editor.remove();
+            }
             if (row.dataset.behaviorMetric === 'true') value.value = '';
             row.dataset.behaviorMetric = 'false';
             delete row.dataset.behaviorActivity;
@@ -171,13 +200,10 @@
             value.type = 'text';
             return false;
         }
-        operator.value = 'EXISTS';
-        operator.querySelectorAll('option').forEach(function (option) {
-            option.disabled = option.value !== 'EXISTS';
-        });
+        global.SegmentRuleControls.showMetricOperators(operator);
         value.type = 'hidden';
         value.readOnly = false;
-        mount(row, value, activity);
+        mount(row, value, activity, operator.value);
         return true;
     }
 

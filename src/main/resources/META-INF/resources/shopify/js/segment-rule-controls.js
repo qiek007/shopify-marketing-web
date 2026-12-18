@@ -1,14 +1,18 @@
 (function (global) {
     'use strict';
 
-    var timeOperators = ['EXISTS', 'BEFORE', 'AFTER', 'ON_OR_AFTER'];
+    var relativeOperators = ['WITHIN_LAST_DAYS', 'OLDER_THAN_DAYS'];
+    var timeOperators = ['EXISTS', 'BEFORE', 'AFTER', 'ON_OR_AFTER'].concat(relativeOperators);
+    var metricOperators = ['EXISTS'].concat(relativeOperators);
+    var metricLabels = {EXISTS: '固定日期范围', WITHIN_LAST_DAYS: '最近 N 个自然日', OLDER_THAN_DAYS: 'N 天前及更早'};
     var operatorsByField = {
         ALL_CUSTOMERS: ['EXISTS'], SEARCH_TEXT: ['CONTAINS'],
-        CONSENT_STATE: ['EQ', 'NE'], ORDER_COUNT: ['EQ', 'GTE', 'LTE'],
-        TOTAL_SPENT: ['EQ', 'GTE', 'LTE'], TAG: ['EQ', 'CONTAINS'], NO_TAG: ['EXISTS'],
-        LAST_ORDER_AT: timeOperators, RECENCY_DAYS: ['EQ', 'GTE', 'LTE'],
-        LAST_ACTIVITY_AT: timeOperators, CUSTOMER_CREATED_AT: ['BEFORE', 'AFTER'],
-        EMAIL: ['EQ', 'NE', 'CONTAINS'], CUSTOMER_NAME: ['CONTAINS'],
+        CONSENT_STATE: ['EQ', 'NE'], SUPPRESSED: ['EQ'], ORDER_COUNT: ['EQ', 'GTE', 'LTE'],
+        TOTAL_SPENT: ['EQ', 'GTE', 'LTE'], TAG: ['EQ', 'NE', 'CONTAINS'], NO_TAG: ['EXISTS'],
+        CAMPAIGN_PARTICIPATION: ['CAMPAIGN_ANY', 'CAMPAIGN_ALL', 'CAMPAIGN_NONE'],
+        LAST_ORDER_AT: timeOperators, RECENCY_DAYS: ['EQ', 'GTE', 'LTE'].concat(relativeOperators),
+        LAST_ACTIVITY_AT: timeOperators, CUSTOMER_CREATED_AT: ['BEFORE', 'AFTER', 'ON_OR_AFTER'].concat(relativeOperators),
+        EMAIL: ['EQ', 'NE', 'CONTAINS', 'NOT_CONTAINS'], CUSTOMER_NAME: ['CONTAINS'],
         LOCALE: ['EQ', 'NE'], ACCOUNT_STATE: ['EQ', 'NE'],
         WEB_VIEWED_AT: timeOperators, WEB_CARTED_AT: timeOperators,
         EMAIL_DELIVERED_AT: timeOperators, EMAIL_OPENED_AT: timeOperators,
@@ -20,6 +24,10 @@
         CONSENT_STATE: {
             label: '营销订阅状态',
             options: [['SUBSCRIBED', '已订阅'], ['NOT_SUBSCRIBED', '未订阅'], ['UNSUBSCRIBED', '已退订']]
+        },
+        SUPPRESSED: {
+            label: '是否在抑制名单中',
+            options: [['YES', '是'], ['NO', '否']]
         },
         ACCOUNT_STATE: {
             label: 'Shopify 账号状态',
@@ -43,6 +51,10 @@
         var current = operator.value;
         operator.replaceChildren.apply(operator, options.filter(function (option) {
             option.disabled = false;
+            if (metricLabels[option.value]) {
+                if (!option.dataset.originalLabel) option.dataset.originalLabel = option.textContent;
+                option.textContent = allowed === metricOperators ? metricLabels[option.value] : option.dataset.originalLabel;
+            }
             return allowed.includes(option.value);
         }));
         operator.value = allowed.includes(current) ? current : allowed[0];
@@ -104,68 +116,15 @@
         });
     }
 
-    function showTagOptions(value) {
-        var form = value.form;
-        var select = createValueSelect(value, '客户标签');
-        var allTags, timer, searchVersion = 0, loading = false;
-
-        function render(tags, placeholder) {
-            if (!select.isConnected) return;
-            renderValueOptions(select, value.value, tags.map(function (tag) { return [tag, tag]; }), placeholder);
+    function loadShopTags(form, query) {
+        if (query) return fetchTags(form, query);
+        if (!shopTags.has(form)) {
+            shopTags.set(form, fetchTags(form).catch(function (error) {
+                shopTags.delete(form);
+                throw error;
+            }));
         }
-
-        function addSearch() {
-            var search = document.createElement('input');
-            search.type = 'search';
-            search.maxLength = 100;
-            search.dataset.segmentOptionSearch = '';
-            search.placeholder = '搜索已存在的标签';
-            search.setAttribute('aria-label', '搜索客户标签');
-            select.insertAdjacentElement('beforebegin', search);
-            search.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter') event.preventDefault();
-            });
-            search.addEventListener('input', function () {
-                clearTimeout(timer);
-                var query = search.value.trim();
-                var version = ++searchVersion;
-                if (!query) {
-                    render(allTags, '请选择客户标签');
-                    return;
-                }
-                timer = setTimeout(function () {
-                    fetchTags(form, query).then(function (tags) {
-                        if (version === searchVersion) render(tags, tags.length ? '请选择客户标签' : '没有匹配的标签');
-                    }).catch(function () {
-                        if (version === searchVersion) render([], '标签搜索失败，请重试');
-                    });
-                }, 200);
-            });
-        }
-
-        function loadTags() {
-            if (loading || allTags) return;
-            loading = true;
-            render([], '正在加载标签…');
-            var request = shopTags.get(form);
-            if (!request) {
-                request = fetchTags(form).catch(function (error) {
-                    shopTags.delete(form);
-                    throw error;
-                });
-                shopTags.set(form, request);
-            }
-            request.then(function (tags) {
-                allTags = tags;
-                render(tags, tags.length ? '请选择客户标签' : '当前店铺没有可选标签');
-                if (tags.length >= 200 && select.isConnected) addSearch();
-            }).catch(function () {
-                render([], '标签加载失败，重新聚焦后重试');
-            }).finally(function () { loading = false; });
-        }
-
-        select.addEventListener('focus', loadTags);
-        loadTags();
+        return shopTags.get(form);
     }
 
     function localeLabel(locale) {
@@ -219,7 +178,7 @@
     }
 
     function usesDictionary(field) {
-        return field === 'TAG' || field === 'LOCALE' || Boolean(dictionaries[field]);
+        return field === 'CAMPAIGN_PARTICIPATION' || field === 'TAG' || field === 'LOCALE' || Boolean(dictionaries[field]);
     }
 
     function sync(row, keepValueType) {
@@ -227,6 +186,7 @@
         var operator = row.querySelector('select[name="operators"]');
         var value = row.querySelector('input[name="values"]');
         var previous = row.dataset.segmentField;
+        if (previous === 'TAG' && field.value !== 'TAG') global.SegmentTagPicker.reset(value);
         var control = row.querySelector('[data-segment-value-control]');
         if (control) control.remove();
         if (previous && previous !== field.value &&
@@ -234,21 +194,61 @@
             value.value = '';
         }
 
+        var lastMode = row.dataset.timeMode;
+        if (lastMode === 'days') {
+            row.dataset.relativeDays = value.value;
+            value.removeAttribute('max');
+            value.removeAttribute('title');
+            value.placeholder = '输入条件值';
+        }
+        if (lastMode === 'date') row.dataset.fixedDate = value.value;
         var behavior = global.SegmentBehaviorMetric &&
                 global.SegmentBehaviorMetric.sync(row, field, operator, value);
         row.dataset.segmentField = field.value;
         if (behavior) {
-            showOperators(operator, ['EXISTS']);
+            delete row.dataset.timeMode;
+            return;
+        }
+        if (field.value === 'TAG') {
+            if (previous && previous !== 'TAG') showOperators(operator, ['EQ']);
+            global.SegmentTagPicker.mount(value, operator, function (query) {
+                return loadShopTags(value.form, query);
+            }, showOperators);
+            delete row.dataset.timeMode;
             return;
         }
         showOperators(operator, operatorsByField[field.value] || ['EQ']);
-        if (keepValueType && !usesDictionary(field.value)) return;
-        var numeric = ['ORDER_COUNT', 'TOTAL_SPENT', 'RECENCY_DAYS'].includes(field.value);
+        if (field.value === 'CAMPAIGN_PARTICIPATION') {
+            delete row.dataset.timeMode;
+            global.SegmentTagPicker.mountCampaigns(value);
+            return;
+        }
         var dated = field.value.endsWith('_AT');
+        if (dated && previous && !previous.endsWith('_AT') && !relativeOperators.includes(operator.value)) {
+            operator.value = 'WITHIN_LAST_DAYS';
+        }
+        var relative = relativeOperators.includes(operator.value);
         var fixed = operator.value === 'EXISTS';
-        value.type = fixed ? 'text' : numeric ? 'number' : dated ? 'date' : 'text';
+        var mode = relative ? 'days' : dated ? (fixed ? 'exists' : 'date') : '';
+        if (lastMode && lastMode !== mode) value.value = '';
+        if (previous && previous !== field.value && !lastMode && mode) value.value = '';
+        if (mode && mode !== lastMode && !value.value) {
+            if (relative) value.value = row.dataset.relativeDays || (operator.value === 'WITHIN_LAST_DAYS' ? '7' : '3');
+            if (mode === 'date') value.value = row.dataset.fixedDate || '';
+        }
+        row.dataset.timeMode = mode;
+        if (keepValueType && !mode && !usesDictionary(field.value)) return;
+        var numeric = relative || ['ORDER_COUNT', 'TOTAL_SPENT', 'RECENCY_DAYS'].includes(field.value);
+        // Preserve legacy ISO instants, which an HTML date input would silently clear.
+        var calendar = dated && !fixed && !relative && !value.value.includes('T');
+        value.type = numeric ? 'number' : calendar ? 'date' : 'text';
+        if (relative) {
+            value.max = '36500';
+            value.title = '请输入 1 到 36500 的整数，每天按 24 小时计算';
+            value.placeholder = '输入天数';
+        }
         if (numeric) {
-            value.min = '0';
+            value.min = relative ? '1' : '0';
             value.step = field.value === 'TOTAL_SPENT' ? '0.01' : '1';
         } else {
             value.removeAttribute('min');
@@ -258,13 +258,13 @@
         value.readOnly = fixed;
         value.classList.toggle('fixed-rule-value', fixed);
         if (dictionaries[field.value]) showDictionary(value, dictionaries[field.value]);
-        if (field.value === 'TAG') showTagOptions(value);
         if (field.value === 'LOCALE') showLocaleOptions(value);
     }
 
     global.SegmentRuleControls = {
         sync: sync,
         showOperators: showOperators,
+        showMetricOperators: function (operator) { showOperators(operator, metricOperators); },
         supportsField: function (field) {
             return Object.prototype.hasOwnProperty.call(operatorsByField, field);
         }

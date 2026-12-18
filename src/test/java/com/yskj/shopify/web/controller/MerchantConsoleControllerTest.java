@@ -796,9 +796,11 @@ class MerchantConsoleControllerTest {
     @Test
     void exportsEveryMatchingPageUsingTheCustomerImportWorkbookLayout() throws Exception {
         controller.setCustomerImportTemplateExporter(new CustomerImportTemplateExporter());
+        var queryTimes = new java.util.ArrayList<java.time.Instant>();
         when(client.exchange(eq("segments.export-page"), any(), eq("demo.myshopify.com"), any(), eq(null)))
                 .thenAnswer(call -> {
                     JSONObject query = call.getArgument(3);
+                    queryTimes.add(java.time.Instant.parse(query.getString("segmentAsOf")));
                     assertThat(query.getString("matchMode")).isEqualTo("ALL");
                     JSONObject page = new JSONObject();
                     JSONArray rows = new JSONArray();
@@ -823,6 +825,7 @@ class MerchantConsoleControllerTest {
         var response = new org.springframework.mock.web.MockHttpServletResponse();
 
         controller.exportSegmentCustomers(params, session(), response);
+        assertThat(queryTimes).hasSize(2).containsOnly(queryTimes.get(0));
 
         try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
                 new java.io.ByteArrayInputStream(response.getContentAsByteArray()))) {

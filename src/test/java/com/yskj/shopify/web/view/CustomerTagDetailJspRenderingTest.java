@@ -115,6 +115,12 @@ class CustomerTagDetailJspRenderingTest {
                     assertThat(page.select("[data-customer-subscription-value]").text()).isEqualTo("SUBSCRIBED");
                     assertThat(page.select("[data-customer-subscription-form]")).hasSize(editable ? 1 : 0);
                     assertThat(page.select("[data-customer-suppression-value]").text()).isEqualTo("否");
+                    var suppression = page.selectFirst("[data-customer-suppression-value]").parent();
+                    var reasons = suppression.select("[data-customer-suppression-reasons][hidden]");
+                    assertThat(reasons.select("[data-customer-suppression-reason-list]")).hasSize(1);
+                    assertThat(reasons.select("[data-customer-suppression-reasons-unavailable]")).hasSize(1);
+                    assertThat(suppression.select("[data-customer-suppression-form]")).hasSize(editable ? 1 : 0);
+                    assertThat(suppression.select("[data-suppression-confirm-dialog]")).hasSize(editable ? 1 : 0);
                     assertThat(page.select("[data-customer-suppression-form] button").eachText())
                             .containsExactlyElementsOf(editable ? List.of("加入抑制名单") : List.of());
                     assertThat(page.select("[data-suppression-confirm-dialog] form[method=dialog] button").eachAttr("value"))

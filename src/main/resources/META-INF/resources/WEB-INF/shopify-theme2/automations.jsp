@@ -11,7 +11,6 @@
     <link rel="stylesheet" href="${ctx}/baseui/static/h-ui.admin/css/H-ui.admin.css">
     <link rel="stylesheet" href="${ctx}/baseui/lib/font-awesome-4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard.css?v=20261002-utm-override">
-    <link rel="stylesheet" href="${ctx}/shopify/css/automation-workflows.css?v=37">
 </head>
 <body class="shopify-console">
 <%@ include file="fragments/header.jspf" %>
@@ -204,7 +203,7 @@
         </c:otherwise>
     </c:choose>
     <script src="${ctx}/shopify/js/automations.js?v=20261004-recipient-export"></script>
-    <script src="${ctx}/shopify/js/automation-workflows.js?v=35"></script>
+    <script src="${ctx}/shopify/js/automation-workflows.js?v=36"></script>
 </main>
 </div>
 </body>

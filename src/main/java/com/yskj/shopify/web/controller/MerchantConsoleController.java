@@ -1072,6 +1072,8 @@ public class MerchantConsoleController {
         JSONObject query = parameters(params);
         query.remove("afterSourceType");
         query.remove("afterSourceId");
+        // All pages of this export must use the same rolling time window.
+        query.put("segmentAsOf", java.time.Instant.now().toString());
         var file = java.nio.file.Files.createTempFile("segment-customers-", ".xlsx");
         try {
             try (var output = java.nio.file.Files.newOutputStream(file)) {

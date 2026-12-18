@@ -337,7 +337,8 @@
     function mount(host) {
         const document = host.document;
         const root = document.querySelector('[data-workflow-root]');
-        if (!root) return;
+        const styles = document.querySelector('link[data-workflow-styles]');
+        if (!root || !styles) return;
         const find = name => root.querySelector('[data-workflow-' + name + ']');
         const legacy = document.querySelector('[data-workflow-legacy]');
         const panel = find('panel');
@@ -3005,9 +3006,13 @@
             source.hidden = !result.platformLabel || result.platform === 'UNCONNECTED';
             if (!source.hidden) source.textContent = '事件来源 · ' + result.platformLabel;
             updateList();
-            if (legacy) legacy.hidden = true;
-            panel.hidden = false;
-            root.hidden = false;
+            function showWorkspace() {
+                if (legacy) legacy.hidden = true;
+                panel.hidden = false;
+                root.hidden = false;
+            }
+            if (styles.sheet) showWorkspace();
+            else styles.addEventListener('load', showWorkspace, {once: true});
         }).catch(() => {
             // The legacy page is usable while the new store capability is unavailable.
         });

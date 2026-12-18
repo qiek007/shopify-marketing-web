@@ -57,6 +57,10 @@ class AutomationWorkflowJspRenderingTest {
                 var response = client.send(request, HttpResponse.BodyHandlers.ofString());
                 assertThat(response.statusCode()).as(theme).isEqualTo(200);
                 var page = Jsoup.parse(response.body());
+                // Sidebar navigation replaces only the main content and sidebar, not the head.
+                assertThat(page.select("link[href*='/shopify/css/automation-workflows.css']")).as(theme).hasSize(1);
+                assertThat(page.select("main.console-main link[data-workflow-styles][rel=stylesheet]").attr("href"))
+                        .as(theme).startsWith("/web/shopify/css/automation-workflows.css?");
                 var entry = page.selectFirst("[data-workflow-root][hidden]");
                 assertThat(entry).as(theme).isNotNull();
                 assertThat(entry.attr("data-api-url")).isEqualTo("/web/automation-workflows/api");
