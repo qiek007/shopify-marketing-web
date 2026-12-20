@@ -1,6 +1,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%@ page language="java" pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
+<c:if test="${not empty continuousCampaign}"><jsp:forward page="continuous-detail.jsp"/></c:if>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -331,44 +332,7 @@
         <%@ include file="fragments/manual-campaign-receipts.jspf" %>
         <c:if test="${canManageHotCleanup}"><section class="content-section spaced-section" data-hot-cleanup data-base="${ctx}/campaigns/detail/hot-cleanup" data-shop="<c:out value="${campaignDetail.shopDomain}"/>" data-campaign="<c:out value="${campaignDetail.campaignId}"/>"><div class="section-heading"><div><h2>热数据清理</h2><p>核验不一致时，管理员可检查差异并决定是否清理。</p></div><button type="button" class="action-button" data-hot-cleanup-preview>检查并手动清理</button></div><p data-hot-cleanup-message aria-live="polite"></p></section></c:if>
 
-        <section id="ga4-campaign-evaluation" class="content-section ga4-campaign-evaluation">
-            <div class="section-heading">
-                <div>
-                    <h2>GA4 活动级购买评估</h2>
-                    <p>${empty campaignDetail.utmEnabled ? '查看此活动保存的 UTM 参数' : (campaignDetail.utmEnabled eq false ? '此活动发送时不附加 UTM 参数' : '按当前活动配置的 UTM 参数和活动 ID 汇总')}</p>
-                </div>
-                <span class="ga4-campaign-evaluation-summary-status">
-                    <span class="status-pill neutral" data-campaign-utm-status>${empty campaignDetail.utmEnabled ? 'UTM 状态未返回' : (campaignDetail.utmEnabled eq false ? 'UTM 已关闭' : 'UTM 已启用')}</span>
-                    <span class="status-pill neutral"><c:out value="${campaignDetail.ga4Evaluation.statusDisplayName}"/></span>
-                </span>
-            </div>
-            <div class="ga4-utm-parameters" aria-label="当前活动 UTM 配置">
-                <div><span>UTM 来源</span><code><c:out value="${campaignDetail.utmSource}"/></code></div>
-                <div><span>UTM 媒介</span><code><c:out value="${campaignDetail.utmMedium}"/></code></div>
-                <div><span>UTM 活动</span><code><c:out value="${campaignDetail.utmCampaign}"/></code></div>
-                <div><span>UTM 内容</span><code><c:out value="${campaignDetail.utmContentDisplayName}"/></code></div>
-            </div>
-            <c:choose>
-                <c:when test="${campaignDetail.ga4Evaluation.showMetrics}">
-                    <c:if test="${not empty campaignDetail.ga4Evaluation.healthMessage}">
-                        <p class="form-hint"><c:out value="${campaignDetail.ga4Evaluation.healthMessage}"/></p>
-                    </c:if>
-                    <div class="campaign-kpi-grid ga4-campaign-kpis">
-                        <article><span>GA4 购买次数</span><strong><c:out value="${campaignDetail.ga4Evaluation.purchaseCountDisplay}"/></strong><small>活动级评估</small></article>
-                        <article><span>GA4 购买收入</span><strong><c:out value="${campaignDetail.ga4Evaluation.purchaseRevenueDisplay}"/> <c:out value="${campaignDetail.ga4Evaluation.currency}"/></strong><small>GA4 报告口径</small></article>
-                        <article><span>最后同步</span><strong class="ga4-sync-time"><time data-browser-time="<c:out value='${campaignDetail.ga4Evaluation.lastSyncedAt}'/>" datetime="<c:out value='${campaignDetail.ga4Evaluation.lastSyncedAt}'/>"><c:out value="${campaignDetail.ga4Evaluation.lastSyncedAt}"/></time></strong><small><c:out value="${campaignDetail.ga4Evaluation.reportingAttributionModel}"/></small></article>
-                    </div>
-                </c:when>
-                <c:otherwise>
-                    <div class="empty-state compact">
-                        <i class="fa fa-line-chart"></i>
-                        <strong><c:out value="${campaignDetail.ga4Evaluation.statusDisplayName}"/></strong>
-                        <span><c:out value="${campaignDetail.ga4Evaluation.statusMessage}"/></span>
-                    </div>
-                </c:otherwise>
-            </c:choose>
-            <p class="form-hint">该指标独立于 Shopify 订单归因；订单、付款和退款仍以 Shopify 数据为准。</p>
-        </section>
+        <%@ include file="fragments/campaign-ga4-evaluation.jspf" %>
 
         <div class="campaign-detail-grid">
             <section class="content-section campaign-preview-panel">

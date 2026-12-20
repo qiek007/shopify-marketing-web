@@ -33,7 +33,9 @@ for (const root of roots) {
   test(`${root.label}: campaign list shows direct execution and validity times`, () => {
     const source = read(root, 'campaigns.jsp');
     assert.match(source, /<th class="campaign-time-column">执行时间<\/th>/);
-    assert.match(source, /<th class="campaign-time-column">有效截止时间<\/th>/);
+    assert.match(source, /<th class="campaign-time-column" title="持续发送按所有任务中最晚的热数据归档时间显示">热数据保留至<\/th>/);
+    assert.match(source, /runLabel\.firstJobLocal/);
+    assert.match(source, /runLabel\.lastArchiveLocal/);
     for (const field of ['startedAt', 'validUntil']) {
       assert.match(source, new RegExp(`<time[^>]*data-browser-time="<c:out value='\\$\\{campaign\\.${field}\\}'/>"[^>]*data-browser-time-format="date-time"`));
     }
@@ -54,7 +56,7 @@ for (const root of roots) {
     assert.match(withdraw, /data-pending-label="撤回中…"/);
     const copy = actionForm(source, 'COPY');
     assert.ok(copy, 'copy form exists');
-    assert.match(source, /<c:if test="\$\{canManageCampaigns\}">\s*<form[^>]*data-merchant-action-form[^>]*data-pending-label="复制中…"/);
+    assert.match(source, /<c:if test="\$\{canManageCampaigns and empty runLabel\}">\s*<form[^>]*data-merchant-action-form[^>]*data-pending-label="复制中…"/);
     assert.match(copy, /method="post" action="\$\{ctx\}\/campaigns\/action"/);
     assert.doesNotMatch(copy, /data-confirm-message/);
     assert.ok(actionForm(source, 'SUBMIT'), 'existing submission is preserved');

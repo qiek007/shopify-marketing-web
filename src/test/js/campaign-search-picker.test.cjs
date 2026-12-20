@@ -103,7 +103,11 @@ for (const module of ['public']) {
 
 for (const module of ['public']) for (const theme of ['shopify','shopify-theme2']) {
     test(`${module}/${theme}: editing preserves fields and guards out-of-order results`, () => {
-        const jsp=fs.readFileSync(path.resolve(__dirname,'../../..','src/main/resources/META-INF/resources/WEB-INF',theme,'campaign-editor.jsp'),'utf8');
+        const views=path.resolve(__dirname,'../../..','src/main/resources/META-INF/resources/WEB-INF');
+        const page=fs.readFileSync(path.join(views,theme,'campaign-editor.jsp'),'utf8');
+        const continuous=fs.readFileSync(path.join(views,'shared','continuous-editor.jsp'),'utf8');
+        for (const editor of [page,continuous]) assert.ok(editor.includes('/WEB-INF/shared/campaign-product-compose.jspf'));
+        const jsp=page+fs.readFileSync(path.join(views,'shared','campaign-product-compose.jspf'),'utf8');
         assert.match(jsp,/name="productSourceIds"/); assert.match(jsp,/name="discountSourceId"/);
         assert.match(jsp,/MAX_PRODUCTS = 12/); assert.match(jsp,/lookupVersion !== productLookupVersion/);
         assert.match(jsp,/lookupVersion !== discountLookupVersion/);

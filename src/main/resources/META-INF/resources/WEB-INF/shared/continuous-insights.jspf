@@ -1,0 +1,44 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="campaignDetail" value="${continuousInsights}"/>
+<c:choose>
+  <c:when test="${uiTheme eq 'theme2' and taskPath ne '/mobile/campaigns/detail'}">
+    <%@ include file="/WEB-INF/shopify-theme2/fragments/campaign-ga4-evaluation.jspf" %>
+  </c:when>
+  <c:otherwise>
+    <%@ include file="/WEB-INF/shopify/fragments/campaign-ga4-evaluation.jspf" %>
+  </c:otherwise>
+</c:choose>
+<c:remove var="campaignDetail" scope="page"/>
+<c:url var="runPreviewUrl" value="/campaigns/preview">
+  <c:param name="shop" value="${cc.shop}"/>
+  <c:param name="campaignId" value="${cc.campaignId}"/>
+</c:url>
+<div class="campaign-detail-grid rp-insights">
+  <section class="content-section campaign-preview-panel">
+    <div class="campaign-subject">
+      <strong><c:out value="${continuousInsights.subject}" default="邮件预览"/></strong>
+      <c:if test="${empty continuousInsights.subject and not empty meta.templateName}"><span><c:out value="${meta.templateName}"/></span></c:if>
+    </div>
+    <iframe id="campaign-preview-frame" title="活动邮件正文" loading="lazy"
+            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            src="<c:out value='${runPreviewUrl}'/>" data-preview-src="<c:out value='${runPreviewUrl}'/>"></iframe>
+  </section>
+  <section class="content-section rp-insight-side">
+    <div class="rp-row rp-jobs-heading">
+      <h2>发送任务 · <c:out value="${s.jobs}" default="0"/> 个</h2>
+      <a href="<c:out value='${allJobs}'/>#tasks" data-run-tasks-link aria-controls="tasks">查看明细 ↓</a>
+    </div>
+    <div class="rp-job-summary">
+      <c:choose>
+        <c:when test="${not s.consistent}"><span class="rp-warn">数据待核对</span></c:when>
+        <c:when test="${s.frozen gt 0}">
+          <div class="rp-row"><strong>已处理 <c:out value="${s.frozen - s.remaining}"/> / <c:out value="${s.frozen}"/> 人</strong>
+            <small>失败 <c:out value="${s.failed}"/> · 未知 <c:out value="${s.unknown}"/></small></div>
+          <progress aria-label="全部任务处理进度" max="${s.frozen}" value="${s.frozen - s.remaining}"></progress>
+        </c:when>
+        <c:otherwise><small>尚无待处理的冻结受众</small></c:otherwise>
+      </c:choose>
+    </div>
+    <%@ include file="/WEB-INF/shared/campaign-link-clicks.jspf" %>
+  </section>
+</div>

@@ -1,0 +1,475 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="s" value="${cc.summary}"/>
+<c:set var="a" value="${cc.archive}"/>
+<c:set var="labels" value="${{'RESERVED':'等待首批','OPEN':'接收中','ACTIVE':'运行中','PAUSED':'已暂停','DRAINING':'停止接收，处理中','CLOSED':'已关单','CANCELLING':'取消中','CANCELLED':'已取消','COMPLETED':'已完成','EMPTY':'无可发对象','WITH_ISSUES':'处理结束，有异常','PREPARING':'准备中','QUEUED':'已入队','WAIT_CONFIRM':'等待确认','WAIT_PROOF':'等待凭据','SETTLED':'已核销','RELEASED':'已释放','IDLE':'等待归档','REVIEW':'审核中','RESUBMITTING':'异常处理中','ARCHIVING':'归档中','PUBLISHED':'已发布','CLEANING':'清理中','CLEANED':'已清理','HOLD':'暂停清理，待核对','SUPERSEDED':'旧版可读','CHECKED':'待确认','EXPIRED':'已过期','FAILED':'失败','ACCEPTED':'已接受','UNKNOWN':'结果未知','REJECTED':'拒绝','EXCLUDED':'已过滤','FROZEN':'已冻结','REDACTED':'已擦除','PENDING':'等待冻结','ASSIGNED':'冻结中','HISTORY_UNAVAILABLE':'历史证据缺失'}}"/>
+<style>
+.run-panel{--accent:#096c54;--ink:#173249;--muted:#566e7f;--line:#d9e4e9;--wash:#edf7f3;color:var(--ink);font:14px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums;width:100%;margin:0 0 2rem;min-width:0;overflow-wrap:anywhere}
+.run-panel *{box-sizing:border-box}.run-panel a:where(:not(.campaign-link-clicks *)),.run-panel summary:where(:not(.ga4-campaign-evaluation *)){color:var(--accent);cursor:pointer;font-weight:600;text-decoration:none}.run-panel a:hover{text-decoration:underline}.run-panel a:focus-visible,.run-panel button:focus-visible,.run-panel input:focus-visible{outline:3px solid #147dba;outline-offset:3px}
+.run-panel .rp-row,.run-panel .rp-nav,.run-panel form:where(:not(.campaign-filter-form)),.run-panel .rp-tabs{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap}
+.run-panel .rp-row,.run-panel .rp-nav{justify-content:space-between}.run-panel .rp-nav{margin:8px 0 20px}
+.run-panel h1{margin:0;color:inherit;font-size:24px;line-height:1.4;font-weight:650}
+.run-panel p:where(:not(.ga4-campaign-evaluation *,#recipients *)){margin:0;color:inherit}
+.run-panel .rp-card h2,.run-panel .rp-jobs-heading h2{margin:0;color:inherit;font-size:15px;line-height:1.5;font-weight:600}
+.run-panel .rp-id{font:12px/1.7 Consolas,monospace;overflow-wrap:anywhere;color:var(--muted)}
+.run-panel .rp-card{background:white;border:1px solid var(--line);border-radius:9px;margin:16px 0;padding:20px;min-width:0;box-shadow:0 1px 2px #163d5110}
+.run-panel .rp-note,.run-panel small:where(:not(.ga4-campaign-evaluation *)){color:var(--muted);font-size:13px}.run-panel .rp-state,.run-panel .rp-tabs [aria-current]{border-radius:5px;padding:5px 10px;background:var(--wash);color:var(--accent);font-weight:600}.run-panel .rp-tabs{margin-top:14px;border-bottom:1px solid var(--line);gap:6px}.run-panel .rp-tabs a{padding:7px 11px;color:var(--muted);border-bottom:2px solid transparent}.run-panel .rp-tabs [aria-current]{border-bottom:2px solid var(--accent)}
+.run-panel .rp-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:12px 8px;margin:16px 0 10px}.run-panel .rp-metrics b{display:block;font-size:23px;line-height:1.3;font-weight:600}.run-panel .rp-metrics span{font-size:13px;color:var(--muted)}
+.run-panel .rp-ok{color:var(--accent)}.run-panel .rp-warn{color:#a35505}.run-panel .rp-bar{display:flex;overflow:hidden;height:1px;background:#e0e8ed;margin:14px 0}.run-panel .rp-bar>*{flex-basis:0}
+.run-panel .rp-scroll{max-width:100%;overflow-x:auto}.run-panel table{border-collapse:collapse;border:0;width:100%;margin:12px 0;font-size:13px;text-align:left;color:inherit}.run-panel th,.run-panel td{padding:10px 9px;border:0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.run-panel th{background:#f4f7f9;color:var(--muted);font-weight:500}.run-panel td:first-child,.run-panel th:first-child{text-align:left}.run-panel tbody tr:hover{background:#f6faf9}.run-panel .rp-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.run-panel .rp-col>.rp-card{margin:0}.run-panel .rp-button,.run-panel button:where(:not(.campaign-link-clicks *,#recipients *)),.run-panel input:where(:not(#recipients *)){display:inline-block;min-height:34px;padding:6px 12px;background:#fff;border:1px solid #bacdd4;font:inherit;font-size:13px;border-radius:5px;max-width:100%}.run-panel button:where(:not(.campaign-link-clicks *,#recipients *)){cursor:pointer;background:var(--accent);color:#fff;border-color:var(--accent)}.run-panel form:where(:not(.campaign-filter-form)){gap:8px;padding-top:12px}.run-panel .rp-split{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.run-panel details:where(:not(.ga4-campaign-evaluation *)){padding:10px 0}.run-panel .rp-help{padding:10px 14px;border-left:3px solid #cc7d20;background:#fff6e7;margin:10px 0;color:#834305}
+@media(max-width:850px){.run-panel .rp-col{grid-template-columns:minmax(0,1fr);gap:12px}.run-panel .rp-card{padding:14px}.run-panel .rp-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.run-panel h1{font-size:20px}.run-panel .rp-metrics b{font-size:19px}.run-panel form input{flex:1 1 160px;min-width:0}.run-panel .rp-row{align-items:flex-start;gap:6px}.run-panel .rp-scroll{margin-right:-8px}}
+.run-panel .rp-window{display:grid;grid-template-columns:minmax(0,1fr);margin:14px 0 8px;background:white;border-left:3px solid var(--accent);color:var(--muted);font-size:13px}
+.run-panel .rp-window-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-width:0}
+.run-panel .rp-window-row + .rp-window-row{grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line)}
+.run-panel .rp-window-row > div{padding:12px 18px;min-width:0;overflow-wrap:anywhere}
+.run-panel .rp-window-row > div + div{border-left:1px solid var(--line)}
+.run-panel .rp-window b{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-top:3px}
+.run-panel .rp-clock b{color:var(--accent)}.run-panel .rp-control{margin:0;gap:8px}.run-panel button.rp-cancel{background:white;border-color:#d9b3a9;color:#993c27}
+.run-panel .rp-control button:disabled{opacity:.5}
+.run-panel #recipients{scroll-margin-top:80px;background:#fff;min-width:0}
+.run-panel #recipients .section-heading{flex-wrap:wrap;gap:8px}
+.run-panel #recipients .campaign-filter-form{display:grid;grid-template-columns:minmax(160px,1.4fr) minmax(116px,.85fr) repeat(2,minmax(130px,1fr)) auto;gap:9px;align-items:stretch}
+.run-panel #recipients .campaign-filter-form :is(input,select){min-width:0;width:100%;font:inherit;color:inherit}
+.run-panel #recipients .rp-people-actions{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.run-panel #recipients button:disabled{opacity:.55;cursor:not-allowed}
+.run-panel #recipients :is(.rp-scroll,.rp-table-nav-row){padding:0 18px 14px}
+.run-panel #rp-people-export[hidden]{display:none}
+.run-panel #recipients .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+@media(max-width:1280px){.run-panel #recipients .campaign-filter-form{grid-template-columns:repeat(2,minmax(0,1fr))}.run-panel .rp-people-actions{grid-column:1/-1}}
+@media(max-width:640px){.run-panel #recipients .campaign-filter-form{grid-template-columns:minmax(0,1fr);padding:12px}.run-panel #recipients :is(input,select,.action-button){min-height:36px;border:1px solid #bcc7d1;border-radius:4px;padding:7px 9px;background:white}.run-panel #recipients .section-heading{padding:12px}.run-panel #recipients .empty-state{padding:20px}}
+.run-panel .rp-people td{vertical-align:top;white-space:nowrap}.run-panel .rp-people td small{display:block;font-size:12px;margin-top:4px}
+.run-panel .rp-people .rp-code{overflow-wrap:anywhere;white-space:normal;min-width:150px;max-width:200px;font-family:monospace}
+.run-panel .rp-people tbody tr:hover{background:var(--wash)}.run-panel .rp-table-nav{display:flex;gap:12px;align-items:center}
+.run-panel .rp-people td:first-child{min-width:170px}
+@media(max-width:1100px){
+    .run-panel .rp-window-row,.run-panel .rp-window-row + .rp-window-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .run-panel .rp-window-row > div:nth-child(odd){border-left:0}
+    .run-panel .rp-window-row > div:nth-child(n+3){border-top:1px solid var(--line)}
+}
+@media(max-width:640px){.run-panel .rp-window-row > div{padding:10px 12px}.run-panel .rp-window b{font-size:13px}.run-panel .rp-card{min-width:0}}
+.run-panel .rp-task-disclosure{padding:0}
+.run-panel .rp-task-disclosure summary{cursor:pointer;line-height:32px}
+.run-panel .rp-task-disclosure summary h2{display:inline;margin-right:12px}
+.run-panel .rp-task-disclosure summary small{float:right}
+.run-panel .rp-task-actions{justify-content:flex-end;margin:10px 0 0}
+.run-panel .rp-external-batches{min-width:190px;max-width:300px;overflow-wrap:anywhere;white-space:normal;font-family:monospace}
+.run-panel .rp-external-batches div + div{margin-top:5px}
+.run-panel .rp-window > div{min-width:0;overflow-wrap:anywhere}
+.run-panel .rp-disclosure{margin:14px 0 4px;padding:0;background:#fff;border:1px solid var(--line);border-radius:9px}
+.run-panel .rp-disclosure summary{display:flex;align-items:center;gap:10px;list-style:none;padding:12px 18px;color:var(--ink);font-size:15px;border-radius:inherit}
+.run-panel .rp-disclosure summary::-webkit-details-marker{display:none}
+.run-panel .rp-disclosure summary:hover{background:#f7faf9}
+.run-panel .rp-disclosure summary:focus-visible{outline:3px solid #147dba;outline-offset:2px}
+.run-panel .rp-disclosure summary::after{content:"";width:8px;height:8px;flex:none;margin:0 3px 4px auto;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.run-panel .rp-disclosure[open] summary::after{transform:rotate(225deg);margin-block:4px 0}
+.run-panel .rp-disclosure summary svg{color:var(--accent);flex:none}
+.run-panel .rp-disclosure-badge{color:var(--accent);background:var(--wash);font-size:12px;font-weight:500;line-height:20px;padding:1px 8px;border-radius:4px}
+.run-panel .rp-disclosure-body{container-type:inline-size;border-top:1px solid var(--line)}
+.run-panel .rp-api-fields{display:grid;grid-template-columns:1.05fr 1.5fr 1.5fr .85fr;margin:0;padding:16px 0;row-gap:16px}
+.run-panel .rp-api-fields>div{min-width:0;padding:0 18px;border-left:1px solid var(--line)}
+.run-panel .rp-api-fields>div:first-child{border:0}
+.run-panel .rp-api-fields dt{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--ink);line-height:1.5}
+.run-panel .rp-api-fields dt span{font:12px/1.5 Consolas,monospace;color:var(--muted)}
+.run-panel .rp-api-fields dd{display:flex;align-items:center;gap:6px;margin:4px 0 0;padding:0;min-height:28px}
+.run-panel .rp-api-value{min-width:0;font:14px/1.5 Consolas,monospace;color:var(--ink);overflow-wrap:anywhere;user-select:all}
+.run-panel .rp-api-copy{display:inline-grid;place-items:center;position:relative;flex:none;min-height:28px;width:28px;height:28px;padding:0;color:var(--muted);border:0;background:transparent}
+.run-panel .rp-api-copy:hover,.run-panel .rp-api-copy:focus-visible{background:var(--wash);color:var(--accent)}
+.run-panel .rp-api-copy span:not(:empty){position:absolute;bottom:100%;right:0;z-index:1;padding:3px 8px;border-radius:4px;background:var(--ink);color:white;font-size:12px;white-space:nowrap}
+.run-panel .rp-disclosure-note{display:flex;align-items:flex-start;gap:8px;padding:10px 18px;border-top:1px solid var(--line);border-radius:0 0 9px 9px;background:#f6f9fa;font-size:13px;color:var(--muted)}
+.run-panel .rp-disclosure-note svg{color:var(--accent);flex:none;margin-top:3px}
+@container (max-width:1170px){
+    .run-panel .rp-api-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .run-panel .rp-api-fields>div:nth-child(odd){border:0}
+}
+@container (max-width:730px){
+    .run-panel .rp-api-fields{grid-template-columns:minmax(0,1fr);row-gap:12px}
+    .run-panel .rp-api-fields>div{border:0;padding:0 14px}
+    .run-panel .rp-api-fields dd{justify-content:space-between;margin-top:0}
+    .run-panel .rp-disclosure-note{padding:10px 14px}
+}
+.run-panel .rp-batch-table{margin:0;table-layout:fixed}
+.run-panel .rp-batch-table th,.run-panel .rp-batch-table td{padding:12px;vertical-align:middle}
+.run-panel .rp-batch-table th{background:#f6f9fa;font-weight:600}
+.run-panel .rp-batch-table th:first-child,.run-panel .rp-batch-table td:first-child{padding-left:18px}
+.run-panel .rp-batch-table th:last-child,.run-panel .rp-batch-table td:last-child{padding-right:18px}
+.run-panel .rp-batch-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4)){text-align:left}
+.run-panel .rp-batch-table th:first-child{width:31%}
+.run-panel .rp-batch-table th:nth-child(2){width:98px}
+.run-panel .rp-batch-table th:nth-child(3){width:176px}
+.run-panel .rp-batch-table th:nth-child(4){width:13%}
+.run-panel .rp-batch-table td[data-label]{white-space:normal}
+.run-panel .rp-batch-source span{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600;color:#41576c;background:#eef2f6}
+.run-panel .rp-batch-source [data-source="API"]{color:#205e97;background:#eaf4ff}
+.run-panel .rp-batch-table tbody tr:last-child td{border-bottom:0}
+.run-panel .rp-batch-table .rp-batch-id{font:14px/1.5 Consolas,monospace;overflow-wrap:anywhere;white-space:normal;user-select:all}
+.run-panel .rp-batch-table .rp-batch-status{white-space:normal}
+.run-panel .rp-batch-status span{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:500;background:#eef2f5;color:var(--muted)}
+.run-panel .rp-batch-status [data-state="PENDING"]{background:#eaf4ff;color:#205e97}
+.run-panel .rp-batch-status [data-state="DONE"],.run-panel .rp-batch-status [data-state="ACCEPTED"]{background:var(--wash);color:var(--accent)}
+.run-panel .rp-batch-status [data-state="FAILED"]{background:#fff0ed;color:#993c27}
+.run-panel .rp-batch-table .rp-batch-queued{font-weight:600;color:var(--accent)}
+.run-panel .rp-batches .rp-disclosure-body{border-radius:0 0 9px 9px;overflow:hidden}
+@container (max-width:1000px){
+    .run-panel .rp-batch-table,.run-panel .rp-batch-table tbody{display:block}
+    .run-panel .rp-batch-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .run-panel .rp-batch-table tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px;padding:14px 16px}
+    .run-panel .rp-batch-table tr+tr{border-top:1px solid var(--line)}
+    .run-panel .rp-batch-table tbody td:nth-child(n){padding:0;border:0;text-align:left;white-space:normal;min-width:0}
+    .run-panel .rp-batch-table .rp-batch-id{grid-column:1/4}
+    .run-panel .rp-batch-table .rp-batch-source{grid-column:4;grid-row:1;justify-self:end}
+    .run-panel .rp-batch-table td[data-cst]{grid-column:1/3;grid-row:2;align-self:center;color:var(--muted);font-size:12px}
+    .run-panel .rp-batch-table .rp-batch-status{grid-column:3/-1;grid-row:2;justify-self:end}
+    .run-panel .rp-batch-table [data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:6px}
+}
+.run-panel .ga4-campaign-evaluation{margin-top:16px}
+.run-panel .rp-insights{margin:16px 0;grid-template-columns:minmax(0,1fr) clamp(340px,29%,490px)}
+.run-panel .rp-insights>.content-section{margin:0;min-width:0;border:1px solid var(--line);border-radius:9px;background:#fff}
+.run-panel .rp-insights .campaign-subject{flex-wrap:wrap}
+.run-panel .rp-jobs-heading{padding:16px 18px;border-bottom:1px solid var(--line)}
+.run-panel .rp-jobs-heading a{font-size:13px}
+.run-panel .rp-job-summary{padding:14px 18px;border-bottom:1px solid var(--line)}
+.run-panel .rp-job-summary .rp-row{gap:4px 10px}
+.run-panel .rp-job-summary progress{display:block;width:100%;height:6px;margin:10px 0 0;accent-color:var(--accent)}
+.run-panel .rp-insights .clc-dialog-header form{padding:0}
+.run-panel #tasks{scroll-margin-top:80px}
+@media(max-width:1100px){
+  .run-panel .rp-insights{grid-template-columns:minmax(0,1fr)}
+  .run-panel .rp-insights .campaign-preview-panel iframe{height:460px}
+}
+@media(max-width:640px){
+  .run-panel .ga4-campaign-evaluation .section-heading,.run-panel .ga4-campaign-evaluation-summary-status{flex-wrap:wrap;gap:8px}
+  .run-panel .ga4-utm-parameters,.run-panel .ga4-campaign-kpis{grid-template-columns:minmax(0,1fr)}
+  .run-panel .ga4-utm-parameters>div+div{border-left:0;border-top:1px solid var(--line)}
+}
+</style>
+<div data-customer-dialog-root>
+<div class="run-panel">
+    <c:url var="allJobs" value="${taskPath}"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${cc.campaignId}"/><c:param name="showTasks" value="1"/><c:param name="listPage" value="${param.listPage}"/><c:param name="listSize" value="${param.listSize}"/><c:param name="listQ" value="${param.listQ}"/><c:param name="listStatus" value="${param.listStatus}"/><c:param name="listFromDate" value="${param.listFromDate}"/><c:param name="listToDate" value="${param.listToDate}"/><c:param name="fromRuns" value="${param.fromRuns}"/><c:param name="runPage" value="${param.runPage}"/><c:param name="runQ" value="${param.runQ}"/><c:param name="runShop" value="${param.runShop}"/></c:url>
+  <div class="rp-nav"><a href="<c:out value='${backUrl}'/>">← 返回<c:out value="${backTitle}"/></a>
+    <div class="rp-row"><small>统计截至 <time data-cst><c:out value="${cc.asOf}"/></time> · 汇总可能延迟</small>
+      <a class="rp-button" href="">刷新数据</a></div></div>
+  <div class="rp-row"><h1><c:out value="${cc.name}"/></h1><span class="rp-state">持续发送 · <c:out value="${labels[cc.state]}" default="${cc.state}"/></span></div>
+  <c:set var="meta" value="${cc.presentation}"/>
+  <c:set var="taking" value="${cc.state eq 'OPEN' or cc.state eq 'RESERVED' or cc.state eq 'PAUSED'}"/>
+  <c:set var="closeLabels" value="${{'IDLE_TIMEOUT':'60 分钟无新增','ACCEPT_UNTIL':'授权到期','LAST_BATCH':'末批提交','FINISH':'主动结束','CANCEL':'主动取消','LIMIT_REACHED':'达到原授权上限'}}"/>
+  <div class="rp-row">
+    <p class="rp-note">北京时间（UTC+8）</p>
+    <c:if test="${not empty cc.binding and not empty cc.actionProof and cc.state eq 'OPEN'}">
+      <c:url var="addAudience" value="${runPath}/continuous-editor"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${cc.campaignId}"/></c:url>
+      <a class="rp-button" href="<c:out value='${addAudience}'/>">＋ 追加客户</a>
+    </c:if>
+    <c:if test="${not empty cc.actionProof and (taking or (cc.state eq 'DRAINING' and cc.closeReason ne 'CANCEL'))}">
+      <form method="post" class="rp-control" action="${ctx}${runPath}/continuous-test/control">
+        <input type="hidden" name="shop" value="<c:out value='${cc.shop}'/>">
+        <input type="hidden" name="campaignId" value="<c:out value='${cc.campaignId}'/>">
+        <input type="hidden" name="runId" value="<c:out value='${cc.runId}'/>">
+        <input type="hidden" name="until" value="<c:out value='${cc.actionUntil}'/>">
+        <input type="hidden" name="proof" value="<c:out value='${cc.actionProof}'/>">
+        <input type="hidden" name="confirmed" value="no">
+        <c:if test="${cc.failedPages gt 0}"><button type="submit" name="command" value="RETRY_PAGES">从断点恢复名单（<c:out value="${cc.failedPages}"/> 批）</button></c:if>
+        <c:if test="${cc.retryPreparation}"><button type="submit" name="command" value="RETRY_PREPARATION">恢复未发送的准备任务</button></c:if>
+        <c:if test="${taking}"><button type="submit" name="command" value="FINISH">结束接收</button></c:if>
+        <button class="rp-cancel" type="submit" name="command" value="CANCEL">取消活动</button>
+      </form>
+    </c:if>
+  </div>
+  <c:if test="${not empty continuousNotice}"><p class="rp-help" role="status"><c:out value="${continuousNotice}"/></p></c:if>
+  <div class="rp-window">
+    <div class="rp-window-row">
+    <div>外部任务号<b><c:out value="${cc.externalRun}"/></b></div>
+    <div>邮件模板<b><c:out value="${meta.templateName}" default="—"/></b></div>
+    <div>活动有效期（热数据）<b><c:out value="${meta.hotRetentionDays}" default="14"/> 天</b></div>
+    <div>热数据保留至<b><c:out value="${meta.lastArchiveLocal}" default="${taking ? '任务执行后确定' : '—'}"/></b></div>
+    </div>
+    <div class="rp-window-row">
+    <div>开始接收<b data-cst><c:out value="${meta.createdAt}" default="—"/></b></div>
+    <div>最后有效追加<b data-cst><c:out value="${meta.lastNewAt}" default="—"/></b></div>
+    <div>首次执行<b><c:out value="${meta.firstJobLocal}" default="${taking ? '暂无发送任务' : '未发送'}"/></b></div>
+    <c:choose><c:when test="${taking}">
+      <div>预计停止接收<b data-cst><c:out value="${cc.idleCloseAt}"/></b></div>
+      <div class="rp-clock">距停止接收<b data-deadline="<c:out value='${cc.idleCloseAt}'/>" data-server="<c:out value='${cc.asOf}'/>">—</b></div>
+    </c:when><c:otherwise>
+      <div>停止接收<b data-cst><c:out value="${meta.closedAt}" default="—"/></b></div>
+      <div>结束原因<b><c:out value="${closeLabels[cc.closeReason]}" default="${cc.closeReason}"/></b></div>
+    </c:otherwise></c:choose>
+    </div>
+  </div>
+  <p class="rp-note" style="text-align:right">连续 60 分钟没有新增有效收件人时自动结束本轮接收。已接收的任务继续处理，新批次可另开一轮。</p>
+  <c:if test="${not empty cc.binding}">
+    <details class="rp-disclosure rp-api">
+      <summary>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+        API 对接信息
+        <span class="rp-disclosure-badge"><c:out value="${cc.binding.applicationName}"/></span>
+      </summary>
+      <div class="rp-disclosure-body">
+        <c:set var="apiLabels" value="${{'externalCampaignId':'外部活动号','templateId':'模板 ID','runId':'本轮 ID','provider':'发送通道'}}"/>
+        <dl class="rp-api-fields">
+          <c:forEach var="apiKey" items="externalCampaignId,templateId,runId,provider">
+            <c:set var="apiValue" value="${apiKey eq 'runId' ? cc.runId : cc.binding[apiKey]}"/>
+            <div>
+              <dt>${apiLabels[apiKey]}<span>${apiKey}</span></dt>
+              <dd>
+                <span class="rp-api-value"><c:out value="${empty apiValue ? '—' : apiValue}"/></span>
+                <c:if test="${not empty apiValue}">
+                  <button type="button" class="rp-api-copy" aria-label="复制${apiLabels[apiKey]}" title="复制${apiLabels[apiKey]}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>
+                    <span role="status"></span>
+                  </button>
+                </c:if>
+              </dd>
+            </div>
+          </c:forEach>
+        </dl>
+        <p class="rp-disclosure-note">
+          <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8.3"/><path d="M10 9v5m0-9v2"/></svg>
+          <span>标准追加时传入本轮 runId，极简追加时使用外部活动号和模板 ID。每批请使用新的批次号。本轮结束后，再次极简提交会开启新一轮。</span>
+        </p>
+      </div>
+    </details>
+  </c:if>
+  <%-- Older center versions only return page-sourced screening batches. --%>
+  <c:set var="batches" value="${cc.submissionBatches ne null ? cc.submissionBatches : cc.pageBatches}"/>
+  <c:if test="${not empty batches}">
+    <c:set var="batchLabels" value="${{'PENDING':'处理中','DONE':'筛选完成','ACCEPTED':'已受理','UNAVAILABLE':'回执不可用','CANCELLED':'已停止','FAILED':'处理中断，请核对已入队客户'}}"/>
+    <details class="rp-disclosure rp-batches">
+      <summary>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        提交批次
+        <span class="rp-disclosure-badge">最近 20 批</span>
+      </summary>
+      <div class="rp-disclosure-body">
+        <table class="rp-batch-table" aria-label="提交批次，最近 20 批">
+          <thead><tr>
+            <th scope="col">外部批次编号</th><th scope="col">提交来源</th><th scope="col">提交时间</th><th scope="col">状态</th>
+            <th scope="col">已检查</th><th scope="col">已入队</th><th scope="col">重复</th><th scope="col">已过滤</th>
+          </tr></thead>
+          <tbody>
+            <c:forEach var="b" items="${batches}">
+              <c:set var="source" value="${cc.submissionBatches eq null ? 'PAGE' : b.source}"/>
+              <tr>
+                <td class="rp-batch-id"><c:out value="${b.batch}"/></td>
+                <td class="rp-batch-source"><span data-source="<c:out value='${source}'/>">${source eq 'API' ? 'API' : (source eq 'PAGE' ? '页面' : '—')}</span></td>
+                <td data-cst><c:out value="${b.createdAt}"/></td>
+                <td class="rp-batch-status"><span data-state="<c:out value='${b.state}'/>"><c:out value="${batchLabels[b.state]}" default="${b.state}"/></span></td>
+                <td data-label="已检查"><c:out value="${b.processed}" default="—"/></td>
+                <td data-label="已入队" class="rp-batch-queued"><c:out value="${b.queued}" default="—"/></td>
+                <td data-label="重复"><c:out value="${b.duplicates}" default="—"/></td>
+                <td data-label="已过滤"><c:out value="${b.excluded}" default="—"/></td>
+              </tr>
+            </c:forEach>
+          </tbody>
+        </table>
+        <p class="rp-disclosure-note">
+          <span><c:if test="${cc.submissionBatches eq null}">当前服务仅返回页面批次。</c:if>已入队数量不代表实际送达人数。可在<a href="<c:out value='${allJobs}'/>#tasks" aria-controls="tasks" data-run-tasks-link>发送任务</a>中按外部批次编号查询。</span>
+        </p>
+      </div>
+    </details>
+  </c:if>
+  <c:if test="${cc.variants.size() gt 1}">
+  <nav class="rp-tabs" aria-label="同一运行的邮件方案"><strong>邮件方案</strong>
+  <c:forEach items="${cc.variants}" var="v">
+    <c:url var="variantUrl" value="${taskPath}"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${v.id}"/><c:param name="listPage" value="${param.listPage}"/><c:param name="listSize" value="${param.listSize}"/><c:param name="listQ" value="${param.listQ}"/><c:param name="listStatus" value="${param.listStatus}"/><c:param name="listFromDate" value="${param.listFromDate}"/><c:param name="listToDate" value="${param.listToDate}"/><c:param name="fromRuns" value="${param.fromRuns}"/><c:param name="runPage" value="${param.runPage}"/><c:param name="runQ" value="${param.runQ}"/><c:param name="runShop" value="${param.runShop}"/></c:url>
+    <a href="<c:out value='${variantUrl}'/>" <c:if test="${v.id eq cc.campaignId}">aria-current="page"</c:if>><c:out value="${v.templateName}" default="邮件方案 ${v.variant}"/></a>
+  </c:forEach></nav></c:if>
+  <c:if test="${not empty cc.engagement}">
+    <section class="rp-card"><div class="rp-row"><h2>投递与互动</h2><small>按活动汇总 · 以通道回执为准</small></div>
+    <div class="rp-metrics">
+      <div><span>送达</span><b><c:out value="${cc.engagement.delivered}" default="0"/></b></div>
+      <div><span>打开</span><b><c:out value="${cc.engagement.opened}" default="0"/></b></div>
+      <div><span>点击</span><b><c:out value="${cc.engagement.clicked}" default="0"/></b></div>
+      <div><span>退信</span><b><c:out value="${cc.engagement.bounced}" default="0"/></b></div>
+      <div><span>投诉</span><b><c:out value="${cc.engagement.complaints}" default="0"/></b></div>
+      <div><span>退订</span><b><c:out value="${cc.engagement.unsubscribed}" default="0"/></b></div>
+    </div></section>
+  </c:if>
+  <section class="rp-card"><div class="rp-row"><h2>发送进度</h2>
+  <c:choose><c:when test="${!s.consistent}"><strong class="rp-warn">数据待核对</strong></c:when>
+    <c:when test="${s.finalized}"><strong class="rp-ok"><c:out value="${labels[cc.outcome]}" default="已结束"/><c:if test="${not empty s.percent}"> · <c:out value="${s.percent}"/>%</c:if></strong></c:when>
+    <c:otherwise><span class="rp-note"><c:out value="${labels[cc.state]}" default="${cc.state}"/> · 进度随批次更新</span></c:otherwise></c:choose></div>
+    <div class="rp-metrics">
+    <div><span>冻结受众</span><b class=""><c:out value="${s.frozen}" default="—"/></b></div>
+<div><span>待处理</span><b class=""><c:out value="${s.remaining}" default="—"/></b></div>
+<div><span>已接受</span><b class="rp-ok"><c:out value="${s.accepted}" default="—"/></b></div>
+<div><span>失败</span><b class=""><c:out value="${s.failed}" default="—"/></b></div>
+<div><span>结果未知</span><b class="rp-warn"><c:out value="${s.unknown}" default="—"/></b></div>
+<div><span>未发取消</span><b class=""><c:out value="${s.cancelled}" default="—"/></b></div>
+    </div>
+    <c:if test="${s.consistent and s.frozen gt 0}"><div class="rp-bar" aria-hidden="true"><i style="flex-grow:${s.accepted};background:#128567"></i><i style="flex-grow:${s.failed};background:#bd4e3e"></i><i style="flex-grow:${s.unknown};background:#e3a33d"></i><i style="flex-grow:${s.cancelled};background:#8595a4"></i><i style="flex-grow:${s.remaining}"></i></div></c:if>
+    <p class="rp-note">等待冻结 <c:out value="${s.pending}"/> 人　已过滤 <c:out value="${s.excluded}"/> 人　冻结前取消 <c:out value="${s.beforeFreezeCancelled}" default="0"/> 人　已接受表示通道受理，送达以回执为准。</p>
+    <c:if test="${s.blocked gt 0 or not empty cc.failure}"><div class="rp-help">存在待处理单元 <c:out value="${s.blocked}"/> 个　<c:out value="${cc.failure}"/></div></c:if>
+  </section>
+  <div class="rp-col"><section class="rp-card"><h2>额度明细</h2><div class="rp-metrics"><div><span>预占总量</span><b class=""><c:out value="${s.target}" default="—"/></b></div>
+<div><span>仍占用</span><b class=""><c:out value="${s.held}" default="—"/></b></div>
+<div><span>已提交</span><b class=""><c:out value="${s.submitted}" default="—"/></b></div>
+<div><span>已确认</span><b class=""><c:out value="${s.confirmed}" default="—"/></b></div>
+<div><span>已核销</span><b class=""><c:out value="${s.consumed}" default="—"/></b></div>
+<div><span>已释放</span><b class=""><c:out value="${s.released}" default="—"/></b></div></div>
+    <p class="rp-note"><c:choose><c:when test="${s.quotaUnavailable}"><span class="rp-warn">额度凭证不完整，暂不展示金额。</span></c:when><c:otherwise>待确认 <c:out value="${s.waiting}"/> 封。</c:otherwise></c:choose>重提沿用原核销记录。</p></section>
+    <section class="rp-card"><div class="rp-row"><h2>归档与核对</h2><span class="rp-state"><c:out value="${labels[cc.phase]}" default="尚未归档"/></span></div>
+      <c:choose><c:when test="${a.held}"><div class="rp-help">隐私处置中，暂停读取旧归档。</div></c:when>
+        <c:when test="${a.published}"><p class="rp-id">归档编号 <c:out value="${a.id}"/> · 更正版本 <c:out value="${a.revision}"/></p>
+          <p>可见投递 <c:out value="${a.visible}"/>　未成批 <c:out value="${a.noBatch}"/>　已擦除 <c:out value="${a.erased}"/></p>
+          <p>唯一送达 <strong><c:out value="${a.delivered}"/></strong>　原核销 <c:out value="${a.paid}"/>　已清理 <c:out value="${a.deleted}"/> 行</p>
+          <p class="rp-note">发布时间 <span data-cst><c:out value="${a.publishedAt}"/></span></p></c:when>
+        <c:otherwise><p class="rp-note">尚无已发布的归档。任务回执按各自截止时间计入。</p></c:otherwise></c:choose>
+      <c:if test="${not empty cc.protectedUntil}"><p class="rp-note">数据保护至 <span data-cst><c:out value="${cc.protectedUntil}"/></span></p></c:if>
+
+    </section></div>
+  <%@ include file="/WEB-INF/shared/continuous-insights.jspf" %>
+  <section class="rp-card" id="tasks"><details class="rp-task-disclosure" ${not empty cc.focusJob or not empty cc.externalBatchId or not empty param.taskCursor or param.showTasks eq '1' ? 'open' : ''}><summary><h2>发送任务 · <c:out value="${s.jobs}"/> 个</h2><small>点击展开或收起</small></summary><div class="rp-row rp-task-actions">
+    <a href="<c:out value='${allJobs}'/>#tasks">全部任务</a></div>
+    <form method="get" action="${pageContext.request.contextPath}${taskPath}#tasks">
+      <input type="hidden" name="shop" value="<c:out value='${cc.shop}'/>"><input type="hidden" name="campaignId" value="<c:out value='${cc.campaignId}'/>">
+      <input type="hidden" name="showTasks" value="1">
+      <input type="hidden" name="listPage" value="<c:out value='${param.listPage}'/>"><input type="hidden" name="listSize" value="<c:out value='${param.listSize}'/>"><input type="hidden" name="listQ" value="<c:out value='${param.listQ}'/>"><input type="hidden" name="listStatus" value="<c:out value='${param.listStatus}'/>"><input type="hidden" name="listFromDate" value="<c:out value='${param.listFromDate}'/>"><input type="hidden" name="listToDate" value="<c:out value='${param.listToDate}'/>"><input type="hidden" name="fromRuns" value="<c:out value='${param.fromRuns}'/>"><input type="hidden" name="runPage" value="<c:out value='${param.runPage}'/>"><input type="hidden" name="runQ" value="<c:out value='${param.runQ}'/>"><input type="hidden" name="runShop" value="<c:out value='${param.runShop}'/>">
+      <input aria-label="任务编号" name="jobId" maxlength="64" placeholder="按 jobId 查询" value="<c:out value='${cc.focusJob}'/>">
+      <input aria-label="外部批次编号" name="externalBatchId" maxlength="64" placeholder="按外部批次编号查询" value="<c:out value='${cc.externalBatchId}'/>">
+      <button type="submit">查询</button>
+    </form>
+    <div class="rp-scroll"><table aria-label="发送任务明细"><thead><tr><th>任务 / 创建时间</th><th>外部批次编号</th><th>状态</th><th>冻结</th><th>待处理</th><th>已接受</th><th>失败</th><th>未知</th><th>取消</th><th>占用</th><th>核销</th><th>释放</th></tr></thead>
+    <tbody><c:forEach var="j" items="${cc.jobs}">
+      <c:url var="jobUrl" value="${taskPath}"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${cc.campaignId}"/><c:param name="jobId" value="${j.jobId}"/><c:param name="externalBatchId" value="${cc.externalBatchId}"/><c:param name="listPage" value="${param.listPage}"/><c:param name="listSize" value="${param.listSize}"/><c:param name="listQ" value="${param.listQ}"/><c:param name="listStatus" value="${param.listStatus}"/><c:param name="listFromDate" value="${param.listFromDate}"/><c:param name="listToDate" value="${param.listToDate}"/><c:param name="fromRuns" value="${param.fromRuns}"/><c:param name="runPage" value="${param.runPage}"/><c:param name="runQ" value="${param.runQ}"/><c:param name="runShop" value="${param.runShop}"/></c:url>
+      <tr><td><a href="<c:out value='${jobUrl}'/>#job"><c:out value="${j.jobId}"/></a><br><small><span data-cst><c:out value="${j.createdAt}"/></span></small></td>
+      <td class="rp-external-batches"><c:choose><c:when test="${empty j.externalBatchIds}">—</c:when><c:otherwise><c:forEach items="${j.externalBatchIds}" var="batchId"><div><c:out value="${batchId}"/></div></c:forEach></c:otherwise></c:choose></td>
+      <td><c:out value="${labels[j.status]}" default="${j.status}"/><br><small><c:out value="${labels[j.settlement]}" default="${labels[j.quota]}"/></small></td>
+      <td><c:out value="${j.frozen}"/></td><td><c:out value="${j.remaining}"/></td><td><c:out value="${j.accepted}"/></td><td><c:out value="${j.failed}"/></td><td><c:out value="${j.unknown}"/></td><td><c:out value="${j.cancelled}"/></td><td><c:out value="${j.held}" default="—"/></td><td><c:out value="${j.consumed}" default="—"/></td><td><c:out value="${j.released}" default="—"/></td>
+      </tr></c:forEach></tbody></table></div>
+    <c:if test="${empty cc.jobs}"><p class="rp-note">当前范围尚无发送任务。</p></c:if>
+    <div class="rp-row"><small>每页最多 10 个任务，按创建时间倒序</small><div class="rp-row"><c:if test="${not empty cc.prev}"><c:url var="pageUrl" value="${taskPath}"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${cc.campaignId}"/><c:param name="externalBatchId" value="${cc.externalBatchId}"/><c:param name="readVersion" value="${cc.readVersion}"/><c:param name="taskCursor" value="${cc.prev}"/><c:param name="listPage" value="${param.listPage}"/><c:param name="listSize" value="${param.listSize}"/><c:param name="listQ" value="${param.listQ}"/><c:param name="listStatus" value="${param.listStatus}"/><c:param name="listFromDate" value="${param.listFromDate}"/><c:param name="listToDate" value="${param.listToDate}"/><c:param name="fromRuns" value="${param.fromRuns}"/><c:param name="runPage" value="${param.runPage}"/><c:param name="runQ" value="${param.runQ}"/><c:param name="runShop" value="${param.runShop}"/></c:url><a class="rp-button" href="<c:out value='${pageUrl}'/>#tasks">← 上一页</a></c:if>
+<c:if test="${not empty cc.next}"><c:url var="pageUrl" value="${taskPath}"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${cc.campaignId}"/><c:param name="externalBatchId" value="${cc.externalBatchId}"/><c:param name="readVersion" value="${cc.readVersion}"/><c:param name="taskCursor" value="${cc.next}"/><c:param name="listPage" value="${param.listPage}"/><c:param name="listSize" value="${param.listSize}"/><c:param name="listQ" value="${param.listQ}"/><c:param name="listStatus" value="${param.listStatus}"/><c:param name="listFromDate" value="${param.listFromDate}"/><c:param name="listToDate" value="${param.listToDate}"/><c:param name="fromRuns" value="${param.fromRuns}"/><c:param name="runPage" value="${param.runPage}"/><c:param name="runQ" value="${param.runQ}"/><c:param name="runShop" value="${param.runShop}"/></c:url><a class="rp-button" href="<c:out value='${pageUrl}'/>#tasks">下一页 →</a></c:if></div></div>
+  </details></section>
+  <c:if test="${not empty cc.audience}">
+    <c:set var="people" value="${cc.audience}"/>
+    <c:set var="causes" value="${{'NOT_SUBSCRIBED_CONFIRMATION_REQUIRED':'未确认未订阅发送','EMAIL':'邮箱重复','DUPLICATE_PROFILE':'客户重复','CONSENT':'明确拒绝或未确认','RESTRICTED':'隐私限制','INVALID_CUSTOMER':'客户信息无效','INACTIVE_PROFILE':'客户不可用','SUPPRESSED_UNSUBSCRIBE':'已退订','SUPPRESSED_COMPLAINT':'投诉抑制','SUPPRESSED_HARD_BOUNCE':'退信抑制','SUPPRESSED_MANUAL':'手动抑制','FREQUENCY_LIMITED':'发送频率限制','PREPARE_INELIGIBLE':'投递前资格变化'}}"/>
+    <c:set var="filterNames" value="${{'DELIVERED':'已送达','ACCEPTED':'通道已受理','OPENED':'已打开','CLICKED':'已点击','FAILED':'发送失败','UNKNOWN':'结果未知','FILTERED':'已过滤或重复','PAID':'已核销'}}"/>
+    <c:set var="peopleQueried" value="${people.queried eq true or (people.queried eq null and (param.memberPage ne null or param.memberState ne null or param.memberEmail ne null))}"/>
+    <section class="content-section spaced-section" id="recipients">
+      <div class="section-heading"><div><h2>收件客户明细</h2><p>每行对应一次提交，点击客户可查看详情和行为时间线。</p></div>
+        <span class="section-count">冻结受众 <c:out value="${s.frozen}" default="—"/> 人</span>
+      </div>
+      <c:if test="${not empty cc.exportProof}">
+        <form id="rp-people-export" hidden method="post" action="${ctx}${runPath}/continuous-test/export">
+          <input type="hidden" name="shop" value="<c:out value='${cc.shop}'/>">
+          <input type="hidden" name="campaignId" value="<c:out value='${cc.campaignId}'/>">
+          <input type="hidden" name="runId" value="<c:out value='${cc.runId}'/>">
+          <input type="hidden" name="until" value="<c:out value='${cc.actionUntil}'/>">
+          <input type="hidden" name="proof" value="<c:out value='${cc.exportProof}'/>">
+          <input type="hidden" name="jobId" value="<c:out value='${people.job}'/>">
+<input type="hidden" name="externalBatchId" value="<c:out value='${people.batch}'/>">
+<input type="hidden" name="memberEmail" value="<c:out value='${people.email}'/>">
+<input type="hidden" name="memberState" value="<c:out value='${people.filter}'/>">
+        </form>
+      </c:if>
+      <form class="campaign-filter-form" action="${ctx}${taskPath}#recipients" method="get" data-run-people-filter>
+        <input type="hidden" name="memberPage" value="1">
+        <c:forEach var="key" items="${['listPage','listSize','listQ','listStatus','listFromDate','listToDate','fromRuns','runPage','runQ','runShop']}">
+          <c:if test="${not empty param[key]}"><input type="hidden" name="${key}" value="<c:out value='${param[key]}'/>"></c:if>
+        </c:forEach>
+        <input type="hidden" name="shop" value="<c:out value='${cc.shop}'/>">
+        <input type="hidden" name="campaignId" value="<c:out value='${cc.campaignId}'/>">
+        <input type="email" aria-label="按邮箱精确查询" name="memberEmail" placeholder="按完整邮箱查询" value="<c:out value='${people.email}'/>">
+        <select name="memberState" aria-label="发送或互动状态"><option value="">全部状态</option>
+          <c:forEach items="${filterNames}" var="f"><option value="${f.key}" ${people.filter eq f.key ? 'selected' : ''}><c:out value="${f.value}"/></option></c:forEach>
+        </select>
+        <input aria-label="客户所属任务" name="jobId" placeholder="任务编号" maxlength="64" value="<c:out value='${people.job}'/>">
+        <input aria-label="客户所属批次" name="externalBatchId" placeholder="外部批次编号" maxlength="64" value="<c:out value='${people.batch}'/>">
+        <div class="rp-people-actions">
+          <button class="action-button" type="submit"><i class="fa fa-search"></i>查询</button>
+          <c:if test="${not empty cc.exportProof}">
+            <button class="action-button campaign-export-button" type="submit" form="rp-people-export" data-run-people-export
+                    ${peopleQueried ? '' : 'disabled'} title="${peopleQueried ? '导出当前查询条件的全部结果' : '请先执行查询'}"><i class="fa fa-file-excel-o"></i>导出筛选结果 CSV</button>
+          </c:if>
+          <c:if test="${not empty people.email or not empty people.filter or not empty people.job or not empty people.batch}">
+            <c:url var="resetPeople" value="${taskPath}"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${cc.campaignId}"/><c:param name="memberPage" value="1"/><c:forEach var="key" items="${['listPage','listSize','listQ','listStatus','listFromDate','listToDate','fromRuns','runPage','runQ','runShop']}"><c:if test="${not empty param[key]}"><c:param name="${key}" value="${param[key]}"/></c:if></c:forEach></c:url>
+            <a class="action-button" href="<c:out value='${resetPeople}'/>#recipients">全部客户</a>
+          </c:if>
+        </div>
+      </form>
+      <div class="async-result-region" aria-live="polite">
+      <c:choose>
+        <c:when test="${not peopleQueried}">
+          <div class="empty-state compact"><i class="fa fa-list-alt"></i><strong>尚未加载执行明细</strong><span>点击查询查看全部客户，也可以先设置筛选条件。</span></div>
+        </c:when>
+        <c:when test="${empty people.rows}">
+          <div class="empty-state compact"><i class="fa fa-search"></i><strong>当前筛选条件下没有收件记录。</strong></div>
+        </c:when>
+        <c:otherwise>
+      <div class="rp-scroll"><table class="rp-people" aria-label="收件客户明细">
+        <thead><tr><th>客户 / 时间线</th><th>发送状态</th><th>送达时间</th><th>首次打开 / 点击</th><th>提交 / 执行时间</th><th>任务 / 外部批次</th></tr></thead>
+        <tbody><c:forEach items="${people.rows}" var="row">
+          <tr><td><c:choose><c:when test="${not empty row.customerId}">
+            <c:url var="personLink" value="/campaigns/detail/customer"><c:param name="shop" value="${cc.shop}"/><c:param name="customerId" value="${row.customerId}"/></c:url>
+            <a href="<c:out value='${personLink}'/>" data-customer-detail-url="<c:out value='${personLink}'/>"
+               data-customer-name="<c:out value='${row.email}'/>"><c:out value="${row.email}"/></a>
+            <small><c:out value="${row.name}"/> · ${row.source eq 'IMPORTED' ? '导入客户' : 'Shopify'}</small>
+          </c:when><c:otherwise><span class="rp-note">无可用客户信息</span></c:otherwise></c:choose></td>
+          <td><c:choose><c:when test="${row.delivered}"><strong class="rp-ok">已送达</strong></c:when>
+          <c:when test="${row.state eq 'DUPLICATE'}">重复提交</c:when><c:when test="${row.state eq 'INVALID'}">无效</c:when>
+          <c:otherwise><c:out value="${labels[row.state]}" default="${row.state}"/></c:otherwise></c:choose>
+          <small><c:out value="${causes[row.reason]}" default="${row.reason}"/> <c:out value="${row.provider}"/></small></td>
+          <td data-cst><c:out value="${row.deliveryTime}" default="—"/></td>
+          <td><span data-cst><c:out value="${row.opened}" default="—"/></span><small data-cst><c:out value="${row.clicked}" default="—"/></small></td>
+          <td><span data-cst><c:out value="${row.received}"/></span><small data-cst><c:out value="${row.started}" default="—"/></small></td>
+          <td class="rp-code"><c:out value="${row.job}" default="—"/><small><c:out value="${row.batch}"/> · 第 <c:out value="${row.line}"/> 行</small></td></tr>
+        </c:forEach></tbody></table></div>
+      <div class="rp-row rp-table-nav-row"><small>第 <c:out value="${people.page}"/> 页 · 每页 20 条</small>
+      <nav class="rp-table-nav" aria-label="收件客户明细分页"><c:forEach items="${['prev','next']}" var="dir">
+        <c:if test="${dir eq 'prev' ? people.page gt 1 : people.more}">
+          <c:url var="peopleLink" value="${taskPath}"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${cc.campaignId}"/><c:forEach var="key" items="${['listPage','listSize','listQ','listStatus','listFromDate','listToDate','fromRuns','runPage','runQ','runShop']}"><c:if test="${not empty param[key]}"><c:param name="${key}" value="${param[key]}"/></c:if></c:forEach>
+          <c:param name="memberPage" value="${people.page + (dir eq 'prev' ? -1 : 1)}"/><c:if test="${not empty people.job}"><c:param name="jobId" value="${people.job}"/></c:if><c:if test="${not empty people.batch}"><c:param name="externalBatchId" value="${people.batch}"/></c:if><c:if test="${not empty people.email}"><c:param name="memberEmail" value="${people.email}"/></c:if><c:if test="${not empty people.filter}"><c:param name="memberState" value="${people.filter}"/></c:if></c:url>
+          <a href="<c:out value='${peopleLink}'/>#recipients">${dir eq 'prev' ? '上一页' : '下一页'}</a>
+        </c:if>
+      </c:forEach></nav></div>
+        </c:otherwise>
+      </c:choose>
+      </div>
+    </section>
+  </c:if>
+  <c:if test="${not empty cc.selected}"><c:set var="j" value="${cc.selected}"/>
+  <section class="rp-card" id="job"><div class="rp-row"><h2>任务详情 · <c:out value="${j.unit}"/></h2><span class="rp-id"><c:out value="${j.jobId}"/></span></div>
+  <p class="rp-id">预占编号 <c:out value="${j.reservation}" default="待核对"/>　代次 <c:out value="${j.generation}"/></p>
+  <div class="rp-metrics"><div><span>预占总量</span><b class=""><c:out value="${j.target}" default="—"/></b></div>
+<div><span>仍占用</span><b class=""><c:out value="${j.held}" default="—"/></b></div>
+<div><span>已提交</span><b class=""><c:out value="${j.submitted}" default="—"/></b></div>
+<div><span>已确认</span><b class=""><c:out value="${j.confirmed}" default="—"/></b></div>
+<div><span>已核销</span><b class=""><c:out value="${j.consumed}" default="—"/></b></div>
+<div><span>已释放</span><b class=""><c:out value="${j.released}" default="—"/></b></div></div>
+  <p class="rp-note">回执范围 · <c:out value="${j.provider}"/>　创建于 <span data-cst><c:out value="${j.createdAt}"/></span>　计入截止 <span data-cst><c:out value="${j.receiptUntil}" default="尚未确定"/></span></p>
+  <p class="rp-note"><c:out value="${j.receipts}"/></p>
+
+  <c:if test="${not empty j.history}"><h2 class="rp-split">最近重提审核</h2><c:forEach var="audit" items="${j.history}">
+  <div class="rp-row rp-split"><span>第 <c:out value="${audit.revision}"/> 版 · <c:out value="${labels[audit.status]}" default="${audit.status}"/>　请求 <c:out value="${audit.attempts}"/> 次</span>
+  <small><span data-cst><c:out value="${audit.time}"/></span></small></div></c:forEach></c:if></section></c:if>
+  <c:if test="${not empty cc.focusJob or not empty cc.externalBatchId}">
+  <section class="rp-card" id="trace"><div class="rp-row"><h2>原始提交追溯</h2><small>按受理顺序 · 每页 20 行</small></div>
+  <div class="rp-scroll"><table aria-label="原始提交追溯"><thead><tr><th>外部批次</th><th>原始行号</th><th>任务编号</th><th>投递批次</th><th>处理状态</th></tr></thead>
+  <tbody><c:forEach items="${cc.trace}" var="m"><tr><td><c:out value="${m.batch}"/></td><td><c:out value="${m.line}"/></td>
+  <td><c:out value="${m.jobId}" default="—"/></td><td><c:out value="${m.deliveryBatch}" default="—"/></td>
+  <td><c:out value="${labels[m.state]}" default="${m.state}"/></td></tr></c:forEach></tbody></table></div>
+  <c:if test="${empty cc.trace}"><p class="rp-note">没有可显示的受理记录。</p></c:if>
+  <c:if test="${not empty cc.afterMember}"><c:url var="traceUrl" value="${taskPath}"><c:param name="shop" value="${cc.shop}"/><c:param name="campaignId" value="${cc.campaignId}"/><c:param name="jobId" value="${cc.focusJob}"/><c:param name="externalBatchId" value="${cc.externalBatchId}"/><c:param name="readVersion" value="${cc.readVersion}"/><c:param name="afterMember" value="${cc.afterMember}"/><c:param name="listPage" value="${param.listPage}"/><c:param name="listSize" value="${param.listSize}"/><c:param name="listQ" value="${param.listQ}"/><c:param name="listStatus" value="${param.listStatus}"/><c:param name="listFromDate" value="${param.listFromDate}"/><c:param name="listToDate" value="${param.listToDate}"/><c:param name="fromRuns" value="${param.fromRuns}"/><c:param name="runPage" value="${param.runPage}"/><c:param name="runQ" value="${param.runQ}"/><c:param name="runShop" value="${param.runShop}"/></c:url>
+  <a href="<c:out value='${traceUrl}'/>#trace">下一页受理记录 →</a></c:if></section></c:if>
+</div>
+<c:if test="${peopleQueried and not empty people.rows}">
+  <dialog class="campaign-customer-dialog" data-customer-detail-dialog aria-label="客户详情">
+    <header class="campaign-customer-dialog-heading">
+      <h2 data-customer-detail-title>客户详情</h2>
+      <button class="icon-button dialog-close-button" type="button" data-customer-detail-close aria-label="关闭客户详情"><span aria-hidden="true">×</span></button>
+    </header>
+    <div class="campaign-customer-dialog-body" data-customer-detail-body></div>
+  </dialog>
+  <dialog class="template-preview-dialog customer-email-preview-dialog" data-customer-preview-dialog aria-label="营销邮件预览">
+    <header class="template-preview-heading">
+      <h2>营销邮件预览</h2>
+      <button class="icon-button dialog-close-button" type="button" data-customer-preview-close aria-label="关闭邮件预览"><span aria-hidden="true">×</span></button>
+    </header>
+    <div class="template-preview-body">
+      <iframe id="campaign-customer-email-preview-frame" title="该客户收到的营销邮件" sandbox src="about:blank" data-customer-preview-frame></iframe>
+    </div>
+  </dialog>
+  <script src="${ctx}/shopify/js/customer-timeline.js?v=20261105-shanghai1" defer></script>
+  <script src="${ctx}/shopify/js/customer-detail-dialog.js?v=20260927-p136" defer></script>
+</c:if>
+</div>
+<script src="${ctx}/shopify/js/continuous-panel.js?v=20261220-task-detail" defer></script>

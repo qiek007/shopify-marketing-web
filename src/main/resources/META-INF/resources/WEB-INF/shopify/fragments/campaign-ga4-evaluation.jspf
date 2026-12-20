@@ -1,0 +1,44 @@
+<%@ page pageEncoding="UTF-8" %>
+<section id="ga4-campaign-evaluation" class="content-section ga4-campaign-evaluation">
+    <details class="ga4-campaign-evaluation-details">
+    <summary class="section-heading ga4-campaign-evaluation-heading">
+        <div>
+            <h2>GA4 活动级购买评估</h2>
+            <p>${empty campaignDetail.utmEnabled ? '查看此活动保存的 UTM 参数' : (campaignDetail.utmEnabled eq false ? '此活动发送时不附加 UTM 参数' : '按当前活动配置的 UTM 参数和活动 ID 汇总')}</p>
+        </div>
+        <span class="ga4-campaign-evaluation-summary-status">
+            <span class="status-pill neutral" data-campaign-utm-status>${empty campaignDetail.utmEnabled ? 'UTM 状态未返回' : (campaignDetail.utmEnabled eq false ? 'UTM 已关闭' : 'UTM 已启用')}</span>
+            <span class="status-pill neutral"><c:out value="${campaignDetail.ga4Evaluation.statusDisplayName}" default="暂未返回"/></span>
+            <i class="fa fa-chevron-down ga4-campaign-evaluation-toggle" aria-hidden="true"></i>
+        </span>
+    </summary>
+    <div class="ga4-campaign-evaluation-body">
+    <div class="ga4-utm-parameters" aria-label="当前活动 UTM 配置">
+        <div><span>UTM 来源</span><code><c:out value="${campaignDetail.utmSource}" default="—"/></code></div>
+        <div><span>UTM 媒介</span><code><c:out value="${campaignDetail.utmMedium}" default="—"/></code></div>
+        <div><span>UTM 活动</span><code><c:out value="${campaignDetail.utmCampaign}" default="—"/></code></div>
+        <div><span>UTM 内容</span><code><c:out value="${campaignDetail.utmContentDisplayName}" default="—"/></code></div>
+    </div>
+    <c:choose>
+        <c:when test="${campaignDetail.ga4Evaluation.showMetrics}">
+            <c:if test="${not empty campaignDetail.ga4Evaluation.healthMessage}">
+                <p class="form-hint"><c:out value="${campaignDetail.ga4Evaluation.healthMessage}"/></p>
+            </c:if>
+            <div class="campaign-kpi-grid ga4-campaign-kpis">
+                <article><span>GA4 购买次数</span><strong><c:out value="${campaignDetail.ga4Evaluation.purchaseCountDisplay}"/></strong><small>活动级评估</small></article>
+                <article><span>GA4 购买收入</span><strong><c:out value="${campaignDetail.ga4Evaluation.purchaseRevenueDisplay}"/> <c:out value="${campaignDetail.ga4Evaluation.currency}"/></strong><small>GA4 报告口径</small></article>
+                <article><span>最后同步</span><strong class="ga4-sync-time"><time data-browser-time="<c:out value='${campaignDetail.ga4Evaluation.lastSyncedAt}'/>" datetime="<c:out value='${campaignDetail.ga4Evaluation.lastSyncedAt}'/>"><c:out value="${campaignDetail.ga4Evaluation.lastSyncedAt}"/></time></strong><small><c:out value="${campaignDetail.ga4Evaluation.reportingAttributionModel}"/></small></article>
+            </div>
+        </c:when>
+        <c:otherwise>
+            <div class="empty-state compact">
+                <i class="fa fa-line-chart"></i>
+                <strong><c:out value="${campaignDetail.ga4Evaluation.statusDisplayName}" default="暂未返回"/></strong>
+                <span><c:out value="${campaignDetail.ga4Evaluation.statusMessage}" default="暂未收到此活动的 GA4 评估结果，请稍后刷新。"/></span>
+            </div>
+        </c:otherwise>
+    </c:choose>
+    <p class="form-hint">该指标独立于 Shopify 订单归因；订单、付款和退款仍以 Shopify 数据为准。</p>
+    </div>
+    </details>
+</section>

@@ -1,5 +1,6 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ page language="java" pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
+<c:if test="${not empty runs}"><jsp:forward page="continuous-detail.jsp"/></c:if>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -38,12 +39,28 @@
     </style>
         <section class="page-heading">
             <div><p class="eyebrow">营销活动</p></div>
+            <c:if test="${canViewCampaigns and not empty selectedShop}">
+                <c:url var="runListLink" value="/campaigns"><c:param name="shop" value="${selectedShop}"/><c:param name="view" value="continuous"/></c:url>
+                <a class="action-button" href="<c:out value='${runListLink}'/>">持续发送记录 →</a>
+            </c:if>
         </section>
         <c:if test="${not empty successMessage}"><div class="flash-message success"><i class="fa fa-check-circle"></i><c:out value="${successMessage}"/></div></c:if>
         <c:if test="${not empty errorMessage}"><div class="flash-message danger"><i class="fa fa-exclamation-circle"></i><c:out value="${errorMessage}"/></div></c:if>
 
         <section class="content-section">
-            <div class="section-heading"><div><h2>活动列表</h2><p>草稿和待审批活动可以继续编辑；发送后的活动保留不可变执行记录</p></div><div class="section-heading-actions"><span class="section-count">共 <c:out value="${campaignPage.total}"/> 个</span><c:if test="${not empty selectedShop and canManageCampaigns}"><a class="primary-button compact" href="${ctx}/campaigns/editor?shop=${selectedShop}"><i class="fa fa-plus"></i>创建活动</a></c:if></div></div>
+            <div class="section-heading">
+                <div><h2>活动列表</h2><p>草稿和待审批活动可以继续编辑；发送后的活动保留不可变执行记录</p></div>
+                <div class="section-heading-actions">
+                    <span class="section-count">共 <c:out value="${campaignPage.total}"/> 个</span>
+                    <c:if test="${not empty selectedShop and canManageCampaigns}">
+                        <a class="primary-button compact" href="${ctx}/campaigns/editor?shop=${selectedShop}"><i class="fa fa-plus"></i>创建活动</a>
+                        <c:if test="${continuousTestReady and continuousTestEnabled}">
+                            <c:url var="continuousCreate" value="/campaigns/continuous-editor"><c:param name="shop" value="${selectedShop}"/></c:url>
+                            <a class="primary-button compact" href="<c:out value='${continuousCreate}'/>"><i class="fa fa-plus"></i>创建持续发送</a>
+                        </c:if>
+                    </c:if>
+                </div>
+            </div>
             <c:if test="${not empty selectedShop}">
                 <form class="workspace-form list-filter-form campaign-list-filter" method="get" action="${ctx}/campaigns">
                     <input type="hidden" name="shop" value="${selectedShop}">
@@ -61,7 +78,7 @@
                 <c:when test="${empty campaigns}"><div class="empty-state"><i class="fa fa-paper-plane-o"></i><strong>还没有营销活动</strong><span>先创建邮件模板和客户分群，再建立活动。</span></div></c:when>
                 <c:otherwise>
                     <c:set var="snapshotBuilding" value="false"/>
-                    <div class="table-wrap campaign-list-table-wrap"><table class="status-table"><thead><tr><th>活动</th><th>状态</th><th>模板</th><th>冻结受众</th><th>发送通道</th><th class="campaign-time-column">执行时间</th><th class="campaign-time-column">有效截止时间</th><th class="campaign-time-column">更新时间</th><th>操作</th></tr></thead><tbody>
+                    <div class="table-wrap campaign-list-table-wrap"><table class="status-table"><thead><tr><th>活动</th><th>状态</th><th>模板</th><th>冻结受众</th><th>发送通道</th><th class="campaign-time-column">执行时间</th><th class="campaign-time-column" title="持续发送按所有任务中最晚的热数据归档时间显示">热数据保留至</th><th class="campaign-time-column">更新时间</th><th>操作</th></tr></thead><tbody>
 <c:forEach items="${campaigns}" var="campaign">
                     <c:url var="campaignDetailUrl" value="/campaigns/detail">
                         <c:param name="shop" value="${campaign.shopDomain}"/>
@@ -74,9 +91,13 @@
                         <c:param name="listToDate" value="${campaignToDate}"/>
                     </c:url>
                     <tr>
-                        <td><a class="table-primary-link" href="<c:out value='${campaignDetailUrl}'/>"><strong><c:out value="${campaign.name}"/></strong></a></td>
+                        <c:set var="runLabel" value="${continuousLabels[campaign.campaignId]}"/>
+                        <td><a class="table-primary-link" href="<c:out value='${campaignDetailUrl}'/>"><strong><c:out value="${empty runLabel.displayName ? campaign.name : runLabel.displayName}"/></strong></a>
+
+                            <c:if test="${not empty runLabel}"><br><small style="color:#12674f">持续发送 · <c:out value="${runLabel.externalRun}"/> / <c:out value="${runLabel.variant}"/></small></c:if>
+                        </td>
                         <td>
-                            <span class="status-pill campaign-status" data-campaign-status="<c:out value='${empty campaign.displayStatus ? campaign.status : campaign.displayStatus}'/>"><c:out value="${campaign.statusDisplayName}"/></span>
+                            <span class="status-pill campaign-status" data-campaign-status="<c:out value='${empty campaign.displayStatus ? campaign.status : campaign.displayStatus}'/>"><c:out value="${runLabel.state eq 'OPEN' ? '接收中' : (runLabel.state eq 'DRAINING' ? '处理中' : campaign.statusDisplayName)}"/></span>
                             <c:if test="${campaign.archiveAuditMismatch}">
                                 <span class="status-pill campaign-archive-audit-warning" tabindex="0" title="<c:out value='${campaign.archiveAuditNote}'/>">核验有差异</span>
                             </c:if>
@@ -91,15 +112,15 @@
                             <c:otherwise><strong><c:out value="${campaign.audienceCount}"/></strong></c:otherwise>
                         </c:choose></td>
                         <td><c:out value="${providerAliases[campaign.provider]}"/></td>
-                        <td class="campaign-time-column"><c:choose><c:when test="${not empty campaign.startedAt}"><time data-browser-time="<c:out value='${campaign.startedAt}'/>" data-browser-time-format="date-time" datetime="<c:out value='${campaign.startedAt}'/>"><c:out value="${campaign.startedAt}"/></time></c:when><c:otherwise><span class="cell-note">未执行</span></c:otherwise></c:choose></td>
-                        <td class="campaign-time-column"><c:choose><c:when test="${not empty campaign.validUntil}"><time data-browser-time="<c:out value='${campaign.validUntil}'/>" data-browser-time-format="date-time" datetime="<c:out value='${campaign.validUntil}'/>"><c:out value="${campaign.validUntil}"/></time></c:when><c:otherwise><span class="cell-note">执行后确定</span></c:otherwise></c:choose></td>
+                        <td class="campaign-time-column"><c:choose><c:when test="${not empty runLabel}"><c:choose><c:when test="${not empty runLabel.firstJobLocal}"><c:out value="${runLabel.firstJobLocal}"/></c:when><c:when test="${runLabel.state eq 'CLOSED' or runLabel.state eq 'CANCELLED'}">未发送</c:when><c:otherwise>等待首个任务</c:otherwise></c:choose></c:when><c:when test="${not empty campaign.startedAt}"><time data-browser-time="<c:out value='${campaign.startedAt}'/>" data-browser-time-format="date-time" datetime="<c:out value='${campaign.startedAt}'/>"><c:out value="${campaign.startedAt}"/></time></c:when><c:otherwise><span class="cell-note">未执行</span></c:otherwise></c:choose></td>
+                        <td class="campaign-time-column"><c:choose><c:when test="${not empty runLabel}"><c:out value="${runLabel.lastArchiveLocal}" default="—"/></c:when><c:when test="${not empty campaign.validUntil}"><time data-browser-time="<c:out value='${campaign.validUntil}'/>" data-browser-time-format="date-time" datetime="<c:out value='${campaign.validUntil}'/>"><c:out value="${campaign.validUntil}"/></time></c:when><c:otherwise><span class="cell-note">执行后确定</span></c:otherwise></c:choose></td>
                         <td class="campaign-time-column"><time data-browser-time="<c:out value='${campaign.updatedAt}'/>" datetime="<c:out value='${campaign.updatedAt}'/>"><c:out value="${campaign.updatedAt}"/></time></td>
                         <td><div class="table-actions">
                             <a class="action-button" href="<c:out value='${campaignDetailUrl}'/>"><i class="fa fa-eye"></i>${campaign.status eq 'PENDING_APPROVAL' ? '查看并审批' : '查看明细'}</a>
                             <c:if test="${canManageCampaigns and (campaign.status eq 'DRAFT' or campaign.status eq 'PENDING_APPROVAL')}"><a class="action-button" href="${ctx}/campaigns/editor?shop=${campaign.shopDomain}&amp;campaignId=${campaign.campaignId}"><i class="fa fa-pencil"></i>编辑</a></c:if>
                             <c:if test="${canManageCampaigns and campaign.status eq 'DRAFT'}"><form method="post" action="${ctx}/campaigns/action"><input type="hidden" name="shop" value="${campaign.shopDomain}"><input type="hidden" name="campaignId" value="${campaign.campaignId}"><input type="hidden" name="action" value="SUBMIT"><button class="action-button" type="submit"><i class="fa fa-check"></i>提交审批</button></form></c:if>
                             <c:if test="${canManageCampaigns and campaignWithdrawPermissions[campaign.campaignId]}"><form method="post" action="${ctx}/campaigns/action" data-merchant-action-form data-confirm-message="撤回后返回草稿并清除冻结受众，发送前需重新审批" data-pending-label="撤回中…"><input type="hidden" name="shop" value="${campaign.shopDomain}"><input type="hidden" name="campaignId" value="${campaign.campaignId}"><input type="hidden" name="action" value="WITHDRAW"><button class="action-button" type="submit"><i class="fa fa-undo"></i>撤回审批</button></form></c:if>
-                            <c:if test="${canManageCampaigns}"><form method="post" action="${ctx}/campaigns/action" data-merchant-action-form data-pending-label="复制中…"><input type="hidden" name="shop" value="${campaign.shopDomain}"><input type="hidden" name="campaignId" value="${campaign.campaignId}"><input type="hidden" name="action" value="COPY"><button class="action-button" type="submit"><i class="fa fa-copy"></i>复制活动</button></form></c:if>
+                            <c:if test="${canManageCampaigns and empty runLabel}"><form method="post" action="${ctx}/campaigns/action" data-merchant-action-form data-pending-label="复制中…"><input type="hidden" name="shop" value="${campaign.shopDomain}"><input type="hidden" name="campaignId" value="${campaign.campaignId}"><input type="hidden" name="action" value="COPY"><button class="action-button" type="submit"><i class="fa fa-copy"></i>复制活动</button></form></c:if>
                         </div></td>
                     </tr></c:forEach>
                     </tbody></table></div>

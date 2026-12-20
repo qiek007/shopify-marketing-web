@@ -16,6 +16,10 @@ spring:
       max-request-size: 66MB
 
 shopify:
+  # 商户端默认显示持续发送入口，实际授权及投递由营销中心校验。
+  continuous:
+    live:
+      enabled: true
   web:
     theme: ${SHOPIFY_WEB_THEME:classic}
     dev-resource-root: ${SHOPIFY_WEB_DEV_RESOURCE_ROOT:}

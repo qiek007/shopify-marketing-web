@@ -49,6 +49,29 @@ class CampaignDraftAudienceJspRenderingTest {
                 req.setAttribute("templates",List.of(Map.of("templateId","template-1","name","邮件模板")));
                 req.setAttribute("segments",List.of(Map.of("segmentId","seg-a","name","分群 A","ruleSummary","规则 A"),
                         Map.of("segmentId","seg-b","name","分群 B","ruleSummary","规则 B")));
+                if (req.getParameter("continuous") != null) {
+                    String theme=req.getParameter("theme");
+                    req.setAttribute("uiTheme",theme.equals("shopify-theme2")?"theme2":"classic");
+                    req.setAttribute("uiAssetBase","/"+theme);
+                    req.setAttribute("activeMenu","campaigns");
+                    req.setAttribute("currentPath","campaigns");
+                    req.setAttribute("canViewCampaigns",true);
+                    req.setAttribute("canViewCustomers",!"viewer".equals(req.getParameter("role")));
+                    req.setAttribute("accessibleShops",List.of(Map.of("shopDomain","store.example","displayName","测试店铺")));
+                    req.setAttribute("campaignBase",theme.equals("mobile")?"/mobile/campaigns":"/campaigns");
+                    var batch = new HashMap<String,Object>();
+                    batch.put("segments",List.of(Map.of("id","seg-a","name","分群 A","ruleSummary","规则 A"),
+                            Map.of("id","seg-b","name","分群 B")));
+                    batch.put("tags",List.of("VIP","Blocked"));
+                    if ("append".equals(req.getParameter("continuous"))) {
+                        batch.put("current",Map.of("campaignId","c1","name","正在发送","runId","r1"));
+                    } else {
+                        batch.put("applications",List.of(Map.of("name","应用","id","app")));
+                    }
+                    req.setAttribute("editor",batch);
+                    req.getRequestDispatcher("/WEB-INF/shared/continuous-editor.jsp").forward(req,res);
+                    return;
+                }
                 req.getRequestDispatcher("/WEB-INF/"+req.getParameter("theme")+"/campaign-editor.jsp").forward(req,res);
             }
         });
@@ -57,7 +80,42 @@ class CampaignDraftAudienceJspRenderingTest {
             tomcat.start();
             String base = "http://127.0.0.1:"+tomcat.getConnector().getLocalPort()+"/web/fixture?theme=";
             var client = HttpClient.newHttpClient();
+            for (String theme:List.of("shopify","shopify-theme2","mobile")) {
+                for (String mode:List.of("create","append")) {
+                    var page=render(client,base+theme+"&status=DRAFT&continuous="+mode);
+                    if (theme.equals("mobile")) {
+                        assertThat(page.select(".mobile-header")).hasSize(1);
+                        assertThat(page.select(".nav-item")).isEmpty();
+                    } else {
+                        assertThat(page.select(".shop-switcher option[selected]").val()).isEqualTo("store.example");
+                        assertThat(page.select(".nav-item.active").attr("href")).isEqualTo("/web/campaigns?shop=store.example");
+                    }
+                    assertThat(page.select(".campaign-audience-tags details.customer-tag-select")).hasSize(4);
+                    assertThat(page.select("[name=segmentTagRelation][checked]").val()).isEqualTo("AND");
+                    assertThat(page.select("[name=includeTagMode][checked]").val()).isEqualTo("ANY");
+                    assertThat(page.select("[name=segmentIds]").eachAttr("value")).containsExactly("seg-a","seg-b");
+                    assertThat(page.select("[name=excludeTags]").eachAttr("value")).containsExactly("VIP","Blocked");
+                    assertThat(page.select("#editor [name=allCustomersConfirmed], #editor [name=confirmNotSubscribed]")).hasSize(2);
+                    assertThat(page.select("#review[hidden], #send[type=button]:not([disabled]):not([hidden])")).hasSize(2);
+                    assertThat(page.select("#confirmed, #sendHint, [name=confirmed]")).isEmpty();
+                    assertThat(page.text()).doesNotContain("勾选发送确认", "确认发送真实营销邮件");
+                    assertThat(page.select("#review [data-draft-preview-rows]")).hasSize(1);
+                    assertThat(page.select("#review [name=repeatIntervalHours]").val()).isEqualTo("0");
+                    assertThat(page.select("#campaign-discount-picker, #campaign-product-picker, #campaign-selected-products"))
+                            .hasSize(mode.equals("create")?3:0);
+                    assertThat(page.select("#content")).hasSize(mode.equals("create")?1:0);
+                    assertThat(page.select("#campaign-utm-panel")).hasSize(mode.equals("create")?1:0);
+                    if(mode.equals("create")){
+                        assertThat(page.select("[name=utmEnabled][checked]").val()).isEqualTo("true");
+                        assertThat(page.select("[name=utmSource]").val()).isEqualTo("auw");
+                        assertThat(page.select("[name=utmMedium]").val()).isEqualTo("email");
+                        assertThat(page.select("[name=utmCampaign],[name=utmContent]")).hasSize(2);
+                    }
+                }
+            }
             for (String theme:List.of("shopify","shopify-theme2")) {
+                var restricted=render(client,base+theme+"&status=DRAFT&continuous=create&role=viewer");
+                assertThat(restricted.select("[data-draft-audience-preview]")).isEmpty();
                 var draft = render(client,base+theme+"&status=DRAFT&access=yes");
                 assertThat(draft.select(".campaign-editor-top-actions [data-draft-dispatch]").eachText())
                         .as(theme).containsExactly("发送", "定时发送");

@@ -778,10 +778,15 @@ public class MerchantConsoleController {
         return body("campaigns.template-options", params, session, null);
     }
 
+    @org.springframework.beans.factory.annotation.Value("${shopify.continuous.live.enabled:false}")
+    private boolean liveTests;
+
     @GetMapping("/campaigns")
     public String campaigns(@RequestParam MultiValueMap<String, String> params,
                             HttpSession session, Model model, RedirectAttributes redirect) {
-        return view("campaigns.page", params, session, model, redirect);
+        String page=view("campaigns.page", params, session, model, redirect);
+        if(liveTests)model.addAttribute("continuousTestEnabled",true);
+        return page;
     }
 
     @PostMapping("/campaigns")

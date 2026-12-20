@@ -36,6 +36,26 @@ import static org.mockito.Mockito.verify;
 
 class MerchantConsoleControllerTest {
     @Test
+    void campaignCustomerDialogUsesCustomerSummaryForBothProfileTypes() {
+        String shop="demo.myshopify.com";
+        for(String customerId:java.util.List.of("100","imp_test")){
+            var params=new LinkedMultiValueMap<String,String>();
+            params.add("shop",shop);
+            params.add("customerId",customerId);
+            var detail=new JSONObject(Map.of("customer",new JSONObject(Map.of("sourceId",customerId)),
+                    "canEditCustomerTags",true));
+            when(client.exchange(eq("customers.summary"),any(),eq(shop),any(),eq(null)))
+                    .thenReturn(MerchantWebProtocol.json(detail));
+            var model=new ExtendedModelMap();
+            assertThat(controller.campaignCustomer(params,session(),model))
+                    .isEqualTo("shopify/fragments/campaign-customer-detail");
+            assertThat(model.get("customerDetail")).isEqualTo(detail);
+            verify(client).exchange(eq("customers.summary"),any(),eq(shop),
+                    org.mockito.ArgumentMatchers.argThat((JSONObject p)->customerId.equals(p.getString("customerId"))),eq(null));
+        }
+    }
+
+    @Test
     void exportsAllSuppressionCursorPagesUsingTheSameFilters() throws Exception {
         String shop = "demo.myshopify.com";
         var cursors = new java.util.ArrayList<Long>();

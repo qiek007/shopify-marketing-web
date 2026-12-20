@@ -706,6 +706,8 @@ class ThemeResourceParityTest {
         for (String theme : Set.of("shopify", "shopify-theme2")) {
             Path root = ROOT.resolve("WEB-INF").resolve(theme);
             String campaign = Files.readString(root.resolve("campaign-detail.jsp"));
+            assertThat(campaign).contains("fragments/campaign-ga4-evaluation.jspf");
+            campaign += Files.readString(root.resolve("fragments/campaign-ga4-evaluation.jspf"));
             String automations = Files.readString(root.resolve("automations.jsp"));
             String campaignEditor = Files.readString(root.resolve("campaign-editor.jsp"));
 
@@ -769,6 +771,8 @@ class ThemeResourceParityTest {
     void classicCampaignDetailKeepsGa4EvaluationCollapsedByDefault() throws Exception {
         Path root = ROOT.resolve("WEB-INF/shopify");
         String campaign = Files.readString(root.resolve("campaign-detail.jsp"));
+        assertThat(campaign).contains("fragments/campaign-ga4-evaluation.jspf");
+        campaign += Files.readString(root.resolve("fragments/campaign-ga4-evaluation.jspf"));
         String styles = Files.readString(ROOT.resolve("shopify/css/dashboard.css"));
 
         assertThat(campaign).contains(
@@ -803,6 +807,8 @@ class ThemeResourceParityTest {
         for (String theme : Set.of("shopify", "shopify-theme2")) {
             Path themeRoot = ROOT.resolve("WEB-INF").resolve(theme);
             String page = Files.readString(themeRoot.resolve("campaign-editor.jsp"));
+            assertThat(page).contains("/WEB-INF/shared/campaign-product-compose.jspf");
+            page += Files.readString(Path.of("src/main/resources/META-INF/resources/WEB-INF/shared/campaign-product-compose.jspf"));
             String styles = Files.readString(ROOT.resolve(theme).resolve("css/dashboard.css"));
             String pickerStyles = Files.readString(ROOT.resolve("shopify/css/campaign-search-picker.css"));
 

@@ -1,0 +1,35 @@
+<%@ page pageEncoding="UTF-8" %>
+<style>
+.cr-list{max-width:1350px;margin:auto;color:#182f41;font:14px/1.65 "Microsoft YaHei UI","PingFang SC",sans-serif;overflow-wrap:anywhere}
+.cr-list .cr-row,.cr-list form{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.cr-list form{justify-content:flex-start;margin:16px 0}.cr-list input,.cr-list button{font:inherit;border:1px solid #b9cbd5;border-radius:5px;background:#fff;padding:6px 12px;min-width:0;max-width:100%;box-sizing:border-box}.cr-list button{color:#fff;background:#096c54;cursor:pointer}
+.cr-list h1{font-size:23px;margin:8px 0}.cr-list h2{font-size:16px;margin:0;font-weight:600}.cr-list a{color:#076a58;font-weight:600}
+.cr-list article{padding:18px;margin:12px 0;background:#fff;border-radius:8px;border:1px solid #dae4ea}.cr-list .cr-variant{border-top:1px solid #e4ebf0;margin-top:12px;padding-top:10px}
+.cr-list small{font-size:13px;color:#567082}.cr-list .cr-badge{color:#07664a;background:#e6f5ee;padding:3px 9px;border-radius:5px}
+</style>
+<script src="${ctx}/shopify/js/continuous-panel.js?v=20261219-1" defer></script>
+<c:set var="stateNames" value="${{'CLOSED':'已关单','OPEN':'接收中','RESERVED':'等待首批','PAUSED':'已暂停','DRAINING':'处理中','CANCELLED':'已取消','COMPLETED':'已完成','ACTIVE':'运行中','BLOCKED':'待核对'}}"/>
+<div class="cr-list"><a href="<c:out value='${backUrl}'/>">← 返回<c:out value="${backTitle}"/></a>
+<h1>持续发送记录</h1>
+<c:choose><c:when test="${empty runs}">暂时无法读取运行记录，请稍后重试。</c:when><c:otherwise>
+<form method="get" action="${pageContext.request.contextPath}${runPath}">
+<input type="hidden" name="shop" value="<c:out value='${runs.shop}'/>"><input type="hidden" name="view" value="continuous">
+<input name="q" maxlength="64" size="32" placeholder="外部营销任务编号或运行编号" aria-label="外部营销任务编号或运行编号" value="<c:out value='${runs.search}'/>">
+<button type="submit">查询</button></form>
+<c:if test="${empty runs.rows}">当前范围暂无持续发送记录。</c:if>
+<c:forEach items="${runs.rows}" var="r"><article>
+<div class="cr-row"><h2><c:choose><c:when test="${r.externalCampaign.startsWith('auto_')}">持续发送 · </c:when><c:otherwise><c:out value="${r.externalCampaign}"/> · </c:otherwise></c:choose><c:out value="${r.externalRun}"/></h2>
+<span class="cr-badge"><c:out value="${stateNames[r.state]}" default="${r.state}"/> · 受理 <c:out value="${r.received}"/> 人</span></div>
+<small><c:out value="${r.shop}"/>　<span data-cst><c:out value="${r.createdAt}"/></span>　<c:out value="${r.id}"/></small>
+<c:forEach items="${r.variants}" var="item">
+<c:url var="path" value="${taskPath}"><c:param name="shop" value="${r.shop}"/><c:param name="campaignId" value="${item.campaignId}"/>
+<c:param name="fromRuns" value="1"/><c:param name="runPage" value="${runs.page}"/><c:param name="runQ" value="${runs.search}"/>
+<c:param name="runShop" value="${runs.shop}"/></c:url>
+<div class="cr-row cr-variant"><a href="<c:out value='${path}'/>"><c:out value="${item.variant}"/> · <c:out value="${item.template}"/> →</a>
+<span><c:out value="${stateNames[item.state]}" default="${item.state}"/>　<c:out value="${item.jobs}"/> 个任务</span></div>
+</c:forEach></article></c:forEach>
+<nav class="cr-row"><span>第 <c:out value="${runs.page}"/> 页</span><c:forEach items="prev,next" var="direction">
+<c:if test="${direction eq 'prev' ? runs.page gt 1 : runs.more}"><c:url var="listPath" value="${runPath}"><c:param name="shop" value="${runs.shop}"/>
+<c:param name="q" value="${runs.search}"/><c:param name="view" value="continuous"/><c:param name="page" value="${runs.page + (direction eq 'prev' ? -1 : 1)}"/></c:url>
+<a href="<c:out value='${listPath}'/>">${direction eq 'prev' ? '上一页' : '下一页'}</a></c:if></c:forEach></nav>
+</c:otherwise></c:choose></div>

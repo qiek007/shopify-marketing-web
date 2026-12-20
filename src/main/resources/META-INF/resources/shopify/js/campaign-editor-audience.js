@@ -94,14 +94,16 @@
         if (event.key === 'Escape') closeAll();
     });
 
-    var preview = root.querySelector('[data-draft-audience-preview]');
-    if (!preview) return;
     var form = root.closest('form');
+    var preview = root.querySelector('[data-draft-audience-preview]')
+        || form?.querySelector('[data-continuous-preview] [data-draft-audience-preview]');
+    if (!preview) return;
     var status = preview.querySelector('[data-draft-preview-status]');
     var result = preview.querySelector('[data-draft-preview-result]');
     var rows = preview.querySelector('[data-draft-preview-rows]');
     var start = root.querySelector('[data-draft-preview-open]');
-    if (!start) return;
+    var continuous = !start && preview.closest('[data-continuous-preview]');
+    if (!start && !continuous) return;
     var previous = preview.querySelector('[data-draft-preview-prev]');
     var next = preview.querySelector('[data-draft-preview-next]');
     var pageLabel = preview.querySelector('[data-draft-preview-page]');
@@ -122,7 +124,7 @@
     function clearSession() {
         if (session) session.controller.abort();
         session = null;
-        start.disabled = false;
+        if (start) start.disabled = false;
         rows.replaceChildren();
         result.hidden = true;
         countStatus.hidden = true;
@@ -193,7 +195,7 @@
     }
 
     function syncNavigation(current) {
-        start.disabled = current.pagePending;
+        if (start) start.disabled = current.pagePending;
         previous.disabled = current.pagePending || current.page <= 1;
         next.disabled = current.pagePending || current.page === 0 || current.page >= current.cursors.length;
     }
@@ -206,7 +208,7 @@
         renderRows(data.customers);
         pageLabel.textContent = '第 ' + current.page + ' 页';
         showStatus(data.customers.length ? '' : '没有符合当前条件且具备发送资格的客户。');
-        if (firstResponse && data.customers.length) loadCount(current);
+        if (!continuous && firstResponse && data.customers.length) loadCount(current);
     }
 
     async function loadPage(current, requestedPage) {
@@ -271,7 +273,16 @@
         if (audienceNames.includes(event.target.name)) invalidate();
     });
     form.querySelector('[name="repeatIntervalHours"]')?.addEventListener('input', invalidate);
-    start.addEventListener('click', startPreview);
+    if (continuous) {
+        // The continuous batch preview already includes the count and validates the message.
+        form.addEventListener('continuous-preview', startPreview);
+        form.addEventListener('continuous-reset', function () {
+            clearSession();
+            preview.hidden = true;
+        });
+    } else {
+        start.addEventListener('click', startPreview);
+    }
     previous.addEventListener('click', function () { if (session) loadPage(session, session.page - 1); });
     next.addEventListener('click', function () { if (session?.page) loadPage(session, session.page + 1); });
     retryCount.addEventListener('click', function () { if (session) loadCount(session); });

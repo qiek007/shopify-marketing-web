@@ -1,0 +1,199 @@
+<%@ page pageEncoding="UTF-8" %>
+<div class="campaign-product-compose">
+    <div class="campaign-product-picker"><label for="campaign-product">关联商品（最多 12 个）</label>
+        <div class="campaign-search-picker" id="campaign-product-picker">
+            <select id="campaign-product" aria-label="选择关联商品"><option value="">选择商品后加入</option></select>
+            <button class="campaign-picker-trigger" type="button" data-picker-trigger hidden aria-label="选择关联商品" aria-haspopup="listbox" aria-expanded="false" aria-controls="campaign-product-options"><span data-picker-label>选择商品后加入</span><i class="fa fa-angle-down" aria-hidden="true"></i></button>
+            <div class="campaign-picker-panel" data-picker-panel hidden>
+                <input class="campaign-picker-search" id="campaign-product-search" type="search" data-picker-search placeholder="搜索当前店铺商品" aria-label="搜索当前店铺商品" autocomplete="off">
+                <div class="campaign-picker-options" id="campaign-product-options" data-picker-options role="listbox" aria-label="商品列表"></div>
+                <span class="campaign-picker-status" data-picker-status role="status" hidden></span></div></div><div id="campaign-product-inputs"><c:forEach items="${editorCampaign.productSourceIds}" var="productSourceId"><input type="hidden" name="productSourceIds" value="<c:out value='${productSourceId}'/>"></c:forEach></div></div>
+    <div class="campaign-discount-field"><label for="campaign-discount">优惠券</label>
+        <div class="campaign-search-picker" id="campaign-discount-picker">
+            <select id="campaign-discount" name="discountSourceId" aria-label="选择优惠券"><option value="">不使用优惠券</option></select>
+            <button class="campaign-picker-trigger" type="button" data-picker-trigger hidden aria-label="选择优惠券" aria-haspopup="listbox" aria-expanded="false" aria-controls="campaign-discount-options"><span data-picker-label>不使用优惠券</span><i class="fa fa-angle-down" aria-hidden="true"></i></button>
+            <div class="campaign-picker-panel" data-picker-panel hidden>
+                <input class="campaign-picker-search" id="campaign-discount-search" type="search" data-picker-search placeholder="搜索有效优惠码" aria-label="搜索有效优惠码" autocomplete="off">
+                <div class="campaign-picker-options" id="campaign-discount-options" data-picker-options role="listbox" aria-label="优惠券列表"></div>
+                <span class="campaign-picker-status" data-picker-status role="status" hidden></span></div></div></div>
+    <div class="campaign-selected-products"><div class="selected-products-header"><strong>已选商品</strong><span id="selected-products-count" aria-live="polite">0 / 12</span></div><div id="campaign-selected-products" class="selected-products-list" role="list" aria-live="polite"></div></div>
+</div>
+<script>
+function createCampaignProductPicker(shop, api, onChange) {
+    var MAX_PRODUCTS = 12;
+    var productInputHost = document.getElementById('campaign-product-inputs');
+    var selectedProducts = Array.prototype.map.call(
+        productInputHost.querySelectorAll('input[name="productSourceIds"]'),
+        function (input) { return { sourceId: input.value, title: input.value }; });
+    var productCatalog = Object.create(null);
+    var productPicker = null, discountPicker = null;
+    var productLookupVersion = 0, discountLookupVersion = 0;
+    function populate(select, items, selected, emptyLabel, labelOf) {
+        select.innerHTML = '';
+        var empty = document.createElement('option'); empty.value = ''; empty.textContent = emptyLabel;
+        select.appendChild(empty);
+        var found = false;
+        items.forEach(function (item) {
+            var option = document.createElement('option'); option.value = item.sourceId;
+            option.dataset.code = item.code || '';
+            option.textContent = labelOf(item); option.selected = item.sourceId === selected;
+            if (option.selected) found = true;
+            select.appendChild(option);
+        });
+        if (selected && !found) {
+            var retained = document.createElement('option'); retained.value = selected; retained.setAttribute('data-picker-retained', 'true');
+            retained.textContent = '当前已选 · ' + selected; retained.selected = true; select.appendChild(retained);
+        }
+    }
+    function syncProductInputs() {
+        productInputHost.innerHTML = '';
+        selectedProducts.forEach(function (product) {
+            var input = document.createElement('input');
+            input.type = 'hidden'; input.name = 'productSourceIds'; input.value = product.sourceId;
+            productInputHost.appendChild(input);
+        });
+    }
+    function moveProduct(index, offset) {
+        var target = index + offset;
+        if (target < 0 || target >= selectedProducts.length) return;
+        var item = selectedProducts[index];
+        selectedProducts[index] = selectedProducts[target]; selectedProducts[target] = item;
+        renderSelectedProducts();
+        if (onChange) onChange();
+    }
+    function renderSelectedProducts() {
+        var host = document.getElementById('campaign-selected-products');
+        document.getElementById('selected-products-count').textContent = selectedProducts.length + ' / ' + MAX_PRODUCTS;
+        host.innerHTML = '';
+        if (!selectedProducts.length) {
+            host.innerHTML = '<div class="selected-products-empty">未关联商品，将使用模板默认商品或不显示商品。</div>';
+            syncProductInputs(); return;
+        }
+        selectedProducts.forEach(function (product, index) {
+            var row = document.createElement('div'); row.className = 'campaign-selected-product';
+            row.setAttribute('role', 'listitem');
+            var sequence = document.createElement('span'); sequence.className = 'selected-product-sequence';
+            sequence.textContent = String(index + 1).padStart(2, '0');
+            var details = document.createElement('div'); details.className = 'selected-product-details';
+            var title = document.createElement('strong'); title.textContent = product.title || product.sourceId;
+            title.title = title.textContent;
+            details.appendChild(title);
+            var catalogItem = productCatalog[product.sourceId];
+            if (catalogItem && catalogItem.price != null) {
+                var price = document.createElement('small');
+                price.textContent = catalogItem.price + ' ' + (catalogItem.currency || '');
+                details.appendChild(price);
+            }
+            var actions = document.createElement('div'); actions.className = 'selected-product-actions';
+            [['fa-arrow-up', -1, '上移'], ['fa-arrow-down', 1, '下移']].forEach(function (definition) {
+                var button = document.createElement('button'); button.type = 'button'; button.title = definition[2];
+                button.setAttribute('aria-label', definition[2] + '商品 ' + (index + 1));
+                button.innerHTML = '<i class="fa ' + definition[0] + '"></i>';
+                button.disabled = (definition[1] < 0 && index === 0)
+                    || (definition[1] > 0 && index === selectedProducts.length - 1);
+                button.addEventListener('click', function () { moveProduct(index, definition[1]); });
+                actions.appendChild(button);
+            });
+            var remove = document.createElement('button'); remove.type = 'button'; remove.title = '移除';
+            remove.setAttribute('aria-label', '移除商品 ' + (index + 1));
+            remove.innerHTML = '<i class="fa fa-times"></i>';
+            remove.addEventListener('click', function () {
+                selectedProducts.splice(index, 1); if (onChange) onChange(); renderSelectedProducts(); loadProducts('');
+            });
+            actions.appendChild(remove);
+            row.appendChild(sequence); row.appendChild(details); row.appendChild(actions); host.appendChild(row);
+        });
+        syncProductInputs();
+    }
+    function addProduct(product) {
+        if (!product || !product.sourceId) return;
+        if (selectedProducts.some(function (item) { return item.sourceId === product.sourceId; })) return;
+        if (selectedProducts.length >= MAX_PRODUCTS) {
+            alert('每个活动最多关联 ' + MAX_PRODUCTS + ' 个商品'); return;
+        }
+        if (onChange) onChange();
+        selectedProducts.push({ sourceId: product.sourceId, title: product.title || product.sourceId });
+        renderSelectedProducts(); loadProducts('');
+    }
+    function loadProducts(query) {
+        var lookupVersion = ++productLookupVersion;
+        return api('/templates/products', { shop: shop, q: query || '' }).then(function (items) {
+            if (lookupVersion !== productLookupVersion) return;
+            items.forEach(function (item) { productCatalog[item.sourceId] = item; });
+            selectedProducts.forEach(function (product) {
+                if (productCatalog[product.sourceId]) product.title = productCatalog[product.sourceId].title;
+            });
+            renderSelectedProducts();
+            var select = document.getElementById('campaign-product');
+            select.innerHTML = '<option value="">选择商品后加入</option>';
+            items.filter(function (item) {
+                return !selectedProducts.some(function (selected) { return selected.sourceId === item.sourceId; });
+            }).forEach(function (item) {
+                var option = document.createElement('option'); option.value = item.sourceId;
+                option.textContent = item.title + (item.price ? ' · ' + item.price + ' ' + (item.currency || '') : '');
+                select.appendChild(option);
+            });
+            if (productPicker) productPicker.refresh();
+        });
+    }
+    function loadDiscounts(query, selected) {
+        var lookupVersion = ++discountLookupVersion;
+        var discountSelect = document.getElementById('campaign-discount');
+        var oldOption = Array.prototype.find.call(discountSelect.options, function (option) { return option.value === selected; });
+        var oldLabel = oldOption && oldOption.textContent;
+        return api('/templates/discounts', { shop: shop, q: query || '' }).then(function (items) {
+            if (lookupVersion !== discountLookupVersion) return;
+            populate(document.getElementById('campaign-discount'), items, selected,
+                '不使用优惠券', function (item) {
+                    var label = item.title === item.code ? item.code : item.title + ' · ' + item.code;
+                    return item.summary ? label + ' · ' + item.summary : label;
+                });
+            if (selected && oldLabel && !items.some(function (item) { return item.sourceId === selected; })) {
+                var retained = Array.prototype.find.call(discountSelect.options, function (option) { return option.value === selected; });
+                if (retained) {
+                    retained.textContent = oldLabel;
+                    retained.dataset.code = oldOption.dataset.code;
+                }
+            }
+            if (discountPicker) discountPicker.refresh();
+        });
+    }
+    document.getElementById('campaign-product').addEventListener('change', function (event) {
+        var product = productCatalog[event.target.value];
+        if (product) addProduct(product);
+        event.target.value = '';
+    });
+    productPicker = window.CampaignSearchPicker.create(document.getElementById('campaign-product-picker'), document.getElementById('campaign-product'), {
+        placeholder: '选择商品后加入', includeEmpty: false, load: loadProducts, invalidate: function () { productLookupVersion++; }
+    });
+    discountPicker = window.CampaignSearchPicker.create(document.getElementById('campaign-discount-picker'), document.getElementById('campaign-discount'), {
+        placeholder: '不使用优惠券', includeEmpty: true, load: function (query) { return loadDiscounts(query, document.getElementById('campaign-discount').value); },
+        invalidate: function () { discountLookupVersion++; }
+    });
+    renderSelectedProducts();
+    return {
+        setProducts: function (options, reset, limit) {
+            MAX_PRODUCTS = limit || 12;
+            if (reset) selectedProducts = [];
+            if (!selectedProducts.length && options.productSourceId) {
+                selectedProducts.push({ sourceId: options.productSourceId, title: options.productSourceId });
+            }
+            renderSelectedProducts();
+            return loadProducts('');
+        },
+        loadDiscounts: function (selected) { return loadDiscounts('', selected); },
+        reset: function () {
+            productLookupVersion++;
+            discountLookupVersion++;
+            selectedProducts = [];
+            renderSelectedProducts();
+            ['product','discount'].forEach(function (type) {
+                document.getElementById('campaign-' + type + '-search').value = '';
+                document.getElementById('campaign-' + type).replaceChildren();
+            });
+            productPicker.refresh();
+            discountPicker.refresh();
+        }
+    };
+}
+</script>

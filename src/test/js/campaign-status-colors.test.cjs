@@ -30,7 +30,7 @@ function luminance(hex) {
     });
     test(`${module}/${theme}: status text and scheduled send time remain intact`, () => {
       assert.ok(source.includes('class="status-pill campaign-status" data-campaign-status="<c:out value=\'${empty campaign.displayStatus ? campaign.status : campaign.displayStatus}\'/>"'));
-      assert.ok(source.includes('<c:out value="${campaign.statusDisplayName}"/>'));
+      assert.ok(source.includes("runLabel.state eq 'OPEN' ? '接收中' : (runLabel.state eq 'DRAINING' ? '处理中' : campaign.statusDisplayName)"));
       assert.ok(source.includes("campaign.status eq 'SCHEDULED' and not empty campaign.scheduledAt"));
       assert.ok(source.includes('定时发送：'));
       assert.ok(!source.includes('class="status-pill neutral"><c:out value="${campaign.statusDisplayName}"/>'));

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const script = fs.readFileSync(path.join(__dirname,
     '../../main/resources/META-INF/resources/shopify/js/campaign-editor-audience.js'), 'utf8');
 
-function fixture({includeTags = ['VIP'], excludeTags = [], excludeSegmentIds = ['seg-excluded']} = {}) {
+function fixture({continuous = false, includeTags = ['VIP'], excludeTags = [], excludeSegmentIds = ['seg-excluded']} = {}) {
     const element = () => ({
         children: [], dataset: {}, hidden: true, disabled: false, textContent: '',
         addEventListener(type, handler) { this[type] = handler; },
@@ -40,18 +40,26 @@ function fixture({includeTags = ['VIP'], excludeTags = [], excludeSegmentIds = [
             if (selector.startsWith('input[name="segmentIds"]')) {
                 return includeTags.length || (selector.includes('excludeTags') && excludeTags.length) ? {} : null;
             }
+            if (continuous && selector.startsWith('[data-draft-')) return null;
             return ({'.checkbox-row': confirmation, '[name="allCustomersConfirmed"]': checkbox,
                 '[data-draft-audience-preview]': preview, '[data-draft-preview-open]': start})[selector];
         },
         querySelectorAll: selector => selector === '[name="excludeSegmentIds"]:checked' ? excludeSegmentIds : [],
         closest: () => form,
     };
-    form.querySelector = () => null;
+    form.querySelector = selector => continuous && selector.startsWith('[data-continuous-preview]') ? preview : null;
+    preview.closest = () => continuous ? {} : null;
     const document = {querySelector: selector => selector === '.campaign-audience-tags' ? root : null,
         addEventListener() {}, createElement: element};
     class FormData {
         *[Symbol.iterator]() {
             yield ['shop', 'test.example'];
+            if (continuous) {
+                yield ['repeatIntervalHours', '0'];
+                yield ['audienceRuleVersion', '2'];
+                yield ['variable.campaignMessage', 'copy'];
+                yield ['csrf', 'ticket'];
+            }
             for (const tag of includeTags) yield ['includeTags', tag];
             for (const tag of excludeTags) yield ['excludeTags', tag];
             for (const id of excludeSegmentIds) yield ['excludeSegmentIds', id];
@@ -151,4 +159,133 @@ test('count failure keeps rows, permits a retry, and filter changes abort stale 
     assert.equal(f.result.hidden, true);
     assert.equal(f.count.hidden, true);
     assert.match(f.status.textContent, /条件已修改/);
+});
+
+test('continuous preview pages use the batch rules, skip a second count and discard stale rows', async () => {
+    const f = fixture({continuous: true});
+    f.form['continuous-preview']();
+    const request = f.requests[0];
+    assert.equal(request.body.get('repeatIntervalHours'), '0');
+    assert.equal(request.body.get('audienceRuleVersion'), '2');
+    assert.equal(request.body.get('includeTags'), 'VIP');
+    assert.equal(request.body.get('excludeSegmentIds'), 'seg-excluded');
+    assert.equal(request.body.has('variable.campaignMessage'), false);
+    assert.equal(request.body.has('csrf'), false);
+    request.respond({customers: [customer('first')], nextCursor: 'cursor2'});
+    await flush();
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.rows.children.length, 1);
+    f.next.click();
+    assert.equal(f.requests[1].body.get('cursor'), 'cursor2');
+    f.form['continuous-reset']();
+    assert.equal(f.requests[1].signal.aborted, true);
+    f.requests[1].respond({customers: [customer('late')], nextCursor: ''});
+    await flush();
+    assert.equal(f.rows.children.length, 0);
+    assert.equal(f.result.hidden, true);
+});
+
+function batchEditor(respond, utm = {}) {
+    const jsp = fs.readFileSync(path.resolve(__dirname, '../../..',
+        'src/main/resources/META-INF/resources/WEB-INF/shared/continuous-editor.jsp'), 'utf8');
+    const source = jsp.split('<script>').pop().split('</script>')[0];
+    const events = [], requests = [], redirects = [];
+    const controls = Object.fromEntries(['editor', 'review', 'count', 'message', 'preview', 'send']
+        .map(id => [id, {
+            id, hidden: id === 'review', disabled: false,
+            addEventListener(type, callback) { this[type] = callback; },
+            dispatchEvent(event) { events.push(event.type); }, scrollIntoView() {},
+        }]));
+    const {editor} = controls;
+    editor.action = 'https://store.example/campaigns/continuous-editor';
+    editor.reportValidity = () => true;
+    const fetch = async (url, options) => {
+        requests.push({url, body: options.body});
+        if (respond) return respond(url);
+        const result = url.endsWith('/submit') ? {campaignId: 'new-campaign'}
+            : {count: 7, previewProof: 'proof-' + requests.length};
+        return {ok: true, json: async () => result};
+    };
+    class FormData extends URLSearchParams {
+        constructor() { super({shop:'store.example', segmentTagRelation:'OR', includeTagMode:'ALL', includeTags:'VIP', ...utm}); }
+    }
+    const location = {assign(url) { redirects.push(url); }};
+    vm.runInNewContext(source, {document:{getElementById: id => controls[id]}, FormData, URLSearchParams, URL, location, Event, fetch});
+    return {...controls, events, requests, redirects};
+}
+
+test('continuous editor: custom UTM is never silently dropped when the center is older', async () => {
+    const defaults = {utmEnabled:'true',utmSource:'auw',utmMedium:'email',utmCampaign:'',utmContent:''};
+    for (const changes of [{utmEnabled:'false'}, {utmSource:'custom'}, {utmMedium:'custom'},
+            {utmCampaign:'launch'}, {utmContent:'hero'}]) {
+        const editor=batchEditor(undefined, {...defaults, ...changes});
+        await editor.send.onclick();
+        assert.equal(editor.requests.length, 1);
+        assert.match(editor.message.textContent, /UTM.*未提交/);
+    }
+    const legacy=batchEditor(undefined, defaults);
+    await legacy.send.onclick();
+    assert.equal(legacy.requests.length, 2);
+    const accepted=batchEditor(url => ({ok:true,json:async()=>url.endsWith('/preview')
+        ? {utmApplied:true,previewProof:'p'} : {campaignId:'cmp'}}), {...defaults,utmCampaign:'summer'});
+    await accepted.send.onclick();
+    assert.equal(accepted.requests[1].body.get('utmCampaign'),'summer');
+});
+
+test('continuous editor: one click verifies and submits once without opening a preview', async () => {
+    const {send, requests, events, redirects} = batchEditor();
+    assert.equal(send.disabled, false);
+    const pending = send.onclick();
+    assert.equal(send.disabled, true);
+    await send.onclick();
+    await pending;
+    assert.equal(requests.length, 2);
+    assert.ok(requests[0].url.endsWith('/preview'));
+    assert.equal(requests[0].body.has('confirmed'), false);
+    assert.equal(requests[0].body.get('relation'), 'OR');
+    assert.equal(requests[0].body.get('tagMode'), 'ALL');
+    assert.ok(requests[1].url.endsWith('/submit'));
+    assert.equal(requests[1].body.get('previewProof'), 'proof-1');
+    assert.equal(requests[1].body.get('confirmed'), 'yes');
+    assert.equal(events.includes('continuous-preview'), false);
+    assert.deepEqual(redirects, ['https://store.example/campaigns/detail?shop=store.example&campaignId=new-campaign']);
+});
+
+test('continuous editor: manual preview does not send and its proof is reused until edits', async () => {
+    for (const edit of [false, true]) {
+        const {editor, send, review, events, requests} = batchEditor();
+        editor.onsubmit({preventDefault() {}});
+        await flush();
+        assert.equal(requests.length, 1);
+        assert.equal(events.includes('continuous-preview'), true);
+        assert.equal(review.hidden, false);
+        if (edit) editor.input({target:{name:'includeTags'}});
+        assert.equal(review.hidden, edit);
+        assert.equal(send.disabled, false);
+        await send.onclick();
+        assert.equal(requests.length, edit ? 3 : 2);
+        assert.equal(requests.at(-1).body.get('previewProof'), edit ? 'proof-2' : 'proof-1');
+    }
+});
+
+test('continuous editor: invalid input, rejected validation or changes in flight never submit', async () => {
+    const invalid = batchEditor();
+    invalid.editor.reportValidity = () => false;
+    await invalid.send.onclick();
+    assert.equal(invalid.requests.length, 0);
+    const rejected = batchEditor(() => ({ok:false,json:async()=>({message:'校验失败'})}));
+    await rejected.send.onclick();
+    assert.equal(rejected.requests.length, 1);
+    assert.equal(rejected.message.textContent, '校验失败');
+    assert.equal(rejected.send.disabled, false);
+    let finish;
+    const changed = batchEditor(() => new Promise(resolve => {finish=resolve;}));
+    const pending = changed.send.onclick();
+    await flush();
+    changed.editor.input({target:{name:'includeTags'}});
+    finish({ok:true,json:async()=>({previewProof:'stale'})});
+    await pending;
+    assert.equal(changed.requests.length, 1);
+    assert.equal(changed.send.disabled, false);
+    assert.match(changed.message.textContent, /本次未提交/);
 });

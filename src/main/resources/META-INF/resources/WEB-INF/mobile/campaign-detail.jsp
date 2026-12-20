@@ -1,6 +1,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%@ page language="java" pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
+<c:if test="${not empty continuousCampaign}"><jsp:forward page="continuous-detail.jsp"/></c:if>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <c:set var="mobilePage" value="campaigns"/>
 <c:url var="detailUrl" value="/mobile/campaigns/detail"><c:param name="shop" value="${campaignDetail.shopDomain}"/><c:param name="campaignId" value="${campaignDetail.campaignId}"/><c:param name="listPage" value="${empty param.listPage ? 1 : param.listPage}"/><c:param name="listSize" value="${empty param.listSize ? 10 : param.listSize}"/><c:param name="listQ" value="${param.listQ}"/><c:param name="listStatus" value="${param.listStatus}"/><c:param name="listFromDate" value="${param.listFromDate}"/><c:param name="listToDate" value="${param.listToDate}"/></c:url>
