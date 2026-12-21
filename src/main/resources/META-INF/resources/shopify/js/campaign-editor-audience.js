@@ -104,6 +104,8 @@
     var start = root.querySelector('[data-draft-preview-open]');
     var continuous = !start && preview.closest('[data-continuous-preview]');
     if (!start && !continuous) return;
+    var dialog = start && preview.closest('[data-draft-preview-dialog]');
+    var reload = preview.querySelector('[data-draft-preview-reload]');
     var previous = preview.querySelector('[data-draft-preview-prev]');
     var next = preview.querySelector('[data-draft-preview-next]');
     var pageLabel = preview.querySelector('[data-draft-preview-page]');
@@ -129,6 +131,7 @@
         result.hidden = true;
         countStatus.hidden = true;
         retryCount.hidden = true;
+        if (reload) reload.hidden = true;
     }
 
     function invalidate() {
@@ -166,7 +169,14 @@
             headers: {'Accept': 'application/json'}, cache: 'no-store'
         });
         var data = await response.json().catch(function () { return {}; });
-        if (!response.ok) throw Error(data.message || '暂时无法预览受众，请稍后重试。');
+        if (!response.ok) {
+            if (response.status === 429) throw Error('客户预览繁忙，请稍后重试。');
+            var message = data.message;
+            if (!message || /nested exception|Exception:|^\d{3} [A-Z_]+/.test(message)) {
+                message = '暂时无法预览受众，请稍后重试。';
+            }
+            throw Error(message);
+        }
         return data;
     }
 
@@ -187,7 +197,9 @@
                 : '符合条件的客户：' + data.total.toLocaleString() + ' 人';
         } catch (error) {
             if (current !== session) return;
-            countStatus.textContent = '暂无法统计总人数。';
+            countStatus.textContent = error.message === '客户预览繁忙，请稍后重试。'
+                ? error.message : '暂无法统计总人数。';
+            retryCount.textContent = '重试总数';
             retryCount.hidden = false;
         } finally {
             current.countPending = false;
@@ -206,9 +218,17 @@
         current.cursors.length = requestedPage;
         if (data.nextCursor) current.cursors.push(data.nextCursor);
         renderRows(data.customers);
+        var scroll = preview.querySelector('.draft-preview-scroll');
+        if (scroll) scroll.scrollTop = 0;
         pageLabel.textContent = '第 ' + current.page + ' 页';
         showStatus(data.customers.length ? '' : '没有符合当前条件且具备发送资格的客户。');
-        if (!continuous && firstResponse && data.customers.length) loadCount(current);
+        if (!continuous && firstResponse) {
+            countStatus.hidden = false;
+            countStatus.textContent = data.nextCursor ? '当前合格客户：尚未计算'
+                : '符合条件的客户：' + data.customers.length + ' 人';
+            retryCount.textContent = '计算总人数';
+            retryCount.hidden = !data.nextCursor;
+        }
     }
 
     async function loadPage(current, requestedPage) {
@@ -223,6 +243,8 @@
             return;
         }
         current.pagePending = true;
+        current.requestedPage = requestedPage;
+        if (reload) reload.hidden = true;
         syncNavigation(current);
         showStatus('正在匹配客户…');
         var params = new URLSearchParams(current.query);
@@ -244,7 +266,10 @@
             current.pages.set(cursor, {data: data, expiresAt: Date.now() + PAGE_CACHE_TTL_MS});
             renderPage(current, requestedPage, data);
         } catch (error) {
-            if (current === session) showStatus(error.message || '暂时无法预览受众，请稍后重试。');
+            if (current === session) {
+                showStatus(error.message || '暂时无法预览受众，请稍后重试。');
+                if (reload) reload.hidden = false;
+            }
         } finally {
             current.pagePending = false;
             if (current === session) syncNavigation(current);
@@ -252,6 +277,7 @@
     }
 
     function startPreview() {
+        if (dialog && !dialog.open) dialog.showModal();
         var validationMessage = validateAudience();
         if (validationMessage) {
             clearSession();
@@ -282,7 +308,20 @@
         });
     } else {
         start.addEventListener('click', startPreview);
+        if (dialog) {
+            dialog.addEventListener('click', function (event) {
+                if (event.target === dialog || event.target.closest('[data-draft-preview-close]')) dialog.close();
+            });
+            dialog.addEventListener('close', function () {
+                clearSession();
+                preview.hidden = true;
+                start.focus?.();
+            });
+        }
     }
+    if (reload) reload.addEventListener('click', function () {
+        if (session) loadPage(session, session.requestedPage);
+    });
     previous.addEventListener('click', function () { if (session) loadPage(session, session.page - 1); });
     next.addEventListener('click', function () { if (session?.page) loadPage(session, session.page + 1); });
     retryCount.addEventListener('click', function () { if (session) loadCount(session); });

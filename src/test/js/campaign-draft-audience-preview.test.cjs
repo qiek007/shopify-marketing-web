@@ -15,6 +15,7 @@ function fixture({continuous = false, includeTags = ['VIP'], excludeTags = [], e
         replaceChildren() { this.children = []; },
     });
     const preview = element();
+    const dialog = {...element(), open: false, showModal() { this.open = true; }};
     const start = element();
     const status = element();
     const result = element();
@@ -48,7 +49,7 @@ function fixture({continuous = false, includeTags = ['VIP'], excludeTags = [], e
         closest: () => form,
     };
     form.querySelector = selector => continuous && selector.startsWith('[data-continuous-preview]') ? preview : null;
-    preview.closest = () => continuous ? {} : null;
+    preview.closest = selector => continuous ? {} : selector === '[data-draft-preview-dialog]' ? dialog : null;
     const document = {querySelector: selector => selector === '.campaign-audience-tags' ? root : null,
         addEventListener() {}, createElement: element};
     class FormData {
@@ -73,7 +74,7 @@ function fixture({continuous = false, includeTags = ['VIP'], excludeTags = [], e
     }
     let time = 0;
     vm.runInNewContext(script, {document, FormData, URLSearchParams, AbortController, fetch, Date: {now: () => time}});
-    return {start, status, result, rows, previous, next, page, count, retry, confirmation, checkbox, form, requests,
+    return {start, dialog, status, result, rows, previous, next, page, count, retry, confirmation, checkbox, form, requests,
         advanceTime: milliseconds => { time += milliseconds; }};
 }
 
@@ -92,7 +93,7 @@ test('exclusion-only preview requires explicit whole-store confirmation', () => 
     assert.deepEqual(f.requests[0].body.getAll('excludeSegmentIds'), ['seg-excluded']);
 });
 
-test('first page renders before counting and pages use the cursor independently', async () => {
+test('unsaved preview opens a dialog and only counts on demand while paging independently', async () => {
     const f = fixture({excludeSegmentIds: ['first', 'second']});
     f.start.click();
     f.start.click();
@@ -103,6 +104,12 @@ test('first page renders before counting and pages use the cursor independently'
     await flush();
     assert.equal(f.rows.children[0].children[0].textContent, '第一页');
     assert.equal(f.result.hidden, false);
+    assert.equal(f.dialog.open, true);
+    assert.equal(f.requests.length, 1);
+    assert.match(f.count.textContent, /尚未计算/);
+    assert.equal(f.retry.textContent, '计算总人数');
+    f.retry.click();
+    f.retry.click();
     assert.match(f.count.textContent, /正在统计/);
     assert.equal(f.requests[1].body.get('countOnly'), 'true');
     f.next.click();
@@ -131,19 +138,36 @@ test('visited-page reuse expires shortly after loading', async () => {
     f.requests[0].respond({customers: [customer('第一页')], nextCursor: 'cursor-2'});
     await flush();
     f.next.click();
-    f.requests[2].respond({customers: [customer('第二页')], nextCursor: null});
+    f.requests[1].respond({customers: [customer('第二页')], nextCursor: null});
     await flush();
     f.advanceTime(30_001);
     f.previous.click();
-    assert.equal(f.requests.length, 4);
-    assert.equal(f.requests[3].body.has('cursor'), false);
+    assert.equal(f.requests.length, 3);
+    assert.equal(f.requests[2].body.has('cursor'), false);
+});
+
+test('single page gives an exact count and closing the dialog discards late responses', async () => {
+    const f = fixture();
+    f.start.click();
+    f.requests[0].respond({customers: [customer('only')], nextCursor: null});
+    await flush();
+    assert.match(f.count.textContent, /1 人/);
+    assert.equal(f.retry.hidden, true);
+    assert.equal(f.requests.length, 1);
+    f.start.click();
+    f.dialog.close();
+    assert.equal(f.requests[1].signal.aborted, true);
+    f.requests[1].respond({customers: [customer('late')]});
+    await flush();
+    assert.equal(f.rows.children.length, 0);
 });
 
 test('count failure keeps rows, permits a retry, and filter changes abort stale responses', async () => {
     const f = fixture();
     f.start.click();
-    f.requests[0].respond({customers: [customer('已加载')], nextCursor: null});
+    f.requests[0].respond({customers: [customer('已加载')], nextCursor: 'more'});
     await flush();
+    f.retry.click();
     f.requests[1].respond({message: '繁忙'}, false);
     await flush();
     assert.equal(f.result.hidden, false);

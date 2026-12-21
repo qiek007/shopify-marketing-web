@@ -51,7 +51,7 @@
                         <style>.form-grid.campaign-editor-basics { grid-template-columns: minmax(0, 2.55fr) repeat(3, minmax(0, 1.15fr)); } .campaign-editor-basics > label { align-content: start; } .campaign-editor-top-actions { margin-top: 0; } @media (max-width: 1100px) { .form-grid.campaign-editor-basics { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 620px) { .form-grid.campaign-editor-basics { grid-template-columns: 1fr; } } .campaign-content-panel { min-width: 0; margin: 12px 0 0; padding: 10px 12px; border: 1px solid #d6dee6; border-radius: 5px; background: #f8fafb; } .campaign-content-panel > legend { width: auto; margin: 0; padding: 0 4px; border: 0; color: #4e5c69; font-size: 12px; font-weight: 600; }</style>
                         <section class="campaign-audience-tags">
                             <%@ include file="/WEB-INF/shared/campaign-audience-fields.jspf" %>
-                            <c:if test="${canPreviewDraftAudience and editorCampaign.status eq 'DRAFT'}"><%@ include file="/WEB-INF/shared/campaign-draft-audience-preview.jspf" %></c:if></section>
+                            <c:if test="${canPreviewDraftAudience and editorCampaign.status eq 'DRAFT'}"><%@ include file="/WEB-INF/shared/campaign-draft-audience-dialog.jspf" %></c:if></section>
                         <fieldset class="campaign-content-panel"><legend>活动内容</legend>
                         <div class="form-grid two campaign-message-field"><label><span>活动文案</span><input id="campaign-message" maxlength="500" placeholder="填写本次活动的邮件文案"><small class="field-note">模板中插入 {{campaignMessage}} 后显示此内容。</small></label></div>
                         <section class="campaign-personalization">
@@ -114,7 +114,7 @@
         <script src="${ctx}/shopify/js/campaign-search-picker.js?v=20261106-audience1"></script>
     </main>
 </div>
-<script src="${ctx}/shopify/js/campaign-editor-audience.js?v=20261210-audience-exclusions"></script><script src="${ctx}/shopify/js/campaign-audience-search.js?v=20261107-template1"></script>
+<script src="${ctx}/shopify/js/campaign-editor-audience.js?v=20261221-draft-dialog"></script><script src="${ctx}/shopify/js/campaign-audience-search.js?v=20261107-template1"></script>
 <script>
 (function () {
     var campaignEditorForm = document.querySelector('[data-campaign-editor-form]');

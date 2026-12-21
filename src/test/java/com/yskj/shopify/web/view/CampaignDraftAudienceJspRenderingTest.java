@@ -161,7 +161,17 @@ class CampaignDraftAudienceJspRenderingTest {
                 assertThat(previewButton).as(theme).isNotNull();
                 assertThat(previewButton.previousElementSibling().select("input[name=segmentTagRelation]").val()).isEqualTo("OR");
                 assertThat(draft.select("[data-draft-audience-preview][hidden]")).hasSize(1);
-                assertThat(draft.select("[data-draft-preview-count-retry][hidden]").text()).isEqualTo("重试总数");
+                assertThat(draft.select("dialog[data-draft-preview-dialog] [data-draft-preview-result]")).hasSize(1);
+                for (var editor : List.of(draft, render(client,base+theme+"&status=DRAFT&access=yes&role=new"))) {
+                    var dialog = editor.select("dialog[data-draft-preview-dialog]");
+                    assertThat(dialog.select("#draft-audience-heading").text()).as(theme).isEqualTo("预览受众");
+                    assertThat(dialog.select(".draft-dialog-note").text()).as(theme)
+                            .isEqualTo("按当前编辑的条件预览，无需保存。正式批准时会按最新客户数据重新冻结。");
+                    var close = dialog.select("[data-draft-preview-close]");
+                    assertThat(close.attr("aria-label")).as(theme).isEqualTo("关闭客户预览");
+                    assertThat(close.text()).as(theme).isEqualTo("×");
+                }
+                assertThat(draft.select("[data-draft-preview-count-retry][hidden]").text()).isEqualTo("计算总人数");
                 assertThat(draft.select(".draft-preview-table th").eachText()).as(theme)
                         .containsExactly("客户", "邮箱", "订阅状态", "来源");
                 assertThat(draft.select("[data-draft-preview-prev], [data-draft-preview-next]").eachText()).as(theme)

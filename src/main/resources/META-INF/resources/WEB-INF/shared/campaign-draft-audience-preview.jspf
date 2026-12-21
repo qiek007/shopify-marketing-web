@@ -12,9 +12,10 @@
         .draft-preview-nav{justify-content:flex-end;margin-top:9px}
     </style>
     <p class="draft-preview-status" role="status" aria-live="polite" data-draft-preview-status hidden></p>
+    <button type="button" class="action-button" data-draft-preview-reload hidden>重新加载</button>
     <div class="draft-preview-count">
         <p class="draft-preview-status" role="status" aria-live="polite" data-draft-preview-count hidden></p>
-        <button type="button" class="action-button" data-draft-preview-count-retry hidden>重试总数</button>
+        <button type="button" class="action-button" data-draft-preview-count-retry hidden>计算总人数</button>
     </div>
     <div data-draft-preview-result hidden>
         <div class="draft-preview-scroll">
