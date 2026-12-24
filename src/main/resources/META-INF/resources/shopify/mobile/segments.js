@@ -85,7 +85,7 @@
         function count() { return groups.querySelectorAll('.segment-rule-row').length; }
         function rowParts(row) { return [row.querySelector('[name="fields"]'), row.querySelector('[name="operators"]'), row.querySelector('[name="values"]')]; }
         function stateFor(row) { var p = rowParts(row), state = states.get(row); if (!state) { state = createRuleState(p[0].value, p[1].value, p[2].value); states.set(row, state); } return state; }
-        function invalidate() { generation++; if (controller) controller.abort(); result.replaceChildren(); updateRuleControls(groups, addGroup); notice.textContent = '条件已更改，请重新预览。'; }
+        function invalidate() { generation++; pager.reset(); if (controller) controller.abort(); result.replaceChildren(); updateRuleControls(groups, addGroup); notice.textContent = '条件已更改，请重新预览。'; }
         function syncRow(row, restoreMetric, keepValueType) {
             var field = rowParts(row)[0].value;
             if (!controls.supportsField(field) && !/^BEHAVIOR_/.test(field)) {
@@ -140,7 +140,12 @@
         }
         form.addEventListener('input', ruleChanged);
         form.addEventListener('change', ruleChanged);
-        function loadPreview(page) {
+        var pager = window.SegmentPreviewPager.forElement(function (data, signal) {
+            return window.fetch(form.dataset.previewUrl, {method:'POST', body:data, credentials:'same-origin', redirect:'manual', cache:'no-store', signal:signal})
+                .then(function (response) { if (!response.ok || response.type === 'opaqueredirect' || (response.headers.get('content-type') || '').indexOf('text/html') < 0) throw new Error('preview'); return response.text(); })
+                .then(function (html) { if (!isPreviewHtml(html)) throw new Error('preview'); return html; });
+        }, result);
+        function loadPreview(page, fresh) {
             if (!form.reportValidity()) return;
             var current = ++generation; if (controller) controller.abort(); controller = new AbortController();
             var data = new FormData(form); data.set('previewPage', String(page));
@@ -150,12 +155,11 @@
                 data.append('fields', rule.field); data.append('operators', rule.operator); data.append('values', rule.value);
             });
             notice.textContent = '正在预览客户…';
-            window.fetch(form.dataset.previewUrl, {method:'POST', body:data, credentials:'same-origin', redirect:'manual', cache:'no-store', signal:controller.signal})
-                .then(function (response) { if (!response.ok || response.type === 'opaqueredirect' || (response.headers.get('content-type') || '').indexOf('text/html') < 0) throw new Error('preview'); return response.text(); })
-                .then(function (html) { if (current !== generation) return; if (!isPreviewHtml(html)) throw new Error('preview'); result.innerHTML = html; notice.textContent = '预览完成，实际发送前将重新计算受众。'; })
+            pager.load(data, page, fresh, controller.signal)
+                .then(function (shown) { if (!shown || current !== generation) return; notice.textContent = '预览完成，实际发送前将重新计算受众。'; })
                 .catch(function (error) { if (current === generation && error.name !== 'AbortError') { result.replaceChildren(); notice.textContent = '预览失败，请检查规则和登录状态后重试。'; } });
         }
-        preview.addEventListener('click', function () { loadPreview(1); });
+        preview.addEventListener('click', function () { loadPreview(1, true); });
         result.addEventListener('click', function (event) { var button = event.target.closest('[data-segment-preview-page]'); if (button) loadPreview(button.dataset.segmentPreviewPage); });
         form.addEventListener('submit', function (event) {
             if (submitting) { event.preventDefault(); return; }

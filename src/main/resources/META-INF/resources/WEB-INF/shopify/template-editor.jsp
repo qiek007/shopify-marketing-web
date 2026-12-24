@@ -39,12 +39,11 @@
 <%@ include file="fragments/template-preview.jspf" %>
 <script src="${ctx}/shopify/js/template-version-preview.js?v=20261030-visible-frame"></script><script src="${ctx}/shopify/js/template-sync-details.js?v=20261029-versions"></script>
 </main></div>
+<script src="${ctx}/shopify/js/template-images.js?v=20261224-oss"></script>
 <script src="${ctx}/shopify/vendor/grapesjs/grapes.min.js"></script>
 <script>
 (function () {
-    var MAX_EMBEDDED_IMAGE_BYTES = 2 * 1024 * 1024;
     var MAX_TEMPLATE_PAYLOAD_BYTES = 18 * 1024 * 1024;
-    var ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
     var shop = document.querySelector('[name="shop"]').value;
     var contentConfig = JSON.parse(document.getElementById('content-config').value || '{}');
     var initialHtml = document.getElementById('initial-html').value.trim();
@@ -74,32 +73,7 @@
     var editor = grapesjs.init({
         container: '#gjs', height: '700px', width: 'auto', fromElement: false,
         components: initialHtml, storageManager: false, panels: { defaults: [] },
-        assetManager: {
-            upload: false,
-            embedAsBase64: true,
-            uploadFile: function (event) {
-                var files = event.dataTransfer ? event.dataTransfer.files : event.target.files;
-                Array.prototype.forEach.call(files || [], function (file) {
-                    if (ALLOWED_IMAGE_TYPES.indexOf(file.type) < 0) {
-                        alert('图片仅支持 PNG、JPEG、GIF 或 WebP 格式'); return;
-                    }
-                    if (file.size > MAX_EMBEDDED_IMAGE_BYTES) {
-                        alert('单张图片不能超过 2 MiB'); return;
-                    }
-                    var reader = new FileReader();
-                    reader.onload = function (loaded) {
-                        var source = String(loaded.target.result || '');
-                        if (source.indexOf('data:image/') !== 0) {
-                            alert('图片读取失败，请重新选择'); return;
-                        }
-                        editor.AssetManager.add({ src: source, name: file.name });
-                        var selected = editor.getSelected();
-                        if (selected && selected.is('image')) selected.addAttributes({ src: source });
-                    };
-                    reader.readAsDataURL(file);
-                });
-            }
-        },
+        assetManager: window.TemplateImages.assetManager(function () { return editor; }),
         blockManager: { appendTo: '#editor-blocks' },
         styleManager: { appendTo: '#editor-styles', sectors: [
             { name: '尺寸与间距', open: true, buildProps: ['width', 'max-width', 'min-height', 'margin', 'padding'] },
@@ -233,6 +207,10 @@
         if (saveMode !== 'SYNC' && saveMode !== 'LOCAL') saveMode = 'DRAFT';
         form.elements.saveMode.value = saveMode;
         var html = activeEditorMode === 'source' ? sourceEditor.value.trim() : visualHtml();
+        if (window.TemplateImages) {
+            html = window.TemplateImages.prepare(event, html);
+            if (html === null) return;
+        }
         var subject = form.querySelector('[name="subject"]').value || '';
         var preheader = form.querySelector('[name="preheader"]').value || '';
         var text = form.querySelector('[name="text"]').value || '';
@@ -242,7 +220,7 @@
         var templateContent = subject + '\n' + preheader + '\n' + html + '\n' + text;
         if (new Blob([templateContent]).size > MAX_TEMPLATE_PAYLOAD_BYTES) {
             event.preventDefault();
-            alert('模板主题、正文和嵌入图片合计不能超过 18 MiB');
+            alert('模板主题和正文合计不能超过 18 MiB');
             return;
         }
         if (saveMode === 'LOCAL' && !window.confirm('发布当前内容到本店，发送前再同步所选通道。确认发布？')) { event.preventDefault(); return; }

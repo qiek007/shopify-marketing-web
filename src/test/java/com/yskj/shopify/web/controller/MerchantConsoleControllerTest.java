@@ -277,6 +277,24 @@ class MerchantConsoleControllerTest {
             new MerchantConsoleController(client, new RemotePageSupport());
 
     @Test
+    void imageUploadForwardsFileUnderAuthenticatedShopAndRejectsOversize() throws Exception {
+        var file = new MockMultipartFile("file","image.png","image/png",new byte[]{1,2,3});
+        String url = "https://images.example.com/templates/test.png";
+        when(client.exchange(eq("templates.image-upload"),any(),eq("demo.myshopify.com"),any(),any()))
+                .thenReturn(MerchantWebProtocol.json(new JSONObject(Map.of("url",url))));
+        var result = controller.uploadTemplateImage("demo.myshopify.com",file,session());
+        assertThat(result.getBody()).isEqualTo(Map.of("url",url));
+        var payload = org.mockito.ArgumentCaptor.forClass(JSONObject.class);
+        verify(client).exchange(eq("templates.image-upload"),any(),eq("demo.myshopify.com"),any(),payload.capture());
+        assertThat(payload.getValue().getBytes("image")).isEqualTo(file.getBytes());
+        assertThat(payload.getValue().getString("mime")).isEqualTo("image/png");
+        var big = new MockMultipartFile("file","image.png","image/png",new byte[5242881]);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.uploadTemplateImage("demo.myshopify.com",big,session()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        org.mockito.Mockito.verifyNoMoreInteractions(client);
+    }
+
+    @Test
     void fitsMobileCampaignPreviewFromAnUnmodifiedBackendResponse() throws Exception {
         String shop = "demo.myshopify.com";
         String original = "<!doctype html><html><head><meta charset='UTF-8'></head><body>"

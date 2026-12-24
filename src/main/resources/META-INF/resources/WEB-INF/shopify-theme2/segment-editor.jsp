@@ -61,6 +61,7 @@
 </select>
 <script src="${ctx}/shopify/js/segment-behavior-metric.js?v=20261218-suppression"></script>
 <script src="${ctx}/shopify/js/segment-tag-picker.js?v=20261218-campaigns2"></script>
+<script src="${ctx}/shopify/js/segment-preview-pager.js?v=20261223"></script>
 <script src="${ctx}/shopify/js/segment-rule-controls.js?v=20261218-suppression"></script>
 <script>
 (function () {
@@ -134,7 +135,30 @@
     var previewRequest;
     var exportButton = document.querySelector('[data-segment-export]');
     var exportPreviewData;
-    function loadPreview(page) {
+    var pager = window.SegmentPreviewPager.forElement(function (data, signal) {
+        return fetch('${ctx}/segments/preview/results', {
+            method: 'POST', body: data, credentials: 'same-origin', signal: signal, cache: 'no-store', redirect: 'manual',
+            headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (response) {
+            if (!response.ok || (response.headers.get('content-type') || '').indexOf('text/html') < 0) throw new Error('HTTP ' + response.status);
+            return response.text();
+        });
+    }, previewResults);
+    function invalidatePreview() {
+        if (previewRequest) previewRequest.abort();
+        previewRequest = null;
+        exportPreviewData = null;
+        pager.reset();
+        previewResults.replaceChildren();
+        previewPanel.hidden = true;
+        if (exportButton) exportButton.style.display = 'none';
+    }
+    form.addEventListener('input', invalidatePreview);
+    form.addEventListener('change', invalidatePreview);
+    form.addEventListener('click', function (event) {
+        if (event.target.closest('#add-rule,.add-group-rule,.remove-group,.remove-rule')) invalidatePreview();
+    });
+    function loadPreview(page, fresh) {
         if (!form.reportValidity()) return;
         if (previewRequest) previewRequest.abort();
         var request = new AbortController();
@@ -149,15 +173,8 @@
         previewPanel.hidden = false;
         previewLoading.hidden = false;
         previewResults.setAttribute('aria-busy', 'true');
-        fetch('${ctx}/segments/preview/results', {
-            method: 'POST', body: data, credentials: 'same-origin', signal: previewRequest.signal,
-            headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }
-        }).then(function (response) {
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            return response.text();
-        }).then(function (html) {
-            if (previewRequest !== request) return;
-            previewResults.innerHTML = html;
+        pager.load(data, page, fresh, request.signal).then(function (shown) {
+            if (!shown || previewRequest !== request) return;
             exportPreviewData = data;
             if (exportButton) exportButton.style.display = '';
         }).catch(function (error) {
@@ -169,7 +186,7 @@
             previewResults.removeAttribute('aria-busy');
         });
     }
-    previewButton.addEventListener('click', function () { loadPreview(1); });
+    previewButton.addEventListener('click', function () { loadPreview(1, true); });
 
     if (exportButton) exportButton.addEventListener('click', function () {
         if (!exportPreviewData) return;

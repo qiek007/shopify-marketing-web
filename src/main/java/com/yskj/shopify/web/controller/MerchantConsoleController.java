@@ -712,6 +712,19 @@ public class MerchantConsoleController {
         return view(mode!=null&&"DRAFT".equalsIgnoreCase(mode.trim())?"templates.save-draft":"templates.save", params, session, model, redirect);
     }
 
+    @PostMapping(value = "/templates/images", headers = "X-Template-Image=1",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> uploadTemplateImage(@RequestParam String shop, @RequestParam("file") MultipartFile file,
+                                                  HttpSession session) throws java.io.IOException {
+        LoginedUser user = requireUser(session);
+        if (file.isEmpty() || file.getSize() > 5 * 1024 * 1024)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择非空且不超过 5 MiB 的图片");
+        JSONObject payload = new JSONObject();
+        payload.put("mime", file.getContentType());
+        payload.put("image", file.getBytes());
+        return support.applyBody(client.exchange("templates.image-upload", user, shop, new JSONObject(), payload));
+    }
+
     @PostMapping("/templates/draft")
     public String saveTemplateDraft(@RequestParam MultiValueMap<String,String> params,HttpSession session,Model model,RedirectAttributes redirect) {
         var draftParams=new org.springframework.util.LinkedMultiValueMap<String,String>(params);draftParams.set("saveMode","DRAFT");

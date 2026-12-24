@@ -188,6 +188,9 @@
         retryCount.hidden = true;
         var params = new URLSearchParams(current.query);
         params.set('countOnly', 'true');
+        var slowCount = setTimeout(function () {
+            if (current === session) countStatus.textContent = '仍在统计符合条件的客户总数，等待期间可继续翻页。';
+        }, 5000);
         try {
             var data = await request(params, current.controller.signal);
             if (current !== session) return;
@@ -202,6 +205,7 @@
             retryCount.textContent = '重试总数';
             retryCount.hidden = false;
         } finally {
+            clearTimeout(slowCount);
             current.countPending = false;
         }
     }

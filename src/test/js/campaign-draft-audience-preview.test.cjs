@@ -73,9 +73,17 @@ function fixture({continuous = false, includeTags = ['VIP'], excludeTags = [], e
         }));
     }
     let time = 0;
-    vm.runInNewContext(script, {document, FormData, URLSearchParams, AbortController, fetch, Date: {now: () => time}});
+    const timers = new Map();
+    vm.runInNewContext(script, {document, FormData, URLSearchParams, AbortController, fetch, Date: {now: () => time},
+        setTimeout(callback, delay) { timers.set(callback, time + delay); return callback; },
+        clearTimeout(callback) { timers.delete(callback); }});
     return {start, dialog, status, result, rows, previous, next, page, count, retry, confirmation, checkbox, form, requests,
-        advanceTime: milliseconds => { time += milliseconds; }};
+        advanceTime(milliseconds) {
+            time += milliseconds;
+            for (const [callback, due] of timers) {
+                if (due <= time) { timers.delete(callback); callback(); }
+            }
+        }};
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -130,6 +138,29 @@ test('unsaved preview opens a dialog and only counts on demand while paging inde
     f.start.click();
     assert.equal(f.requests.length, 4);
     assert.equal(f.requests[3].body.has('cursor'), false);
+});
+
+test('a slow count explains paging and never replaces a completed count', async () => {
+    const f = fixture();
+    f.start.click();
+    f.requests[0].respond({customers: [customer('已加载')], nextCursor: 'more'});
+    await flush();
+    f.retry.click();
+    f.advanceTime(5000);
+    assert.match(f.count.textContent, /可继续翻页/);
+    assert.equal(f.next.disabled, false);
+    assert.equal(f.requests.length, 2);
+    f.requests[1].respond({total: 90209});
+    await flush();
+    assert.match(f.count.textContent, /90,?209 人/);
+    f.start.click();
+    f.requests[2].respond({customers: [customer('列表')], nextCursor: 'next'});
+    await flush();
+    f.retry.click();
+    f.requests[3].respond({total: 31});
+    await flush();
+    f.advanceTime(5000);
+    assert.match(f.count.textContent, /31 人/);
 });
 
 test('visited-page reuse expires shortly after loading', async () => {
