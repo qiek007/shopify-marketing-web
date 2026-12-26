@@ -258,6 +258,7 @@
         var metadata = root.querySelector('[data-mobile-trend-meta]');
         var help = root.querySelector('[data-mobile-trend-help]');
         var buttons = Array.prototype.slice.call(root.querySelectorAll('[data-mobile-range]'));
+        var sourceForm = win.document.querySelector('form[data-dashboard-source]');
         var data;
         var requestVersion = 0;
         function item(parent, name, value, unavailable) {
@@ -268,6 +269,10 @@
             box.appendChild(label); box.appendChild(number); parent.appendChild(box);
         }
         function paint(range) {
+            if (sourceForm && sourceForm.elements) {
+                sourceForm.elements.trendRange.disabled = range === 1;
+                sourceForm.elements.trendRange.value = String(range);
+            }
             var summary = summarize(data, range);
             if (!summary) return;
             var version = ++requestVersion;
@@ -332,7 +337,8 @@
             metadata.textContent = (data.timeZone ? '统计时区：' + data.timeZone + '。' : '')
                 + '邮件发送为服务商提交数；送达为回执次数，按活动汇总创建日归集。';
             state.hidden = true; content.hidden = false;
-            paint(1);
+            var saved = win.location && new URL(win.location.href).searchParams.get('trendRange');
+            paint(saved === '7' || saved === '30' ? Number(saved) : 1);
         }).catch(function (error) {
             state.textContent = errorMessage(error);
         });

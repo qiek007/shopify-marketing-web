@@ -1,0 +1,21 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="invite" value="${sourceProfile.marketInvitation}"/>
+<c:if test="${not empty invite and not empty customConnectionCsrf}">
+    <section id="market-invitation" class="panel" style="padding:18px 22px;margin:14px 0">
+        <h2 style="font-size:16px;margin:0 0 8px">应用市场接入邀请码</h2>
+        <p><strong><c:out value="${invite.externalDomain}"/></strong>　加入　<c:out value="${sourceProfile.shopDomain}"/></p>
+        <p>请把邀请码交给该网店的安装人员。仅限这家网店使用一次，30 分钟内有效。重新生成后旧码失效。</p>
+        <c:if test="${not empty marketCode and marketCodeTarget eq invite.externalDomain}">
+            <p role="status" style="padding:12px;background:#eaf6ef;overflow-wrap:anywhere">本次邀请码　<code style="user-select:all"><c:out value="${marketCode}"/></code></p>
+        </c:if>
+        <form method="post" action="${pageContext.request.contextPath}/stores/market-invitation">
+            <input type="hidden" name="_connectionCsrf" value="<c:out value='${customConnectionCsrf}'/>">
+            <input type="hidden" name="shop" value="<c:out value='${sourceProfile.shopDomain}'/>">
+            <input type="hidden" name="externalDomain" value="<c:out value='${invite.externalDomain}'/>">
+            <input type="hidden" name="binding" value="<c:out value='${invite.binding}'/>">
+            <input type="hidden" name="expectedVersion" value="<c:out value='${invite.version}'/>">
+            <button class="primary-button action-button" name="action" value="ISSUE" type="submit">生成接入邀请码</button>
+            <button class="secondary-button action-button" name="action" value="REVOKE" type="submit">撤销未用邀请码</button>
+        </form>
+    </section>
+</c:if>

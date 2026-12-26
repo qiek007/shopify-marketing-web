@@ -16,13 +16,94 @@ import com.alibaba.fastjson.JSONObject;import com.yskj.core.annotation.HkInject;
  public JSONObject saveSourceProfile(LoginedUser user,String shop,String sourceType,String connectorKey,long expectedVersion){request(user,shop,null);throw new IllegalStateException("连接配置仅由平台管理端维护");}
  static boolean validPair(String source,String connector){return "SHOPIFY".equals(source)&&"SHOPIFY_NATIVE".equals(connector)||"SHOPLINE".equals(source)&&"SHOPLINE_PENDING".equals(connector)||"CUSTOM".equals(source)&&Set.of("NONE","AUW_V2").contains(connector==null?"":connector);}
  public static JSONObject profileUnavailable(String shop){var v=new JSONObject();v.put("available",false);v.put("shopDomain",shop);v.put("sourceType","UNKNOWN");v.put("sourceLabel","来源待确认");v.put("connectorKey","NONE");v.put("connectorLabel","连接信息暂不可用");v.put("connectorStatus","UNAVAILABLE");v.put("profileVersion",0);v.put("selectionAvailable",false);v.put("canSelect",false);return v;}
+ private static void transferView(JSONObject raw,JSONObject view){
+  if(!(raw.get("storeTransfer") instanceof Map<?,?> item))return;
+  var safe=new JSONObject();
+  for(String field:List.of("state","source","target","platform","id","mode","version","grantVersion","owners",
+          "gift","sourceSide","ready","fresh","stalled","products","customers","orders","matched_customers","duplicate_orders","conflicts")){
+   Object v=item.get(field);
+   if(v instanceof Number || v instanceof Boolean || v instanceof String s && s.length()<=255)safe.put(field,v);
+  }
+  safe.put("mergeEnabled",Boolean.TRUE.equals(item.get("mergeEnabled")));
+  safe.put("full",Boolean.TRUE.equals(item.get("full")));
+  if(safe.getBooleanValue("full"))mergeSummary(item,safe);
+  if(safe.get("state") instanceof String)view.put("storeTransfer",safe);
+ }
+
+ private static void mergeSummary(Map<?,?> input,JSONObject view){
+  if(!(input.get("summary") instanceof Map<?,?> values))throw new IllegalStateException();
+  var summary=new JSONObject();
+  for(String key:List.of("balance","consumed","customers","products","orders","overlap","campaigns","jobs","tags","templates","groups","rules","paused","renamed","rows")){
+   if(!(values.get(key) instanceof Number value) || value.longValue()<0)throw new IllegalStateException();
+   summary.put(key,value.longValue());
+  }
+  view.put("summary",summary);
+ }
+ public JSONObject transfer(LoginedUser user,String shop,String action,Map<String,String> fields){
+  if(!Set.of("APPROVE","DECLINE","MERGE_APPROVE").contains(action))throw new IllegalArgumentException();
+  var p=new JSONObject();p.put("transferAction",action);
+  for(String field:List.of("sourceShop","targetShop","confirmSource","confirmTarget","review","transferId")){
+   String value=fields.get(field);
+   if(value!=null && value.length()<=255)p.put(field,value.trim());
+  }
+  p.put("expectedVersion",Long.parseLong(fields.getOrDefault("expectedVersion","0")));
+  p.put("grantVersion",Long.parseLong(fields.getOrDefault("grantVersion","0")));
+  p.put("acknowledged","yes".equals(fields.get("acknowledged")));
+  var result=remote.saveSourceProfile(request(user,shop,p));
+  if(result!=null && result.get("transferRejected") instanceof String message && message.length()<=160){
+   var error=new JSONObject();error.put("rejected",message);return error;
+  }
+  if(result==null || !action.equals(result.get("result")) || !shop.equals(result.get("source"))
+          || !shop(fields.get("sourceShop")).equals(result.get("source")))throw new IllegalStateException();
+  var safe=new JSONObject();
+  safe.put("source",result.getString("source"));safe.put("target",result.getString("target"));
+  if("CHECK".equals(action)){
+   if(result.getString("review")==null || !result.getString("review").matches("[a-f0-9]{64}"))throw new IllegalStateException();
+   safe.put("review",result.getString("review"));safe.put("gift",result.getLongValue("gift"));
+   safe.put("owners",result.getIntValue("owners"));safe.put("mode",result.getString("mode"));
+  }
+  if("AUTHORIZE".equals(action)){
+   var uri=java.net.URI.create(result.getString("authorizationUrl"));
+   if(!"https".equals(uri.getScheme()) || uri.getUserInfo()!=null || uri.getPort()!=-1 ||
+           !safe.getString("source").equals(uri.getHost()) ||
+           !Set.of("/admin/oauth/authorize","/admin/oauth-web/").contains(uri.getPath()))throw new IllegalArgumentException();
+   safe.put("url",uri.toASCIIString());
+  }
+  return safe;
+ }
+ public String marketInvite(LoginedUser user,String shop,String action,String external,String binding,long version) {
+  if (!java.util.Set.of("ISSUE","REVOKE").contains(action)) throw new IllegalArgumentException();
+  var payload=new JSONObject();
+  payload.put("marketInvitation",action);
+  payload.put("externalDomain",external);
+  payload.put("binding",binding);
+  payload.put("expectedVersion",version);
+  var result=remote.saveSourceProfile(request(user,shop,payload));
+  if(result==null || !action.equals(result.get("result")) || !shop.equals(result.get("shopDomain"))
+          || !external.equals(result.get("externalDomain"))) throw new IllegalStateException();
+  if("REVOKE".equals(action))return "";
+  String code=result.getString("code");
+  if(code==null || !code.matches("[a-f0-9]{32}"))throw new IllegalStateException();
+  return code;
+ }
+ private static void marketInviteView(JSONObject raw,JSONObject view) {
+  if(!(raw.get("marketInvitation") instanceof Map<?,?> data)
+          || !(data.get("platform") instanceof String platform) || !Set.of("SHOPIFY","SHOPLINE").contains(platform)
+          || !(data.get("binding") instanceof String binding) || !binding.matches("primary|[a-f0-9]{32}")
+          || !(data.get("externalDomain") instanceof String external) || !external.matches("[a-z0-9][a-z0-9-]{0,62}[.]my"+platform.toLowerCase(java.util.Locale.ROOT)+"[.]com")
+          || !(data.get("version") instanceof Number version) || version.longValue()<0) return;
+  var item=new JSONObject();
+  item.put("platform",platform);item.put("binding",binding);item.put("externalDomain",external);item.put("version",version.longValue());
+  view.put("marketInvitation",item);
+ }
  static JSONObject profileView(JSONObject raw,String shop){
   if(raw==null||raw.containsKey("errorCode")||Boolean.FALSE.equals(raw.get("success"))||!Integer.valueOf(1).equals(raw.get("schemaVersion"))||!shop.equals(raw.getString("shopDomain"))||!validPair(raw.getString("sourceType"),raw.getString("connectorKey")))return profileUnavailable(shop);
   Object version=raw.get("profileVersion");if(!(version instanceof Number n)||n.longValue()<0||n.longValue()==Long.MAX_VALUE||n.doubleValue()!=n.longValue())return profileUnavailable(shop);
   String source=raw.getString("sourceType"),connector=raw.getString("connectorKey");String status="NONE".equals(connector)?"UNSELECTED":"SHOPLINE_PENDING".equals(connector)?"PLANNED":"READY";
   if(!status.equals(raw.getString("connectorStatus")))return profileUnavailable(shop);
   for(String field:List.of("selectionAvailable","canSelect","legacy"))if(!(raw.get(field) instanceof Boolean))return profileUnavailable(shop);
-  var v=new JSONObject();v.put("available",true);v.put("shopDomain",shop);v.put("sourceType",source);v.put("connectorKey",connector);v.put("sourceLabel",Map.of("SHOPIFY","Shopify","SHOPLINE","SHOPLINE","CUSTOM","自建站").get(source));v.put("connectorLabel",Map.of("SHOPIFY_NATIVE","Shopify 原生连接","SHOPLINE_PENDING","SHOPLINE 连接器","NONE","未选择连接器","AUW_V2","AUW v2").get(connector));v.put("connectorStatus",status);v.put("profileVersion",n.longValue());v.put("selectionAvailable",raw.getBooleanValue("selectionAvailable"));v.put("canSelect",false);v.put("legacy",raw.getBooleanValue("legacy"));v.put("bindingRequired",Boolean.TRUE.equals(raw.get("bindingRequired")));return v;
+  var v=new JSONObject();v.put("available",true);v.put("shopDomain",shop);v.put("sourceType",source);v.put("connectorKey",connector);v.put("sourceLabel",Map.of("SHOPIFY","Shopify","SHOPLINE","SHOPLINE","CUSTOM","自建站").get(source));v.put("connectorLabel",Map.of("SHOPIFY_NATIVE","Shopify 原生连接","SHOPLINE_PENDING","SHOPLINE 连接器","NONE","未选择连接器","AUW_V2","AUW v2").get(connector));v.put("connectorStatus",status);v.put("profileVersion",n.longValue());v.put("selectionAvailable",raw.getBooleanValue("selectionAvailable"));v.put("canSelect",false);v.put("legacy",raw.getBooleanValue("legacy"));v.put("bindingRequired",Boolean.TRUE.equals(raw.get("bindingRequired")));
+  marketInviteView(raw,v);transferView(raw,v);return v;
  }
  /** Merchant sessions may submit only the incremental action. */
  public void startIncrementalSync(LoginedUser user,String shop,long version,String batchId){

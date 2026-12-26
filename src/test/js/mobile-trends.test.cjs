@@ -238,7 +238,8 @@ test('today loads real hourly data, ignores stale replies, and recovers to daily
     const buttons=[1,7,30].map(range=>{const button=new TrendTestElement();button.dataset.mobileRange=String(range);return button;});
     root.querySelector=selector=>nodes[selector.match(/data-mobile-trend-(.+)]/)[1]];
     root.querySelectorAll=()=>buttons;
-    const document={querySelector:()=>root,createElement:()=>new TrendTestElement(),createElementNS:()=>new TrendTestElement()};
+    const fields={trendRange:{}};
+    const document={querySelector:s=>s==='form[data-dashboard-source]'?{elements:fields}:root,createElement:()=>new TrendTestElement(),createElementNS:()=>new TrendTestElement()};
     const pending=[], requests=[];
     const response=(body,status=200)=>({status,redirected:false,headers:{get:()=> 'application/json'},json:()=>Promise.resolve(body)});
     const win={document,fetch:(url,options)=>{
@@ -253,7 +254,10 @@ test('today loads real hourly data, ignores stale replies, and recovers to daily
     assert.equal(nodes.chart.hidden,true);
     assert.match(requests.at(-1).url,/trends\/hourly\?shop=demo.myshopify.com/);
     assert.equal(requests.at(-1).options.cache,'no-store');
+    assert.equal(fields.trendRange.disabled,true);
     buttons[1].listeners.click();pending.shift()(response(hourlyData()));await flush();
+    assert.equal(fields.trendRange.value,'7');
+    assert.equal(fields.trendRange.disabled,false);
     assert.equal(nodes.chart.children[0].attributes['aria-valuemax'],'7');
     buttons[0].listeners.click();pending.shift()(response(hourlyData()));await flush();
     assert.equal(nodes.chart.hidden,false);

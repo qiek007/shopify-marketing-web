@@ -1,0 +1,118 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${sourceFilter.multiple}">
+    <c:choose>
+        <c:when test="${not empty sourceFilter.additional}">
+            <c:forEach items="${sourceFilter.additional}" var="origin">
+                <c:set var="syncLabel"><c:choose>
+                    <c:when test="${origin.sync eq 'PAUSED'}">已暂停</c:when>
+                    <c:when test="${origin.sync eq 'SYNCING'}">同步中</c:when>
+                    <c:when test="${origin.sync eq 'EXPIRED'}">需重新授权</c:when>
+                    <c:when test="${origin.sync eq 'FAILED'}">同步失败</c:when>
+                    <c:when test="${origin.sync eq 'QUEUED' or origin.sync eq 'PENDING'}">等待同步</c:when>
+                    <c:otherwise>暂不可查</c:otherwise>
+                </c:choose></c:set>
+                <tr class="linked-store">
+                    <td>
+                        <div class="store-identity">
+                            <span class="store-avatar" aria-hidden="true">${origin.platform eq 'Shopline' ? 'SL' : origin.platform eq 'Shopify' ? 'SH' : origin.platform eq 'AUW' ? 'AU' : '店'}</span>
+                            <div>
+                                <strong><c:out value="${origin.domain}"/></strong>
+                                <span class="store-main-label"><c:out value="${origin.platform}"/> 连接器</span>
+                                <span class="cell-note">行为采集与实时事件 · <span class="linked-state" data-state="<c:out value='${origin.live}'/>"><c:choose>
+                                    <c:when test="${origin.live eq 'READY'}">已配置</c:when>
+                                    <c:when test="${origin.live eq 'PENDING'}">配置中</c:when>
+                                    <c:when test="${origin.live eq 'FAILED'}">配置失败</c:when>
+                                    <c:when test="${origin.live eq 'EXPIRED'}">需重新授权</c:when>
+                                    <c:when test="${origin.live eq 'PAUSED'}">已暂停</c:when>
+                                    <c:when test="${origin.live eq 'OFF'}">未启用</c:when>
+                                    <c:otherwise>暂不可查</c:otherwise>
+                                </c:choose></span></span>
+                            </div>
+                        </div>
+                        <c:if test="${origin.sync eq 'EXPIRED'}">
+                            <p class="linked-store-hint"><i class="fa fa-info-circle" aria-hidden="true"></i>
+                                请管理员在「店铺详情 → 电商平台与数据源 → 并行数据源」为此网店${origin.platform eq 'AUW' ? '更新凭据' : '点击“续授权”并完成平台授权'}，然后刷新本页。
+                            </p>
+                        </c:if>
+                    </td>
+                    <td>
+                        <c:choose>
+                            <c:when test="${origin.sync eq 'EXPIRED'}"><span class="status-pill blocked">EXPIRED</span></c:when>
+                            <c:when test="${origin.sync eq 'PAUSED'}"><span class="status-pill neutral">PAUSED</span></c:when>
+                            <c:when test="${origin.connection eq 'ACTIVE' or origin.sync eq 'ACTIVE'}"><span class="status-pill">ACTIVE</span></c:when>
+                            <c:otherwise><span class="status-pill neutral">—</span></c:otherwise>
+                        </c:choose>
+                        <c:if test="${origin.sync ne 'ACTIVE'}">
+                            <span class="cell-note linked-state" data-state="<c:out value='${origin.sync}'/>"><c:out value="${syncLabel}"/></span>
+                        </c:if>
+                    </td>
+                    <%-- 并行来源只记录整轮结果，失败时无法判断哪一项失败。 --%>
+                    <c:forEach begin="1" end="3">
+                        <td><span class="sync-state" title="商品、客户和订单按整轮同步结果显示"><c:choose>
+                            <c:when test="${origin.sync eq 'ACTIVE' and not empty origin.lastSync}">COMPLETED</c:when>
+                            <c:when test="${origin.sync eq 'SYNCING' or origin.sync eq 'QUEUED' or origin.sync eq 'PENDING'}"><c:out value="${syncLabel}"/></c:when>
+                            <c:otherwise>—</c:otherwise>
+                        </c:choose></span></td>
+                    </c:forEach>
+                    <td title="接入当前营销店铺的时间"><c:choose>
+                        <c:when test="${not empty origin.addedAt}"><time data-browser-time="<c:out value='${origin.addedAt}'/>" datetime="<c:out value='${origin.addedAt}'/>"><c:out value="${origin.addedAt}"/></time></c:when>
+                        <c:otherwise>—</c:otherwise>
+                    </c:choose></td>
+                    <td><div class="store-sync-cell">
+                        <div class="store-sync-timing"><c:choose>
+                            <c:when test="${not empty origin.lastSync}"><time data-browser-time="<c:out value='${origin.lastSync}'/>" datetime="<c:out value='${origin.lastSync}'/>"><c:out value="${origin.lastSync}"/></time></c:when>
+                            <c:otherwise>暂无记录</c:otherwise>
+                        </c:choose></div>
+                        <c:if test="${canConfigureSender}">
+                            <div class="linked-store-action">
+                                <c:choose>
+                                    <c:when test="${not empty origin.id and not empty origin.version and not empty connectorSyncCsrf
+                                            and (origin.sync eq 'ACTIVE' or origin.sync eq 'FAILED')}">
+                                        <form method="post" action="${ctx}/stores/sources/sync" onsubmit="var b=this.querySelector('button');b.disabled=true;b.lastElementChild.textContent='提交中';">
+                                            <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+                                            <input type="hidden" name="sourceId" value="<c:out value='${origin.id}'/>">
+                                            <input type="hidden" name="sourceVersion" value="<c:out value='${origin.version}'/>">
+                                            <input type="hidden" name="_connectorSyncCsrf" value="<c:out value='${connectorSyncCsrf}'/>">
+                                            <button type="submit" class="action-button" aria-label="立即同步 <c:out value='${origin.domain}'/>">
+                                                <i class="fa fa-refresh" aria-hidden="true"></i><span>立即同步</span>
+                                            </button>
+                                        </form>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <button type="button" class="action-button" disabled>
+                                            <i class="fa fa-refresh" aria-hidden="true"></i>
+                                            <span><c:choose>
+                                                <c:when test="${origin.sync eq 'SYNCING'}">同步中</c:when>
+                                                <c:when test="${origin.sync eq 'QUEUED' or origin.sync eq 'PENDING'}">等待同步</c:when>
+                                                <c:otherwise>立即同步</c:otherwise>
+                                            </c:choose></span>
+                                        </button>
+                                        <c:if test="${origin.sync eq 'ACTIVE' or origin.sync eq 'FAILED'}">
+                                            <span class="cell-note"><c:choose>
+                                                <c:when test="${empty origin.version}">请更新核心服务后刷新</c:when>
+                                                <c:otherwise>请刷新页面后重试</c:otherwise>
+                                            </c:choose></span>
+                                        </c:if>
+                                    </c:otherwise>
+                                </c:choose>
+                            </div>
+                        </c:if>
+                    </div></td>
+                </tr>
+            </c:forEach>
+        </c:when>
+        <c:otherwise>
+            <c:forEach items="${sourceFilter.choices}" var="sf">
+                <c:if test="${sf.id ne 'primary' and not sf.id.startsWith('platform-')}">
+                    <tr class="linked-store">
+                        <td><div class="store-identity"><span class="store-avatar" aria-hidden="true">店</span>
+                            <div><strong><c:out value="${sf.label}"/></strong><span class="cell-note">新增网店</span></div>
+                        </div></td>
+                        <td><span class="status-pill neutral">暂不可查</span></td>
+                        <c:forEach begin="1" end="5"><td>—</td></c:forEach>
+                    </tr>
+                </c:if>
+            </c:forEach>
+        </c:otherwise>
+    </c:choose>
+</c:if>

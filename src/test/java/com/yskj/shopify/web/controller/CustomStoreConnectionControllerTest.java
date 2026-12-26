@@ -1,6 +1,34 @@
 package com.yskj.shopify.web.controller;
 import com.alibaba.fastjson.JSONObject;import com.yskj.dao.dto.org.LoginedUser;import com.yskj.shopify.web.service.CustomStoreConnectionClient;import org.junit.jupiter.api.Test;import org.springframework.mock.web.MockHttpSession;import org.springframework.web.server.ResponseStatusException;import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;import static org.assertj.core.api.Assertions.*;import static org.mockito.Mockito.*;import static org.mockito.ArgumentMatchers.*;
 class CustomStoreConnectionControllerTest {
+ @Test void transferRequiresCsrfBeforeAnyRemoteCommand(){
+  var client=mock(CustomStoreConnectionClient.class);
+  var controller=new CustomStoreConnectionController(client);
+  var session=new org.springframework.mock.web.MockHttpSession();
+  var user=new com.yskj.dao.dto.org.LoginedUser();
+  user.setId("operator");user.setDomainid("tenant");user.setAclNameList("[营销管理端访问]||[店铺治理]");
+  session.setAttribute("logineduser",user);
+  CustomStoreConnectionController.csrf(session);
+  org.assertj.core.api.Assertions.assertThatThrownBy(()->controller.transferRequest("brand.test","APPROVE",java.util.Map.of(),"bad",session,
+          new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap()))
+          .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  org.mockito.Mockito.verifyNoInteractions(client);
+ }
+ @Test void cannotIssueMarketInviteWithoutSessionCsrf(){
+  var client=mock(CustomStoreConnectionClient.class);
+  var controller=new CustomStoreConnectionController(client);
+  var loggedIn=new org.springframework.mock.web.MockHttpSession();
+  var user=new com.yskj.dao.dto.org.LoginedUser();
+  user.setId("operator");user.setDomainid("tenant");user.setAclNameList("[营销管理端访问]||[店铺治理]");
+  loggedIn.setAttribute("logineduser",user);
+  CustomStoreConnectionController.csrf(loggedIn);
+  org.assertj.core.api.Assertions.assertThatThrownBy(()->controller.marketInvitation("brand.test","ISSUE",
+          "test.myshopify.com","primary",2,"wrong",loggedIn,
+          new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap()))
+          .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  org.mockito.Mockito.verifyNoInteractions(client);
+ }
+
  MockHttpSession session(){var session=new MockHttpSession();var u=new LoginedUser();u.setId("server-user");u.setDomainid("domain");u.setAclNameList("[营销管理端访问]||[店铺治理]");session.setAttribute("logineduser",u);return session;}
  JSONObject ready(){var v=new JSONObject();v.put("available",true);v.put("featureEnabled",true);v.put("canTest",true);return v;}
  @Test void unauthenticatedNeverCallsRemote(){var c=mock(CustomStoreConnectionClient.class);assertThatThrownBy(()->new CustomStoreConnectionController(c).probe("custom.example",0,new MockHttpSession(),new RedirectAttributesModelMap())).isInstanceOf(ResponseStatusException.class);verifyNoInteractions(c);}

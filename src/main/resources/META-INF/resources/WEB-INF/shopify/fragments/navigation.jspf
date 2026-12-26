@@ -1,14 +1,15 @@
 <%@ page pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
+<c:if test="${sourceFilter.filtered}"><c:set var="storeSourceQuery">&amp;storeSource=<c:out value="${sourceFilter.key}"/></c:set></c:if>
 <aside class="console-sidebar" aria-label="主导航">
     <nav data-console-navigation>
-        <a class="nav-item${activeMenu eq 'dashboard' ? ' active' : ''}" href="${ctx}/dashboard?shop=${selectedShop}">
+        <a class="nav-item${activeMenu eq 'dashboard' ? ' active' : ''}" href="${ctx}/dashboard?shop=${selectedShop}${storeSourceQuery}">
              <i class="fa fa-dashboard" aria-hidden="true"></i><span>运营总览</span>
         </a>
         <a class="nav-item${activeMenu eq 'stores' ? ' active' : ''}" href="${ctx}/stores?shop=${selectedShop}">
              <i class="fa fa-shopping-bag" aria-hidden="true"></i><span>店铺管理</span>
         </a>
         <c:if test="${canViewCustomers}">
-        <a class="nav-item${activeMenu eq 'customers' ? ' active' : ''}" href="${ctx}/customers?shop=${selectedShop}">
+        <a class="nav-item${activeMenu eq 'customers' ? ' active' : ''}" href="${ctx}/customers?shop=${selectedShop}${storeSourceQuery}">
             <i class="fa fa-users" aria-hidden="true"></i><span>客户管理</span>
         </a>
         <c:if test="${canManageCustomers}">
@@ -41,4 +42,4 @@
         </c:if>
     </nav>
 </aside>
-<a class="nav-item ${activeMenu eq 'products' ? 'active' : ''}" href="${ctx}/products?shop=${selectedShop}"><i class="fa fa-tags"></i><span>商品</span></a>
+<a class="nav-item ${activeMenu eq 'products' ? 'active' : ''}" href="${ctx}/products?shop=${selectedShop}${storeSourceQuery}"><i class="fa fa-tags"></i><span>商品</span></a>

@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="${ctx}/baseui/static/h-ui/css/H-ui.min.css"><link rel="stylesheet" href="${ctx}/baseui/static/h-ui.admin/css/H-ui.admin.css"><link rel="stylesheet" href="${ctx}/baseui/lib/font-awesome-4.7.0/css/font-awesome.min.css"><link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard.css?v=20261020-action-dialog"><link rel="stylesheet" href="${ctx}/shopify/vendor/grapesjs/grapes.min.css">
 <script src="${ctx}/shopify/js/template-lifecycle-actions.js?v=20261029-restore-draft" defer></script>
 <style data-template-meta-layout>.editor-meta-settings { grid-template-columns: minmax(320px,1fr) minmax(150px,180px) minmax(150px,180px) auto; }.editor-meta-settings .primary-button { min-width:120px;justify-self:end;align-self:end; }.editor-meta-messaging { grid-template-columns: repeat(2,minmax(0,1fr)); }.editor-meta-text { grid-template-columns: 1fr; }@media (max-width:1100px) { .editor-meta-settings { grid-template-columns:1fr 1fr; }.editor-meta-messaging { grid-template-columns:1fr; }.editor-meta-settings .primary-button { justify-self:start; } }@media (max-width:700px) { .editor-meta-settings,.editor-meta-messaging,.editor-meta-text { grid-template-columns:1fr; } }</style>
+<link rel="stylesheet" href="${ctx}/shopify/css/gmail-promotions.css?v=20261225-1">
 </head><body class="shopify-console"><%@ include file="fragments/header.jspf" %><div class="console-layout"><%@ include file="fragments/navigation.jspf" %><main class="console-main editor-main">
 <link rel="stylesheet" href="${ctx}/shopify/css/template-versions.css?v=20261029-versions">
 <section class="page-heading editor-heading"><div><p class="eyebrow">邮件模板</p><h1><c:choose><c:when test="${empty editorTemplate.templateId}">新建可视化模板</c:when><c:otherwise>编辑当前模板</c:otherwise></c:choose></h1><p hidden style="display: none;"><c:out value="${selectedShop}"/><c:if test="${not empty editorTemplate.templateId}"> · 草稿保存后可单独同步</c:if></p></div><a class="action-button" href="${ctx}/templates?shop=${selectedShop}"><i class="fa fa-arrow-left"></i><span>返回模板库</span></a></section>
@@ -30,15 +31,17 @@
 <c:if test="${canManageCampaigns and not empty editorTemplate.templateId}"><section class="template-management" aria-label="模板管理"><div class="template-management-summary"><strong>模板管理</strong><p>线上版本状态：<span class="status-pill ${editorTemplate.status eq 'DISABLED' ? 'blocked' : ''}"><c:choose><c:when test="${editorTemplate.status eq 'DISABLED'}">已禁用</c:when><c:when test="${editorTemplate.status eq 'PUBLISHED'}">已发布</c:when><c:otherwise><c:out value="${editorTemplate.status}"/></c:otherwise></c:choose></span></p></div><div class="template-management-actions"><c:if test="${editorTemplate.status eq 'PUBLISHED'}"><form method="post" action="${ctx}/templates/action" data-template-action-form data-action-title="确认禁用模板" data-action-message="禁用后将从全部邮件通道删除该动态模板，后续营销活动将不能再选择此模板。" data-action-progress="正在禁用模板"><input type="hidden" name="shop" value="${selectedShop}"><input type="hidden" name="templateId" value="${editorTemplate.templateId}"><input type="hidden" name="action" value="disable"><button class="action-button" type="submit"><i class="fa fa-ban"></i><span>禁用模板</span></button></form></c:if><form method="post" action="${ctx}/templates/action" data-template-action-form data-action-title="确认删除模板" data-action-message="删除后将从全部邮件通道清理，且不可恢复。" data-action-progress="正在删除模板"><input type="hidden" name="shop" value="${selectedShop}"><input type="hidden" name="templateId" value="${editorTemplate.templateId}"><input type="hidden" name="action" value="delete"><button class="action-button danger-action" type="submit"><i class="fa fa-trash-o"></i><span>删除模板</span></button></form></div></section><dialog id="template-action-dialog" class="template-action-dialog" aria-labelledby="template-action-dialog-title"><div class="template-action-dialog-card"><div class="template-action-dialog-symbol" aria-hidden="true"><i class="fa fa-exclamation-triangle"></i></div><div class="template-action-dialog-copy"><p class="eyebrow">模板管理</p><h2 id="template-action-dialog-title" data-template-action-title>确认执行</h2><p data-template-action-message></p><div class="template-action-progress" data-template-action-progress hidden aria-live="polite"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i><span>正在处理，请稍候</span></div></div><div class="template-action-dialog-actions"><button class="action-button" type="button" data-template-action-cancel>取消</button><button class="primary-button" type="button" data-template-action-confirm><i class="fa fa-check" aria-hidden="true"></i><span>确认执行</span></button></div></div></dialog></c:if>
 <div id="template-save-overlay" class="template-save-overlay" hidden aria-live="polite" aria-busy="true"><div class="template-save-progress"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i><strong data-template-save-title>正在保存草稿</strong><span data-template-save-message>正在暂存编辑内容，请稍候</span></div></div>
 <section class="visual-editor-shell">
-<div class="editor-toolbar" aria-label="编辑器工具栏"><div class="editor-toolbar-group"><button type="button" data-editor-command="undo" title="撤销上一步"><i class="fa fa-undo"></i><span>撤销</span></button><button type="button" data-editor-command="redo" title="重做上一步"><i class="fa fa-repeat"></i><span>重做</span></button><button type="button" data-editor-command="delete" title="删除当前选中的内容"><i class="fa fa-trash-o"></i><span>删除</span></button></div><div class="editor-toolbar-group editor-mode-switch" aria-label="编辑模式"><button class="active" type="button" data-editor-mode="visual">可视化编辑</button><button type="button" data-editor-mode="source">HTML 源码</button></div><div class="editor-toolbar-group editor-device-switch" aria-label="预览设备"><button class="active" type="button" data-editor-device="desktop" title="桌面预览"><i class="fa fa-desktop"></i><span>桌面</span></button><button type="button" data-editor-device="mobile" title="手机预览"><i class="fa fa-mobile"></i><span>手机</span></button></div><div class="editor-toolbar-group editor-save-state"><span id="editor-state">内容已载入</span></div></div>
+<div class="editor-toolbar" aria-label="编辑器工具栏"><div class="editor-toolbar-group"><button type="button" data-editor-command="undo" title="撤销上一步"><i class="fa fa-undo"></i><span>撤销</span></button><button type="button" data-editor-command="redo" title="重做上一步"><i class="fa fa-repeat"></i><span>重做</span></button><button type="button" data-editor-command="delete" title="删除当前选中的内容"><i class="fa fa-trash-o"></i><span>删除</span></button></div><div class="editor-toolbar-group editor-mode-switch" aria-label="编辑模式"><button class="active" type="button" data-editor-mode="visual">可视化编辑</button><button type="button" data-editor-mode="source">HTML 源码</button><button type="button" id="gp-open" aria-haspopup="dialog"><i class="fa fa-tag" aria-hidden="true"></i> Gmail 促销展示</button></div><div class="editor-toolbar-group editor-device-switch" aria-label="预览设备"><button class="active" type="button" data-editor-device="desktop" title="桌面预览"><i class="fa fa-desktop"></i><span>桌面</span></button><button type="button" data-editor-device="mobile" title="手机预览"><i class="fa fa-mobile"></i><span>手机</span></button></div><div class="editor-toolbar-group editor-save-state"><span id="editor-state">内容已载入</span></div></div>
 <div class="variable-toolbar" aria-label="模板变量"><span>插入变量</span><button type="button" data-variable="{{firstName}}">名字</button><button type="button" data-variable="{{lastName}}">姓氏</button><button type="button" data-variable="{{email}}">邮箱</button><button type="button" data-variable="{{shopDomain}}">店铺域名</button><button type="button" data-variable="{{productTitle}}" title="单商品模板，发送时等同第一个商品">单商品名称</button><button type="button" data-variable="{{productPrice}}" title="单商品模板，发送时等同第一个商品">单商品价格</button><button type="button" data-variable="{{couponTitle}}">优惠名称</button><button type="button" data-variable="{{couponCode}}">优惠码</button><button type="button" data-variable="{{couponSummary}}">优惠规则</button><button type="button" data-variable="{{couponUrl}}">AUW 用券链接</button><div class="custom-variable-control"><input id="custom-variable-name" placeholder="自定义变量名" maxlength="40"><input id="custom-variable-value" placeholder="默认值" maxlength="500"><button id="add-custom-variable" type="button">添加自定义变量</button></div></div>
 <div id="visual-editor-mode" class="visual-editor-layout"><aside class="editor-side-panel editor-block-panel"><div class="editor-panel-title"><strong>内容块</strong><span>拖入邮件画布</span></div><div id="editor-blocks"></div></aside><div class="editor-canvas-wrap"><div id="gjs"></div></div><aside class="editor-side-panel editor-style-panel"><div class="editor-panel-title"><strong>样式</strong><span>选中内容后调整</span></div><div id="editor-styles"></div></aside></div>
 <textarea id="template-source-editor" class="template-source-editor" hidden spellcheck="false" aria-label="HTML 源码"></textarea>
 </section>
+<%@ include file="/WEB-INF/shared/gmail-promotions.jspf" %>
 <textarea id="initial-html" hidden><c:out value="${editorTemplate.html}"/></textarea>
 <%@ include file="fragments/template-preview.jspf" %>
 <script src="${ctx}/shopify/js/template-version-preview.js?v=20261030-visible-frame"></script><script src="${ctx}/shopify/js/template-sync-details.js?v=20261029-versions"></script>
 </main></div>
+<script src="${ctx}/shopify/js/gmail-promotions.js?v=20261225-1"></script>
 <script src="${ctx}/shopify/js/template-images.js?v=20261224-oss"></script>
 <script src="${ctx}/shopify/vendor/grapesjs/grapes.min.js"></script>
 <script>
@@ -46,7 +49,8 @@
     var MAX_TEMPLATE_PAYLOAD_BYTES = 18 * 1024 * 1024;
     var shop = document.querySelector('[name="shop"]').value;
     var contentConfig = JSON.parse(document.getElementById('content-config').value || '{}');
-    var initialHtml = document.getElementById('initial-html').value.trim();
+    var promo = window.GmailPromotions.init(shop);
+    var initialHtml = promo.accept(document.getElementById('initial-html').value.trim());
     var configuredSlotCount = 12;
     contentConfig.productSlotCount = configuredSlotCount;
     contentConfig.unsubscribeLabel = String(contentConfig.unsubscribeLabel || '取消订阅');
@@ -115,10 +119,20 @@
         var css = editor.getCss();
         return editor.getHtml() + (css ? '<style>' + css + '</style>' : '');
     }
-    function syncSourceFromVisual() { sourceEditor.value = visualHtml(); }
+    function syncSourceFromVisual() { sourceEditor.value = promo.encode(visualHtml()); }
+    document.getElementById('gp-open').addEventListener('click', function () {
+        try {
+            var sourceBody = activeEditorMode === 'source' ? promo.accept(sourceEditor.value.trim()) : null;
+            promo.open(function () {
+                if (sourceBody !== null) sourceEditor.value = promo.encode(sourceBody);
+            });
+        } catch (error) { alert('请检查 HTML 中的 Gmail 注释。' + error.message); }
+    });
     function syncVisualFromSource() {
         var html = sourceEditor.value.trim();
         if (!html) { alert('HTML 源码不能为空'); return false; }
+        try { html = promo.accept(html); }
+        catch (error) { alert('请检查 HTML 中的 Gmail 注释。' + error.message); return false; }
         editor.setComponents(html);
         return true;
     }
@@ -206,11 +220,14 @@
         saveMode = String(saveMode || 'DRAFT').toUpperCase();
         if (saveMode !== 'SYNC' && saveMode !== 'LOCAL') saveMode = 'DRAFT';
         form.elements.saveMode.value = saveMode;
-        var html = activeEditorMode === 'source' ? sourceEditor.value.trim() : visualHtml();
+        var html;
+        try { html = activeEditorMode === 'source' ? promo.accept(sourceEditor.value.trim()) : visualHtml(); }
+        catch (error) { event.preventDefault(); alert('请检查 HTML 中的 Gmail 注释。' + error.message); return; }
         if (window.TemplateImages) {
             html = window.TemplateImages.prepare(event, html);
             if (html === null) return;
         }
+        html = promo.encode(html);
         var subject = form.querySelector('[name="subject"]').value || '';
         var preheader = form.querySelector('[name="preheader"]').value || '';
         var text = form.querySelector('[name="text"]').value || '';

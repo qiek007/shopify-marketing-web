@@ -1,0 +1,138 @@
+<%@ page pageEncoding="UTF-8" %>
+<style>
+.store-live>.store-panel-content{display:grid;grid-template-columns:minmax(215px,1.2fr) minmax(186px,1fr) minmax(155px,.8fr) max-content;column-gap:18px;padding:0 24px}
+.store-live .live-row{display:grid;grid-column:1/-1;grid-template-columns:minmax(215px,1.2fr) minmax(186px,1fr) minmax(155px,.8fr) 290px;align-items:center;gap:18px;padding:20px 0;font-size:13px}
+.store-live .live-row>div{min-width:0}
+.store-live .live-row .store-panel-badge{min-height:30px;box-sizing:border-box;white-space:nowrap}
+.store-live .live-row .store-panel-badge.live-error{background:#fff1e7;color:#92480f}
+.store-live .live-row .live-actions button{font-size:13px}
+.store-live .live-row .live-actions button:disabled{opacity:.6;cursor:not-allowed}
+.store-live .live-upgrade{cursor:not-allowed}
+.store-live .live-upgrade button{pointer-events:none}
+.store-live [data-pixel-notice] [data-pixel-icon]:not(.fa-exclamation-circle){display:none}
+.store-live [data-pixel-notice].danger{color:#984518}
+.store-live .live-row+.live-row{border-top:1px solid var(--line,#e0e8ed)}
+.store-live .live-row strong{display:block;line-height:1.65;overflow-wrap:anywhere}
+.store-live .live-row small,.store-live .live-help{display:block;line-height:1.65;font-size:12px;color:#617483;margin:4px 0 0;overflow-wrap:anywhere}
+.store-live .live-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
+.store-live .live-actions form{margin:0}
+.store-live .live-actions button{min-height:34px;white-space:nowrap}
+.store-live .live-actions [hidden],.store-live [hidden]{display:none!important}
+.store-live .live-help{grid-column:1/-1;background:#f6f9fa;margin:0 -24px;padding:12px 24px}
+.store-live .live-row small.live-error{color:#984518}
+@media(max-width:1280px){.store-live>.store-panel-content,.store-live .live-row{grid-template-columns:repeat(2,minmax(0,1fr))}.store-live .live-row{row-gap:12px}}
+@media(max-width:800px){.store-live>.store-panel-content,.store-live .live-row{grid-template-columns:minmax(0,1fr)}.store-live .live-row{padding:16px 0}.store-live .live-actions{justify-content:flex-start}}
+@supports(grid-template-columns:subgrid){.store-live .live-row{grid-template-columns:subgrid}}
+</style>
+<details class="store-panel-details store-pixel-details store-live" data-store-panel="pixel"<c:if test="${param.openPixel eq 'true'}"> open</c:if>>
+    <summary class="store-panel-heading" id="store-pixel-summary">
+        <div class="store-panel-title">
+            <span class="store-panel-icon"><i class="fa fa-line-chart" aria-hidden="true"></i></span>
+            <div><h2>客户行为采集与自动营销</h2><p>${sourceFilter.multiple ? '主网店和新增网店分别管理采集及实时触发' : '采集客户行为，按已启用的规则触发自动营销'}</p></div>
+        </div>
+        <div class="store-panel-actions">
+            <c:if test="${sourceFilter.multiple}"><span class="store-panel-badge">${sourceFilter.additional.size()+1} 家网店</span></c:if>
+            <span class="store-panel-toggle" aria-hidden="true"><i class="fa fa-chevron-down"></i></span>
+        </div>
+    </summary>
+    <div class="store-panel-content">
+        <c:set var="primaryPaused" value="${not empty primaryLive and not primaryLive.enabled}"/>
+        <c:set var="liveLabel" value="${empty sourceFilter.primaryLabel ? selectedShop : sourceFilter.primaryLabel}"/>
+        <div class="live-row">
+            <div><strong><c:out value="${liveLabel}"/></strong>
+                <small>${shopifyStore ? 'Shopify Web Pixel' : not empty shoplineSync ? 'Shopline Pixel 与 Webhook' : 'AUW 像素与签名回调'} · 主网店</small>
+            </div>
+            <c:choose>
+                <c:when test="${shopifyStore}">
+                    <div>
+                        <span class="store-panel-badge pending" data-pixel-state role="status"><i class="fa fa-spinner fa-spin"></i><span>加载中</span></span>
+                        <small data-pixel-notice><i data-pixel-icon></i> <span data-pixel-message>正在读取平台配置</span> <span data-pixel-id hidden></span></small>
+                    </div>
+                </c:when>
+                <c:when test="${not empty shoplineSync}">
+                    <div><c:choose>
+                        <c:when test="${shoplineSync.pixelSetupStatus eq '已配置' and not primaryPaused}"><span class="store-panel-badge"><i class="fa fa-check-circle" aria-hidden="true"></i>采集已开启</span></c:when>
+                        <c:otherwise><span class="store-panel-badge pending"><i class="fa fa-info-circle" aria-hidden="true"></i><c:out value="${primaryPaused ? '采集已停用' : shoplineSync.pixelSetupStatus}" default="状态暂不可用"/></span></c:otherwise>
+                        </c:choose>
+                        <small>Webhook 已配置 <c:out value="${shoplineSync.webhooksReady}" default="—"/> 项${shoplineSync.pixelRefreshing ? ' · 更新中' : shoplineSync.provisionRetrying ? ' · 正在重试' : ''}</small>
+                        <c:if test="${shoplineSync.authorizationStatus ne 'AUTHORIZED'}"><small class="live-error">请先核对平台授权</small></c:if>
+                    </div>
+                </c:when>
+                <c:otherwise>
+                    <div><strong>回调 · ${customAutomation.callbackEnabled ? '已配置' : '未配置'}</strong>
+                        <small>像素由 AUW 网店安装，签名回调由管理端配置</small></div>
+                </c:otherwise>
+            </c:choose>
+            <div><strong data-primary-trigger>${primaryPaused ? '实时触发已关闭' : not liveControlsAvailable ? '请核对实时触发状态' : not liveWorkflowEnabled ? '实时触发服务未开启' : shopifyStore ? '正在核对像素状态' : not empty shoplineSync and shoplineSync.authorizationStatus ne 'AUTHORIZED' ? '实时触发等待授权' : '实时触发已允许' }</strong>
+                <small>${primaryPaused ? '接收已停用' : '接收已开启'}</small>
+            </div>
+            <div class="live-actions">
+                <c:if test="${shopifyStore}">
+                    <div class="pixel-heading-actions" data-pixel-actions hidden>
+                        <a class="primary-button" href="${reauthorizeUrl}" data-pixel-reauthorize hidden>重新授权 Shopify</a>
+                        <form method="post" action="${ctx}/stores/web-pixel/enable" data-pixel-enable hidden>
+                            <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+                            <button class="action-button" type="submit"><i class="fa fa-plug" aria-hidden="true"></i> <span data-pixel-submit-label>配置像素</span></button>
+                        </form>
+                    </div>
+                </c:if>
+                <c:if test="${not empty primaryLive}">
+                    <c:set var="liveId" value="primary"/>
+                    <c:set var="liveVersion" value="${primaryLive.revision}"/>
+                    <c:set var="liveOn" value="${primaryLive.enabled}"/>
+                    <c:set var="allowRefresh" value="${not shopifyStore and primaryLive.enabled and primaryLive.platform eq 'SHOPLINE' and shoplineSync.authorizationStatus eq 'AUTHORIZED' and (not empty shoplineSync.pixelRefreshKey or shoplineSync.pixelRefreshing or (not liveRefreshAvailable and shoplineSync.pixelSetupStatus eq '已配置'))}"/>
+                    <c:set var="refreshBusy" value="${shoplineSync.pixelRefreshing}"/>
+                    <%@ include file="store-live-action.jspf" %>
+                </c:if>
+            </div>
+        </div>
+        <c:forEach items="${sourceFilter.additional}" var="origin">
+            <c:set var="liveOn" value="${origin.live eq 'READY' or origin.live eq 'PENDING'}"/>
+            <c:set var="liveLabel" value="${origin.domain}"/>
+            <div class="live-row">
+                <div><strong><c:out value="${origin.platform}"/> · <c:out value="${origin.domain}"/></strong>
+                    <small>${origin.platform eq 'Shopline' ? 'Shopline Pixel 与 Webhook' : origin.platform eq 'Shopify' ? 'Shopify Web Pixel' : 'AUW 像素与签名回调'}</small>
+                </div>
+                <div>
+                    <c:choose>
+                        <c:when test="${origin.live eq 'READY'}"><span class="store-panel-badge"><i class="fa fa-check-circle" aria-hidden="true"></i>采集已开启</span>
+                            <small>最近事件 <time data-browser-time="<c:out value='${origin.lastLiveEvent}'/>"><c:out value="${origin.lastLiveEvent}" default="暂无记录"/></time></small></c:when>
+                        <c:when test="${origin.live eq 'PENDING'}"><span class="store-panel-badge pending"><i class="fa fa-info-circle" aria-hidden="true"></i>配置中</span><small>请稍后刷新查看结果</small></c:when>
+                        <c:when test="${origin.live eq 'FAILED'}"><span class="store-panel-badge live-error"><i class="fa fa-exclamation-circle" aria-hidden="true"></i>配置失败</span><small class="live-error"><c:choose>
+                            <c:when test="${origin.setupReason eq 'PIXEL_RECORD_MISSING'}">Shopline 找不到像素记录，请核对 WebPixel 发布版本和网店安装状态。</c:when>
+                            <c:when test="${origin.setupReason eq 'PERMISSION'}">请核对像素权限并重新授权。</c:when>
+                            <c:when test="${origin.setupReason eq 'RATE_LIMIT'}">平台限流，请稍后重试。</c:when>
+                            <c:when test="${origin.setupReason eq 'WEBHOOK'}">请核对 Webhook 订阅与回调地址。</c:when>
+                            <c:when test="${origin.platform eq 'Shopline'}">请核对 WebPixel 发布版本、网店安装和应用代理。</c:when>
+                            <c:otherwise>请检查像素权限和通知订阅后重试。</c:otherwise>
+                        </c:choose></small></c:when>
+                        <c:when test="${origin.live eq 'EXPIRED'}"><span class="store-panel-badge live-error"><i class="fa fa-exclamation-circle" aria-hidden="true"></i>需重新授权</span></c:when>
+                        <c:when test="${origin.live eq 'PAUSED'}"><span class="store-panel-badge pending"><i class="fa fa-info-circle" aria-hidden="true"></i>网店已暂停</span></c:when>
+                        <c:when test="${origin.live eq 'OFF'}"><span class="store-panel-badge pending"><i class="fa fa-info-circle" aria-hidden="true"></i>未启用</span></c:when>
+                        <c:otherwise>状态暂不可用</c:otherwise>
+                    </c:choose>
+                    <c:if test="${origin.platform eq 'AUW'}"><small>请在管理端核对本来源的像素和回调路径</small></c:if>
+                </div>
+                <div><strong>${not liveControlsAvailable ? '请在管理端核实' : origin.live eq 'READY' and liveWorkflowEnabled ? '实时触发已开启' : origin.live eq 'PENDING' ? '等待配置完成' : '实时触发未开启'}</strong>
+                    <c:if test="${not empty origin.liveSince}"><small>启用时间 <time data-browser-time="<c:out value='${origin.liveSince}'/>"><c:out value="${origin.liveSince}"/></time></small></c:if>
+                </div>
+                <div class="live-actions">
+                    <c:choose>
+                        <c:when test="${not liveControlsAvailable}"><small>工作台升级后可配置</small></c:when>
+                        <c:when test="${origin.live eq 'EXPIRED' or origin.live eq 'PAUSED'}"><small>请先在管理端恢复连接</small></c:when>
+                        <c:when test="${not origin.baseline}"><small>等待首次同步完成</small></c:when>
+                        <c:when test="${not liveOn and origin.sync eq 'SYNCING'}"><small>同步中，请稍后刷新</small></c:when>
+                        <c:when test="${liveOn or origin.live eq 'OFF' or origin.live eq 'FAILED'}">
+                            <c:set var="liveId" value="${origin.id}"/>
+                            <c:set var="liveVersion" value="${origin.version}"/>
+                            <c:set var="allowRefresh" value="${origin.live eq 'READY' and (origin.platform eq 'Shopline' or origin.platform eq 'Shopify')}"/>
+                            <c:set var="refreshBusy" value="${origin.sync eq 'SYNCING' or origin.sync eq 'QUEUED'}"/>
+                            <%@ include file="store-live-action.jspf" %>
+                        </c:when>
+                    </c:choose>
+                </div>
+            </div>
+        </c:forEach>
+        <p class="live-help">启用后，新的加购、结账事件可触发已启用的兼容规则。停用不会暂停商品、客户、订单同步，也不会取消已创建的发送任务。<c:if test="${liveControlsAvailable and not liveWorkflowEnabled}">当前自动营销实时触发服务未启用。</c:if></p>
+    </div>
+</details>

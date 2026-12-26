@@ -175,6 +175,8 @@ public class MerchantConsoleController {
             var profile = sourceConnections.sourceProfile(requireUser(session), key);
             model.addAttribute("sourceProfile", profile);
             model.addAttribute("shopifyStore", "SHOPIFY".equals(profile.getString("sourceType")));
+            if(profile.containsKey("marketInvitation") || profile.containsKey("storeTransfer"))
+                model.addAttribute("customConnectionCsrf", CustomStoreConnectionController.csrf(session));
             if (profile.getBooleanValue("available") && "AUW_V2".equals(profile.getString("connectorKey"))) {
                 model.addAttribute("customConnection", sourceConnections.status(requireUser(session), key));
                 model.addAttribute("customSync", sourceConnections.syncStatus(requireUser(session), key));
@@ -263,6 +265,39 @@ public class MerchantConsoleController {
         return body("webpixel.status", params, session, null);
     }
 
+    @PostMapping("/settings/ga4/store-bind")
+    public String bindStoreGa4(@RequestParam MultiValueMap<String,String> params,
+            @RequestParam(value="serviceAccountFile",required=false) MultipartFile file,HttpSession session,
+            Model model,RedirectAttributes redirect) throws IOException {
+        var safe=ga4Parameters(params,session);
+        JSONObject payload=new JSONObject();
+        if("upload".equals(safe.getFirst("bindingMode"))){
+            if(file==null || file.isEmpty() || file.getSize()>65536)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            payload.put("serviceAccountJson",new String(file.getBytes(),StandardCharsets.UTF_8));
+        }
+        return view("ga4.store.bind",safe,payload,session,model,redirect);
+    }
+
+    @PostMapping("/settings/ga4/store-sync")
+    public String syncStoreGa4(@RequestParam MultiValueMap<String,String> params,HttpSession session,
+            Model model,RedirectAttributes redirect){
+        return view("ga4.store.sync",ga4Parameters(params,session),session,model,redirect);
+    }
+
+    private MultiValueMap<String,String> ga4Parameters(MultiValueMap<String,String> params,HttpSession session){
+        var user=requireUser(session);
+        com.yskj.shopify.web.security.SenderDomainCsrf.require(session,user.getDomainid()+":"+user.getId(),params.getFirst("_connectorSyncCsrf"));
+        var safe=new org.springframework.util.LinkedMultiValueMap<String,String>();
+        for(var key:java.util.List.of("shop","ga4Source","revision","streamId","hosts","bindingMode","propertyId",
+                "propertyName","propertyTimeZone","reportCurrency","syncVersion")){
+            if(!params.containsKey(key))continue;
+            if(params.get(key).size()!=1)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            safe.set(key,params.getFirst(key));
+        }
+        safe.set("ga4Confirmed","true");
+        return safe;
+    }
+
     @PostMapping("/settings/ga4/sync")
     public String syncGa4(@RequestParam MultiValueMap<String, String> params,
                           HttpSession session, Model model, RedirectAttributes redirect) {
@@ -313,6 +348,57 @@ public class MerchantConsoleController {
                                     HttpSession session, Model model,
                                     RedirectAttributes redirect) {
         return view("store-members.revoke", params, session, model, redirect);
+    }
+
+    // A distinct operation prevents an old core from treating this as a primary-store sync.
+    @PostMapping("/stores/live")
+    public String configureStoreLive(@RequestParam MultiValueMap<String,String> params,HttpSession session,
+                                     Model model,RedirectAttributes redirect){
+        var user=requireUser(session);
+        var safe=new org.springframework.util.LinkedMultiValueMap<String,String>();
+        for(String key:java.util.List.of("shop","sourceId","sourceVersion","liveMode","_connectorSyncCsrf","confirmLive")){
+            if(params.get(key)==null || params.get(key).size()!=1 || params.getFirst(key)==null || params.getFirst(key).isBlank())
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            safe.set(key,params.getFirst(key));
+        }
+        com.yskj.shopify.web.security.SenderDomainCsrf.require(session,user.getDomainid()+":"+user.getId(),safe.getFirst("_connectorSyncCsrf"));
+        safe.remove("_connectorSyncCsrf");
+        if(!"yes".equals(safe.getFirst("confirmLive")) || !java.util.Set.of("ON","OFF","REFRESH").contains(safe.getFirst("liveMode"))
+                || !safe.getFirst("sourceVersion").matches("[0-9]{1,18}"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        if("primary".equals(safe.getFirst("sourceId"))){
+            if(params.get("binding")==null || params.get("binding").size()!=1 || !params.getFirst("binding").matches("[0-9a-f]{64}"))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            safe.set("binding",params.getFirst("binding"));
+        }else if(!safe.getFirst("sourceId").matches("[0-9a-f]{32}"))throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        safe.set("liveConfirmed","true");
+        return view("store.live",safe,session,model,redirect);
+    }
+
+    @PostMapping("/stores/sources/sync")
+    public String syncSource(@RequestParam MultiValueMap<String,String> params,
+                             HttpSession session,Model model,RedirectAttributes redirect) {
+        var user=requireUser(session);
+        String shop=params.getFirst("shop");
+        try {
+            var safe=new org.springframework.util.LinkedMultiValueMap<String,String>();
+            for(String key:java.util.List.of("shop","sourceId","sourceVersion","_connectorSyncCsrf")){
+                if(params.get(key)==null || params.get(key).size()!=1 || params.getFirst(key)==null || params.getFirst(key).isBlank())
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+                safe.set(key,params.getFirst(key));
+            }
+            com.yskj.shopify.web.security.SenderDomainCsrf.require(session,user.getDomainid()+":"+user.getId(),safe.getFirst("_connectorSyncCsrf"));
+            safe.remove("_connectorSyncCsrf");
+            if(!safe.getFirst("sourceId").matches("[a-f0-9]{32}") || !safe.getFirst("sourceVersion").matches("[1-9][0-9]{0,17}"))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            safe.set("connectorSyncConfirmed","true");
+            return view("store.source-sync",safe,session,model,redirect);
+        } catch(ResponseStatusException denied){
+            if(denied.getStatus()!=HttpStatus.FORBIDDEN && denied.getStatus()!=HttpStatus.BAD_REQUEST) throw denied;
+            if(shop!=null)redirect.addAttribute("shop",shop);
+            redirect.addFlashAttribute("errorMessage","请确认店铺同步权限，并刷新页面后重试。");
+            return "redirect:/stores";
+        }
     }
 
     @PostMapping("/stores/sync")

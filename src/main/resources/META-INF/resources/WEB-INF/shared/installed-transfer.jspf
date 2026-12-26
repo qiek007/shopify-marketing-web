@@ -1,0 +1,65 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="move" value="${sourceProfile.storeTransfer}"/>
+<c:if test="${move.sourceSide and move.state eq 'OWNER' and move.source eq selectedShop}">
+<section id="installed-transfer" class="transfer-card" aria-labelledby="transfer-heading">
+    <header class="transfer-heading">
+        <span class="transfer-icon" aria-hidden="true"><i class="fa fa-exchange"></i></span>
+        <h2 id="transfer-heading">网店转出确认</h2>
+        <span class="transfer-type">${move.full ? '完整合并' : '简单转入'}</span>
+    </header>
+    <div class="transfer-body">
+        <div class="transfer-route">
+            <div><span>转出网店（当前店铺）</span><strong><c:out value="${move.source}"/></strong></div>
+            <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+            <div><span>目标营销店铺</span><strong id="transfer-destination"><c:out value="${move.target}"/></strong></div>
+        </div>
+        <c:choose>
+            <c:when test="${move.full}">
+                <div class="transfer-impact">
+                    <dl>
+                        <div><dt>迁入余额</dt><dd><c:out value="${move.summary.balance}"/></dd></div>
+                        <div><dt>历史核销</dt><dd><c:out value="${move.summary.consumed}"/></dd></div>
+                    </dl>
+                    <p>客户、订单、活动、模板和历史记录将一并迁入目标店铺。冲突的自动营销规则会暂停。</p>
+                </div>
+                <p class="transfer-caution"><i class="fa fa-exclamation-circle" aria-hidden="true"></i><span>合并后，原营销店铺不再独立存在。原管理机构绑定和成员关系将解除，仅保留目标店铺的权限设置。</span></p>
+            </c:when>
+            <c:otherwise>
+                <p class="transfer-caution"><i class="fa fa-exclamation-circle" aria-hidden="true"></i><span>转入后，原店停止独立运营，赠送余额 <strong><c:out value="${move.gift}"/></strong> 留在原店冻结。商品、客户和订单将同步到目标店铺，原店成员不会自动获得目标店铺权限。</span></p>
+            </c:otherwise>
+        </c:choose>
+    </div>
+    <form method="post" action="${pageContext.request.contextPath}/stores/installed-transfer">
+        <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+        <input type="hidden" name="_connectionCsrf" value="<c:out value='${customConnectionCsrf}'/>">
+        <input type="hidden" name="transferId" value="<c:out value='${move.id}'/>">
+        <input type="hidden" name="expectedVersion" value="${move.version}">
+        <input type="hidden" name="grantVersion" value="${move.grantVersion}">
+        <input type="hidden" name="sourceShop" value="<c:out value='${move.source}'/>">
+        <input type="hidden" name="targetShop" value="<c:out value='${move.target}'/>">
+        <input type="hidden" name="confirmSource" value="<c:out value='${move.source}'/>">
+        <c:choose>
+            <c:when test="${move.ready}">
+                <label for="transfer-domain">输入目标店铺域名确认</label>
+                <input id="transfer-domain" name="confirmTarget" type="text" required maxlength="253" autocomplete="off"
+                       autocapitalize="none" spellcheck="false" aria-describedby="transfer-destination"
+                       placeholder="请输入上方目标店铺域名">
+                <label class="transfer-consent">
+                    <input required type="checkbox" name="acknowledged" value="yes">
+                    <span>我已核对两家店铺及额度处理方式，确认转出意愿。</span>
+                </label>
+            </c:when>
+            <c:otherwise><p role="status">服务暂未就绪，暂时无法确认转出。请稍后刷新页面。</p></c:otherwise>
+        </c:choose>
+        <div class="transfer-footer">
+            <p><i class="fa fa-info-circle" aria-hidden="true"></i> 同意后仍需来源平台重新授权，由管理员最终确认。</p>
+            <div class="transfer-buttons">
+                <c:if test="${move.ready}">
+                    <button class="action-button transfer-approve" name="action" value="${move.full ? 'MERGE_APPROVE' : 'APPROVE'}">${move.full ? '同意完整合并' : '同意转出'}</button>
+                </c:if>
+                <button class="action-button transfer-decline" name="action" value="DECLINE" formnovalidate>拒绝转出</button>
+            </div>
+        </div>
+    </form>
+</section>
+</c:if>

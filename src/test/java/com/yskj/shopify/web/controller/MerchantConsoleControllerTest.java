@@ -362,6 +362,75 @@ class MerchantConsoleControllerTest {
     }
 
     @Test
+    void ga4StoreAccessRequiresTokenAndForwardsOnlyScopedParameters() throws Exception {
+        var session=session();
+        var params=new LinkedMultiValueMap<String,String>();
+        String shop="demo.myshopify.com";
+        params.set("shop",shop);params.set("ga4Source","primary");params.set("revision","1");
+        params.set("bindingMode","properties/123");params.set("connector_key","forbidden");
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->controller.bindStoreGa4(params,null,session,
+                new ExtendedModelMap(),new RedirectAttributesModelMap())).isInstanceOf(RuntimeException.class);
+        org.mockito.Mockito.verifyNoInteractions(client);
+        params.set("_connectorSyncCsrf",com.yskj.shopify.web.security.SenderDomainCsrf.issue(session,"domain-1:user-1"));
+        when(client.exchange(eq("ga4.store.bind"),any(),eq(shop),any(),any()))
+                .thenReturn(MerchantWebProtocol.redirect("/stores","ok",null,new JSONObject(Map.of("shop",shop))));
+        controller.bindStoreGa4(params,null,session,new ExtendedModelMap(),new RedirectAttributesModelMap());
+        var sent=org.mockito.ArgumentCaptor.forClass(JSONObject.class);
+        verify(client).exchange(eq("ga4.store.bind"),any(),eq(shop),sent.capture(),any());
+        assertThat(sent.getValue()).containsEntry("ga4Source","primary").containsEntry("ga4Confirmed","true")
+                .doesNotContainKeys("connector_key","_connectorSyncCsrf");
+    }
+
+    @Test
+    void liveChangesRequireExplicitConfirmationAndCsrfAndCannotInjectSourceCommands(){
+        var session=session();
+        String shop="demo.myshopify.com";
+        var params=new LinkedMultiValueMap<String,String>();
+        params.set("shop",shop);params.set("sourceId","a".repeat(32));params.set("sourceVersion","4");
+        params.set("action","SOURCE_REKEY");params.set("liveMode","ON");params.set("liveConfirmed","true");
+        Runnable operation=()->controller.configureStoreLive(params,session,new ExtendedModelMap(),new RedirectAttributesModelMap());
+        org.assertj.core.api.Assertions.assertThatThrownBy(operation::run).isInstanceOf(RuntimeException.class);
+        params.set("_connectorSyncCsrf",com.yskj.shopify.web.security.SenderDomainCsrf.issue(session,"domain-1:user-1"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(operation::run).isInstanceOf(RuntimeException.class);
+        params.set("confirmLive","yes");params.add("sourceId","b".repeat(32));
+        org.assertj.core.api.Assertions.assertThatThrownBy(operation::run).isInstanceOf(RuntimeException.class);
+        org.mockito.Mockito.verifyNoInteractions(client);
+        params.set("sourceId","b".repeat(32));
+        when(client.exchange(eq("store.live"),any(),eq(shop),any(),eq(null)))
+                .thenReturn(MerchantWebProtocol.redirect("/stores","ok",null,new JSONObject(Map.of("shop",shop))));
+        operation.run();
+        var sent=org.mockito.ArgumentCaptor.forClass(JSONObject.class);
+        verify(client,org.mockito.Mockito.only()).exchange(eq("store.live"),any(),eq(shop),sent.capture(),eq(null));
+        assertThat(sent.getValue()).containsEntry("liveConfirmed","true").containsEntry("sourceId","b".repeat(32))
+                .doesNotContainKeys("action","_connectorSyncCsrf");
+    }
+
+    @Test
+    void sourceSyncRejectsMissingTokenOrDuplicateIdsAndNeverFallsBackToPrimary(){
+        var session=session();
+        String shop="demo.myshopify.com";
+        var params=new LinkedMultiValueMap<String,String>();
+        params.set("shop",shop);
+        params.set("sourceId","a".repeat(32));params.set("sourceVersion","4");
+        params.set("connectorSyncConfirmed","true");params.set("action","SOURCE_LIVE");
+        var redirect=new RedirectAttributesModelMap();
+        controller.syncSource(params,session,new ExtendedModelMap(),redirect);
+        assertThat(redirect.getFlashAttributes()).containsKey("errorMessage");
+        params.set("_connectorSyncCsrf",com.yskj.shopify.web.security.SenderDomainCsrf.issue(session,"domain-1:user-1"));
+        params.add("sourceId","b".repeat(32));
+        controller.syncSource(params,session,new ExtendedModelMap(),new RedirectAttributesModelMap());
+        org.mockito.Mockito.verifyNoInteractions(client);
+        params.set("sourceId","b".repeat(32));
+        when(client.exchange(eq("store.source-sync"),any(),eq(shop),any(),eq(null)))
+                .thenReturn(MerchantWebProtocol.redirect("/stores","已提交",null,new JSONObject(Map.of("shop",shop))));
+        controller.syncSource(params,session,new ExtendedModelMap(),new RedirectAttributesModelMap());
+        var sent=org.mockito.ArgumentCaptor.forClass(JSONObject.class);
+        verify(client,org.mockito.Mockito.only()).exchange(eq("store.source-sync"),any(),eq(shop),sent.capture(),eq(null));
+        assertThat(sent.getValue()).containsEntry("sourceId","b".repeat(32)).containsEntry("connectorSyncConfirmed","true")
+                .doesNotContainKeys("_connectorSyncCsrf","action");
+    }
+
+    @Test
     void expiredConnectorSyncFormReturnsToTheSameStoreWithAnError() {
         String shop = "demo.myshopline.com";
         var params = new LinkedMultiValueMap<String, String>();

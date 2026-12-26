@@ -1,6 +1,12 @@
 <%@ page pageEncoding="UTF-8" %>
 <div class="campaign-product-compose">
     <div class="campaign-product-picker"><label for="campaign-product">关联商品（最多 12 个）</label>
+        <c:if test="${not empty productSources}">
+            <select id="campaign-storefront" aria-label="商品来源网店">
+                <option value="">全部网店</option>
+                <c:forEach items="${productSources}" var="opt"><option value="<c:out value='${opt.id}'/>"><c:out value="${opt.label}"/></option></c:forEach>
+            </select>
+        </c:if>
         <div class="campaign-search-picker" id="campaign-product-picker">
             <select id="campaign-product" aria-label="选择关联商品"><option value="">选择商品后加入</option></select>
             <button class="campaign-picker-trigger" type="button" data-picker-trigger hidden aria-label="选择关联商品" aria-haspopup="listbox" aria-expanded="false" aria-controls="campaign-product-options"><span data-picker-label>选择商品后加入</span><i class="fa fa-angle-down" aria-hidden="true"></i></button>
@@ -79,6 +85,10 @@ function createCampaignProductPicker(shop, api, onChange) {
             title.title = title.textContent;
             details.appendChild(title);
             var catalogItem = productCatalog[product.sourceId];
+            if(catalogItem && catalogItem.originLabel){
+                var origin = document.createElement('small'); origin.textContent = catalogItem.originLabel;
+                details.appendChild(origin);
+            }
             if (catalogItem && catalogItem.price != null) {
                 var price = document.createElement('small');
                 price.textContent = catalogItem.price + ' ' + (catalogItem.currency || '');
@@ -115,9 +125,16 @@ function createCampaignProductPicker(shop, api, onChange) {
         selectedProducts.push({ sourceId: product.sourceId, title: product.title || product.sourceId });
         renderSelectedProducts(); loadProducts('');
     }
+    var sourcePicker = document.getElementById('campaign-storefront');
+    if (sourcePicker) sourcePicker.addEventListener('change', function () {
+        document.getElementById('campaign-product-search').value = '';
+        document.getElementById('campaign-product').options.length = 1;
+        if(productPicker) productPicker.refresh();
+        loadProducts('');
+    });
     function loadProducts(query) {
         var lookupVersion = ++productLookupVersion;
-        return api('/templates/products', { shop: shop, q: query || '' }).then(function (items) {
+        return api('/templates/products', { shop: shop, q: query || '', storeSource: sourcePicker ? sourcePicker.value : '' }).then(function (items) {
             if (lookupVersion !== productLookupVersion) return;
             items.forEach(function (item) { productCatalog[item.sourceId] = item; });
             selectedProducts.forEach(function (product) {
@@ -130,7 +147,7 @@ function createCampaignProductPicker(shop, api, onChange) {
                 return !selectedProducts.some(function (selected) { return selected.sourceId === item.sourceId; });
             }).forEach(function (item) {
                 var option = document.createElement('option'); option.value = item.sourceId;
-                option.textContent = item.title + (item.price ? ' · ' + item.price + ' ' + (item.currency || '') : '');
+                option.textContent = item.title + (item.originLabel ? ' · ' + item.originLabel : '') + (item.price ? ' · ' + item.price + ' ' + (item.currency || '') : '');
                 select.appendChild(option);
             });
             if (productPicker) productPicker.refresh();

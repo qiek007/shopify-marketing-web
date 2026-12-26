@@ -1,0 +1,94 @@
+/* Both merchant themes use this confirmation. Keep controls independent of store table styles. */
+#installed-transfer.transfer-card {
+    --transfer-ink: #182f3d;
+    --transfer-muted: #556b7c;
+    --transfer-line: #dfe7eb;
+    --transfer-green: #11784f;
+    color: var(--transfer-ink);
+    background: #fff;
+    border: 1px solid var(--transfer-line);
+    border-radius: 10px;
+    box-shadow: 0 3px 10px rgb(30 58 77 / 4%);
+    margin: 14px 0 20px;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 84px;
+}
+#installed-transfer :is(h2,p,dl,dd,dt,form,label) { margin: 0; }
+#installed-transfer .transfer-heading {
+    display: flex; gap: 12px; align-items: center; padding: 16px 22px;
+    border-bottom: 1px solid var(--transfer-line); flex-wrap: wrap;
+}
+#installed-transfer .transfer-heading h2 { font-size: 18px; font-weight: 650; line-height: 1.4; color: var(--transfer-ink); }
+#installed-transfer .transfer-icon {
+    display: grid; place-items: center; width: 36px; height: 36px; background: #e5f4ec;
+    color: var(--transfer-green); border-radius: 9px; font-size: 17px;
+}
+#installed-transfer .transfer-type {
+    margin-left: auto; font-size: 12px; color: #116646; font-weight: 600;
+    background: #eff9f3; border: 1px solid #cce8db; border-radius: 5px; padding: 3px 10px;
+}
+#installed-transfer .transfer-body { padding: 18px 22px; display: grid; gap: 16px; }
+#installed-transfer .transfer-route {
+    display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 24px;
+    align-items: center; padding: 14px 18px; background: #f4f8fa; border-radius: 7px;
+}
+#installed-transfer .transfer-route span, #installed-transfer dt {
+    color: var(--transfer-muted); font-size: 12px; font-weight: 400;
+}
+#installed-transfer .transfer-route strong { display: block; font-size: 15px; margin-top: 3px; line-height: 1.5; }
+#installed-transfer .transfer-route i { color: var(--transfer-green); font-size: 21px; }
+#installed-transfer .transfer-impact, #installed-transfer dl, #installed-transfer .transfer-footer,
+#installed-transfer .transfer-buttons { display: flex; align-items: center; gap: 20px; }
+#installed-transfer dl { flex-shrink: 0; gap: 0; }
+#installed-transfer dl > div { min-width: 105px; padding: 0 18px 0 0; }
+#installed-transfer dl > div + div { padding-left: 20px; border-left: 1px solid var(--transfer-line); }
+#installed-transfer dd { font-variant-numeric: tabular-nums; color: var(--transfer-ink); font-size: 20px; font-weight: 650; }
+#installed-transfer dl > div:first-child dd { color: var(--transfer-green); }
+#installed-transfer p { font-size: 13px; color: var(--transfer-muted); line-height: 1.65; }
+#installed-transfer .transfer-caution {
+    display: flex; align-items: baseline; gap: 8px; color: #82500c;
+    background: #fff8e9; padding: 10px 14px; border-radius: 6px;
+}
+#installed-transfer form {
+    display: grid; gap: 8px; padding: 16px 22px 18px; border-top: 1px solid var(--transfer-line);
+    grid-template-columns: minmax(0,1fr);
+}
+#installed-transfer label { color: var(--transfer-ink); font-weight: 600; line-height: 1.55; font-size: 13px; }
+#installed-transfer #transfer-domain {
+    box-sizing: border-box; width: min(100%, 560px); height: 40px; padding: 8px 12px;
+    background: #fff; border: 1px solid #b8c9d4; border-radius: 5px; color: var(--transfer-ink);
+    font-size: 14px; line-height: 1.4; min-width: 0;
+}
+#installed-transfer #transfer-domain::placeholder { color: #788a96; }
+#installed-transfer label.transfer-consent { display: flex; align-items: start; gap: 8px; margin: 6px 0; cursor: pointer; font-weight: 400; }
+#installed-transfer .transfer-consent input { flex: none; margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--transfer-green); }
+#installed-transfer .transfer-footer { justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 4px; }
+#installed-transfer .transfer-footer p { font-size: 12px; }
+#installed-transfer .transfer-footer i { color: var(--transfer-green); margin-right: 3px; }
+#installed-transfer .transfer-buttons { gap: 10px; flex-wrap: wrap; }
+#installed-transfer .transfer-buttons button {
+    display: inline-flex; justify-content: center; align-items: center; cursor: pointer; border-radius: 5px;
+    min-height: 36px; height: auto; line-height: 1.45; padding: 7px 17px; font-size: 13px; font-weight: 600;
+}
+#installed-transfer button.transfer-approve { background: var(--transfer-green); border: 1px solid var(--transfer-green); color: white; }
+#installed-transfer button.transfer-approve:hover { background: #0c6040; }
+#installed-transfer button.transfer-decline { color: #95342d; background: #fff; border: 1px solid #e0c4bf; }
+#installed-transfer button.transfer-decline:hover { background: #fff4f3; }
+#installed-transfer :is(button,input):focus-visible { outline: 2px solid #13845b; outline-offset: 3px; }
+@media (max-width: 900px) {
+    #installed-transfer .transfer-impact { flex-direction: column; align-items: stretch; gap: 8px; }
+    #installed-transfer dl > div { flex: 1; min-width: 0; }
+    #installed-transfer .transfer-route { grid-template-columns: minmax(0,1fr); gap: 8px; }
+    #installed-transfer .transfer-route i { transform: rotate(90deg); justify-self: start; font-size: 16px; }
+}
+@media (max-width: 580px) {
+    #installed-transfer .transfer-heading, #installed-transfer .transfer-body, #installed-transfer form { padding: 14px; gap: 10px; }
+    #installed-transfer .transfer-heading h2 { font-size: 16px; }
+    #installed-transfer .transfer-route { padding: 12px; }
+    #installed-transfer .transfer-route strong { font-size: 14px; }
+    #installed-transfer .transfer-buttons { width: 100%; }
+    #installed-transfer .transfer-buttons button { flex: auto; }
+    #installed-transfer #transfer-domain { font-size: 16px; }
+}

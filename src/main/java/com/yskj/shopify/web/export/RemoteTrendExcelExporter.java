@@ -29,6 +29,16 @@ public class RemoteTrendExcelExporter {
             var shop = sheet.createRow(1);
             shop.createCell(0).setCellValue("店铺");
             shop.createCell(1).setCellValue(text(trend, "shopDomain"));
+            if(trend.containsKey("storeSourceLabel")){
+                shop.createCell(2).setCellValue("归因订单来源");
+                shop.createCell(3).setCellValue(text(trend,"storeSourceLabel"));
+                shop.createCell(4).setCellValue(trend.getBooleanValue("ga4Scoped")?"邮件为营销店铺合计，GA4 按所选网店统计":"邮件与 GA4 为营销店铺合计");
+                if(trend.getJSONObject("ga4Totals")!=null){
+                    int cell=5;
+                    for(var amount:trend.getJSONObject("ga4Totals").entrySet())
+                        shop.createCell(cell++).setCellValue("GA4 "+amount.getKey()+" "+amount.getValue());
+                }
+            }
             var zone = sheet.createRow(2);
             zone.createCell(0).setCellValue("统计时区");
             zone.createCell(1).setCellValue(text(trend, "timeZone"));
@@ -42,8 +52,8 @@ public class RemoteTrendExcelExporter {
                 ga4.createCell(2).setCellValue(text(trend, "ga4Currency"));
             }
 
-            String[] headers = {"日期", "邮件发送数", "Shopify 订单数",
-                    "Shopify 订单金额", "GA4 邮件购买收入", "邮件送达数", "邮件打开人数", "邮件点击人数", "邮件退订数"};
+            String[] headers = {"日期", "邮件发送数", trend.containsKey("storeSourceLabel")?"归因订单数":"Shopify 订单数",
+                    trend.containsKey("storeSourceLabel")?"归因订单金额":"Shopify 订单金额", "GA4 邮件购买收入", "邮件送达数", "邮件打开人数", "邮件点击人数", "邮件退订数"};
             var header = sheet.createRow(6);
             var headerStyle = workbook.createCellStyle();
             headerStyle.setFillForegroundColor(IndexedColors.DARK_GREEN.getIndex());

@@ -179,7 +179,8 @@
                                 <article><span>GA4 购买收入</span><strong data-automation-ga4-revenue></strong><small>GA4 报告口径</small></article>
                                 <article><span>最后同步</span><strong class="ga4-sync-time"><time data-automation-ga4-time></time></strong><small data-automation-ga4-model></small></article>
                             </div>
-                            <p class="form-hint">该指标独立于上方的 Shopify 订单转化数据。</p>
+                            <div data-ga4-stores hidden></div>
+                            <p class="form-hint">该指标独立于上方的网店订单转化数据。</p>
                         </section>
                         <form class="campaign-filter-form" data-automation-filter>
                             <input name="q" placeholder="客户姓名、邮箱或 ID">
@@ -202,8 +203,8 @@
             </dialog>
         </c:otherwise>
     </c:choose>
-    <script src="${ctx}/shopify/js/automations.js?v=20261004-recipient-export"></script>
-    <script src="${ctx}/shopify/js/automation-workflows.js?v=36"></script>
+    <script src="${ctx}/shopify/js/automations.js?v=20261226-ga4"></script>
+    <script src="${ctx}/shopify/js/automation-workflows.js?v=37"></script>
 </main>
 </div>
 </body>

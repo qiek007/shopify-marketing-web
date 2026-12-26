@@ -2,7 +2,7 @@
         <section class="ga4-settings-card store-ga4-card" aria-labelledby="ga4-current-connection-title">
 <details class="store-panel-details store-ga4-details" data-store-panel="ga4"<c:if test="${param.openGa4 eq 'true'}"> open</c:if>>
 <summary class="ga4-card-heading" id="store-ga4-summary">
-                <div class="ga4-card-title"><span class="ga4-card-icon"><i class="fa fa-link" aria-hidden="true"></i></span><div><h2 id="ga4-current-connection-title">Google Analytics 4</h2><p><c:out value="${selectedShop}"/> · 邮件活动级购买评估</p></div></div>
+                <div class="ga4-card-title"><span class="ga4-card-icon"><i class="fa fa-link" aria-hidden="true"></i></span><div><h2 id="ga4-current-connection-title">Google Analytics 4</h2><p><c:out value="${selectedShop}"/> · 邮件活动级购买评估<c:if test="${sourceFilter.multiple}"> · 营销店铺共用一个 GA4 属性</c:if></p></div></div>
                 <div class="ga4-heading-actions">
                     <c:choose>
                         <c:when test="${ga4Connection.status eq 'CONNECTED'}"><span class="ga4-connection-badge"><i class="fa fa-check-circle" aria-hidden="true"></i> 已连接</span></c:when>
@@ -45,8 +45,12 @@
                         <dl class="ga4-connection-facts">
                             <div><dt><i class="fa fa-clock-o" aria-hidden="true"></i> Property 时区</dt><dd><c:out value="${ga4Connection.propertyTimeZone}"/></dd></div>
                             <div><dt><i class="fa fa-money" aria-hidden="true"></i> 报告币种</dt><dd><c:out value="${ga4Connection.reportCurrency}"/></dd></div>
-                            <div><dt><i class="fa fa-refresh" aria-hidden="true"></i> 最后成功同步</dt><dd><c:choose><c:when test="${not empty ga4Connection.lastSuccessfulSyncAt}"><time data-browser-time="<c:out value='${ga4Connection.lastSuccessfulSyncAt}'/>" datetime="<c:out value='${ga4Connection.lastSuccessfulSyncAt}'/>"><c:out value="${ga4Connection.lastSuccessfulSyncAt}"/></time></c:when><c:otherwise>尚未同步</c:otherwise></c:choose></dd></div>
+                            <div><dt><i class="fa fa-refresh" aria-hidden="true"></i> 最后成功同步</dt><dd><c:choose><c:when test="${not empty ga4Connection.lastSuccessfulSyncAt}"><time data-browser-time="<c:out value='${ga4Connection.lastSuccessfulSyncAt}'/>" datetime="<c:out value='${ga4Connection.lastSuccessfulSyncAt}'/>"><c:out value="${ga4Connection.lastSuccessfulSyncAt}"/></time></c:when><c:when test="${not empty ga4SyncHistory.lastSuccess}"><time data-browser-time="<c:out value='${ga4SyncHistory.lastSuccess}'/>" data-browser-time-format="date-time"><c:out value="${ga4SyncHistory.lastSuccess}"/></time>（该属性历史记录）</c:when><c:otherwise>暂无成功记录</c:otherwise></c:choose></dd></div>
                         </dl>
+                        <c:if test="${ga4Connection.healthStatus eq 'SYNC_FAILED' and not empty ga4SyncHistory.lastFailure}">
+                            <p class="store-ga4-warning">最近失败于 <time data-browser-time="<c:out value='${ga4SyncHistory.lastFailure}'/>" data-browser-time-format="date-time"><c:out value="${ga4SyncHistory.lastFailure}"/></time>。<c:if test="${ga4SyncHistory.noResponse}">GA4 连接器未返回报表，请管理员核对连接器日志。</c:if></p>
+                        </c:if>
+                        <c:if test="${sourceFilter.multiple}"><p class="store-ga4-scope">此处只统计已绑定属性收到的购买数据。连接新网店不会自动为该网店安装 GA4。</p></c:if>
                     </div>
                 </c:when>
                 <c:otherwise><div class="empty-state compact"><i class="fa fa-bar-chart"></i><strong>尚未连接 GA4</strong><span>准备 Service Account 和 Property ID 后，点击“配置连接”建立测试连接。</span></div></c:otherwise>

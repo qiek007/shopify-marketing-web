@@ -1373,6 +1373,15 @@
             const options = element('div', 'autom-workflow-template-options');
             const list = {matches: [], revision: 0, timer: null};
             const limit = products ? element('p', 'autom-workflow-asset-limit') : null;
+            const sourceTemplate = products && root.querySelector('template[data-storefront-template]');
+            const storeSource = sourceTemplate?.content?.querySelector('select')?.cloneNode(true);
+            if (storeSource) {
+                panel.append(storeSource);
+                storeSource.addEventListener('change', () => {
+                    host.clearTimeout(list.timer);
+                    load(++list.revision);
+                });
+            }
             panel.append(search, status, options);
             if (limit) panel.append(limit);
             picker.append(summary, panel);
@@ -1438,6 +1447,7 @@
                 const query = (search.value || '').trim();
                 const params = new URLSearchParams({shop});
                 if (query) params.set('q', query);
+                if (storeSource && storeSource.value) params.set('storeSource',storeSource.value);
                 list.matches = [];
                 status.textContent = '正在搜索…';
                 renderOptions();
@@ -1449,7 +1459,7 @@
                     if (!response.ok || response.redirected || !Array.isArray(items)) throw new Error();
                     if (revision !== list.revision || picker.isConnected === false) return;
                     list.matches = items.filter(item => typeof item?.sourceId === 'string' && item.sourceId).map(item => {
-                        labels.set(item.sourceId, [item.title, !products && item.code].filter(Boolean).join(' · ') || item.sourceId);
+                        labels.set(item.sourceId, [item.title, products && item.originLabel, !products && item.code].filter(Boolean).join(' · ') || item.sourceId);
                         return item.sourceId;
                     });
                     status.textContent = list.matches.length ? '' : (products ? '没有匹配的商品' : '没有匹配的有效优惠券');

@@ -17,6 +17,7 @@
   var detailLabel = root.querySelector('[data-trend-detail-label]');
   var customForm = root.querySelector('[data-trend-custom-form]');
   var customError = root.querySelector('[data-trend-custom-error]');
+  var sourceForm = document.querySelector('form[data-dashboard-source]');
   var lastRange = null;
   var requestVersion = 0;
   var ns = 'http://www.w3.org/2000/svg';
@@ -235,8 +236,8 @@
         + '\n邮件打开人数 ' + countLabel(opened[i])
         + '\n邮件点击人数 ' + countLabel(clicked[i])
         + '\n邮件退订 ' + countLabel(unsubscribed[i])
-        + '\nShopify 订单 ' + (data.shopifyOrdersAvailable ? countLabel(orders[i]) : '—')
-        + '\nShopify 金额 ' + (data.shopifyRevenueMixed ? '币种混合' : amount(day.shopifyOrderAmount, data.shopifyCurrency))
+        + '\n归因订单 ' + (data.shopifyOrdersAvailable ? countLabel(orders[i]) : '—')
+        + '\n归因金额 ' + (data.shopifyRevenueMixed ? '币种混合' : amount(day.shopifyOrderAmount, data.shopifyCurrency))
         + '\nGA4 邮件收入 ' + (data.ga4RevenueMixed ? '币种混合'
           : amount(day.ga4PurchaseRevenue, data.ga4Currency));
       tooltip.hidden = false;
@@ -257,8 +258,8 @@
       ['邮件发送数', 'emailSentCount'], ['邮件送达数', 'emailDeliveredCount'],
       ['邮件打开人数', 'emailOpenedCount'], ['邮件点击人数', 'emailClickedCount'],
       ['邮件退订数', 'emailUnsubscribedCount'],
-      ['Shopify 订单数', 'shopifyOrderCount', data.shopifyOrdersAvailable],
-      ['Shopify 订单金额', 'shopifyOrderAmount', data.shopifyOrdersAvailable, data.shopifyCurrency || '', data.shopifyRevenueMixed],
+      ['归因订单数', 'shopifyOrderCount', data.shopifyOrdersAvailable],
+      ['归因订单金额', 'shopifyOrderAmount', data.shopifyOrdersAvailable, data.shopifyCurrency || '', data.shopifyRevenueMixed],
       ['GA4 邮件购买收入', 'ga4PurchaseRevenue', data.ga4Connected, data.ga4Currency || '', data.ga4RevenueMixed]
     ];
     totals.replaceChildren();
@@ -315,11 +316,14 @@
     var notes = ['统计日按 ' + data.timeZone,
       '邮件为服务商提交数；批量任务按请求开始日、旧模式按请求开始时间归集',
       '送达、退订为回执次数，按活动汇总创建日归集；打开、点击为活动内去重收件人数，按首次记录日归集',
-      'Shopify 金额为未取消订单总额，未扣退款；GA4 为本平台邮件活动购买收入，两者口径独立'];
+      '归因订单按最近一次邮件点击归属，排除已取消订单，金额按归因净额汇总。' + (data.ga4Scoped ? 'GA4 按所选网店和属性报告日统计，全部网店包含未归属与历史数据' : 'GA4 为营销店铺合计')];
+    if (data.ga4Totals) Object.entries(data.ga4Totals).forEach(function (entry) {
+      notes.push('GA4 ' + entry[0] + ' ' + Number(entry[1]).toFixed(2));
+    });
     if (data.incomplete) notes.push('部分历史数据待汇总，合计仅包含已汇总的数据');
     if (daysAwaitingEngagement(data.days)) notes.push('部分邮件回执指标待汇总');
-    if (!data.shopifyOrdersAvailable) notes.push('当前店铺未接入 Shopify 订单，订单指标暂不可用');
-    if (data.shopifyRevenueMixed) notes.push('Shopify 订单币种混合，订单金额不合计展示');
+    if (!data.shopifyOrdersAvailable) notes.push('该店铺暂无归因订单来源，订单指标暂不可用');
+    if (data.shopifyRevenueMixed) notes.push('归因订单币种混合，订单金额不合计展示');
     if (data.ga4RevenueMixed) notes.push('GA4 报告币种混合，邮件购买收入不合计展示');
     if (!data.ga4Connected) notes.push('GA4 尚未连接，邮件购买收入暂不可用');
     if (data.ga4Connected && data.period === 'day') notes.push('GA4 邮件购买收入只提供当天汇总');
@@ -341,6 +345,15 @@
     return;
   }
   function load(period, dates) {
+    // Carry the applied period, not an unfinished edit in the custom date form.
+    if (sourceForm && sourceForm.elements) {
+      var fields = sourceForm.elements;
+      fields.trendPeriod.disabled = period === 'month';
+      fields.trendPeriod.value = period;
+      fields.trendFrom.disabled = fields.trendTo.disabled = !dates;
+      fields.trendFrom.value = dates ? dates.fromDate : '';
+      fields.trendTo.value = dates ? dates.toDate : '';
+    }
     var version = ++requestVersion;
     periods.forEach(function (button) { button.setAttribute('aria-pressed', String(button.dataset.trendPeriod === period)); });
     state.hidden = false;
@@ -350,6 +363,7 @@
     range.textContent = note.textContent = '';
     var url = new URL(root.dataset.trendUrl, window.location.href);
     url.searchParams.set('shop', root.dataset.shop);
+    if (root.dataset.storeSource) url.searchParams.set('storeSource', root.dataset.storeSource);
     url.searchParams.set('period', period);
     if (dates) {
       url.searchParams.set('fromDate', dates.fromDate);
@@ -417,5 +431,19 @@
       load('custom', { fromDate: from, toDate: to });
     });
   }
-  load('month');
+  var search = new URL(window.location.href).searchParams;
+  var initial = search.get('trendPeriod');
+  var from = search.get('trendFrom');
+  var to = search.get('trendTo');
+  var isoDate = /^\d{4}-\d{2}-\d{2}$/;
+  if (initial === 'custom' && customForm && isoDate.test(from) && isoDate.test(to) && from <= to) {
+    customForm.elements.fromDate.value = from;
+    customForm.elements.toDate.value = to;
+    if (customForm.elements.fromDate.value && customForm.elements.toDate.value) {
+      showCustomForm(true);
+      load('custom', { fromDate: from, toDate: to });
+      return;
+    }
+  }
+  load(['day', 'week', 'year'].indexOf(initial) >= 0 ? initial : 'month');
 }());

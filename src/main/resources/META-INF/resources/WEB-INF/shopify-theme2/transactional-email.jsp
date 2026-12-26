@@ -77,9 +77,7 @@
             </div>
             <div class="transaction-fields transaction-delivery-fields">
                 <div class="transaction-field">
-                    <label for="transaction-enabled">事务邮件服务</label>
-                    <select id="transaction-enabled" name="enabled" aria-describedby="transaction-enabled-help"><option value="false" ${!transactionalSettings.enabled ? 'selected' : ''}>关闭</option><option value="true" ${transactionalSettings.enabled ? 'selected' : ''}>启用</option></select>
-                    <p class="transaction-hint" id="transaction-enabled-help">同时控制验证码和邮箱验证链接邮件。</p>
+                    <%@ include file="../shared/transactional-email-switch.jspf" %>
                 </div>
                 <div class="transaction-field">
                     <label for="transaction-provider">默认发送通道</label>

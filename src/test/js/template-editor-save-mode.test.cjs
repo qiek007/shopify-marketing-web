@@ -50,14 +50,16 @@ function nativeUi(source, confirm = true) {
     const ids = { 'unsubscribe-label': element('取消订阅'), 'template-language': element('zh-CN'),
         'content-config': element('{}'), 'template-html': element(), 'template-save-overlay': overlay };
     let confirmations = 0;
+    // Only the submit handler runs in this sandbox. Model a template with no promotion annotations.
+    const promo = { accept: html => html, encode: html => html };
     const submit = vm.runInNewContext(`(function (event) {${source.slice(start, end)}\n})`, {
         document: { getElementById: id => ids[id], body: element() },
         window: { confirm(message) { confirmations++; assert.equal(message, '保存当前内容并同步到邮件通道'); return confirm; } },
-        activeEditorMode: 'source', sourceEditor: element('<p>Body</p>'), visualHtml: () => '<p>Body</p>',
+        promo, activeEditorMode: 'source', sourceEditor: element('<p>Body</p>'), visualHtml: () => '<p>Body</p>',
         contentConfig: {}, stateLabel: state, Blob, URL, MAX_TEMPLATE_PAYLOAD_BYTES: 18 * 1024 * 1024,
         alert(message) { assert.fail(message); }
     });
-    return { draft, sync, lifecycle, form, title, message, state,
+    return { draft, sync, lifecycle, form, title, message, state, html: ids['template-html'],
         confirmations: () => confirmations,
         submit(button) {
             const event = { currentTarget: form, submitter: button, defaultPrevented: false,
@@ -96,6 +98,7 @@ for (const page of pages) {
         test(`${page.label} native draft has no sync confirmation and disables only editor submit buttons`, () => {
             const ui = nativeUi(source);
             ui.submit(ui.draft);
+            assert.equal(ui.html.value, '<p>Body</p>');
             assert.equal(ui.form.elements.saveMode.value, 'DRAFT');
             assert.equal(ui.form.action, 'https://console.example/app/templates/draft');
             assert.equal(ui.confirmations(), 0);

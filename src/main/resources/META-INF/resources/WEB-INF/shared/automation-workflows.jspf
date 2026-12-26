@@ -5,6 +5,14 @@
      data-api-url="${ctx}/automation-workflows/api" data-tag-options-url="${ctx}/customers/tags/options"
      data-tag-create-url="${ctx}/customers/tags/catalog/ensure"
      data-product-options-url="${ctx}/templates/products" data-discount-options-url="${ctx}/templates/discounts">
+    <c:if test="${not empty productSources}">
+        <template data-storefront-template>
+            <select aria-label="商品来源网店">
+                <option value="">全部网店</option>
+                <c:forEach items="${productSources}" var="opt"><option value="<c:out value='${opt.id}'/>"><c:out value="${opt.label}"/></option></c:forEach>
+            </select>
+        </template>
+    </c:if>
     <div class="page-heading autom-workflow-page-heading" data-workflow-page-heading hidden>
         <nav aria-label="流程导航">
             <button type="button" class="action-button" data-workflow-back>

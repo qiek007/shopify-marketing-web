@@ -1,0 +1,12 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${not empty sourceFilter.choices}">
+    <label class="storefront-choice">
+        <span>来源网店</span>
+        <select name="storeSource" aria-label="来源网店">
+            <option value="">全部网店</option>
+            <c:forEach items="${sourceFilter.choices}" var="originChoice">
+                <option value="<c:out value='${originChoice.id}'/>"${sourceFilter.key eq originChoice.id ? ' selected' : ''}><c:out value="${originChoice.label}"/></option>
+            </c:forEach>
+        </select>
+    </label>
+</c:if>

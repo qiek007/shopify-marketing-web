@@ -1,0 +1,79 @@
+<%@ page pageEncoding="UTF-8" %>
+<dialog id="gmail-promo" aria-labelledby="gp-title" data-products="${ctx}/templates/products" data-discounts="${ctx}/templates/discounts">
+    <div class="gp-frame">
+        <div class="gp-header">
+            <div><h2 id="gp-title">Gmail 促销展示</h2><p>在收件人打开邮件前，展示优惠和商品。</p></div>
+            <label class="gp-switch"><input id="gp-enabled" type="checkbox" role="switch">启用展示</label>
+            <button type="button" id="gp-close" aria-label="关闭">×</button>
+        </div>
+        <div class="gp-content">
+            <section class="gp-edit">
+                <nav aria-label="注释编辑方式">
+                    <button type="button" id="gp-fields-tab" aria-pressed="true">可视化配置</button>
+                    <button type="button" id="gp-code-tab" aria-pressed="false">JSON-LD 源码</button>
+                </nav>
+                <div id="gp-fields">
+                    <h3>品牌与优惠</h3>
+                    <div class="gp-grid">
+                        <label class="gp-wide">品牌 Logo<div class="gp-line"><input data-key="logo" type="url" placeholder="https://"><button type="button" data-upload>上传图片</button></div></label>
+                        <label>优惠描述<input data-key="description" maxlength="45" placeholder="20% OFF"></label>
+                        <label>优惠码<input data-key="discountCode" maxlength="20" placeholder="GLOW20"></label>
+                        <label class="gp-wide">选择店铺优惠券<div class="gp-line"><input id="gp-discount-query" placeholder="优惠名称或代码"><button type="button" id="gp-discount-search">查询优惠</button></div></label>
+                        <div id="gp-discounts" class="gp-wide gp-results"></div>
+                        <label>开始时间（含时区）<input data-key="availabilityStarts" placeholder="2026-12-21T00:00:00+08:00"></label>
+                        <label>结束时间（含时区）<input data-key="availabilityEnds" placeholder="2026-12-28T23:59:59+08:00"></label>
+                        <label class="gp-wide">优惠落地页<input data-key="offerPageUrl" type="url" placeholder="https://"></label>
+                        <label>店铺首页<input data-key="merchantHomepageUrl" type="url" placeholder="https://"></label>
+                        <label>包邮说明<input data-key="freeShippingDescription" maxlength="45" placeholder="Free shipping"></label>
+                    </div>
+                    <h3>商品展示 <small id="gp-count"></small></h3>
+                    <p>1 张为单图，2–10 张为轮播。使用不同的 JPG 或 PNG 图片，比例统一为 1:1、4:5 或 1.91:1。</p>
+                    <c:if test="${not empty productSources}">
+                        <label>来源网店<select id="gp-source"><option value="">全部网店</option>
+                            <c:forEach items="${productSources}" var="option"><option value="<c:out value='${option.id}'/>"><c:out value="${option.label}"/></option></c:forEach>
+                        </select></label>
+                    </c:if>
+                    <div class="gp-line"><input id="gp-query" placeholder="按商品名称查询" aria-label="商品名称"><button type="button" id="gp-search">查询商品</button></div>
+                    <div id="gp-products" class="gp-results"></div>
+                    <div id="gp-cards"></div>
+                    <button id="gp-add" type="button">＋ 手动添加商品</button>
+                </div>
+                <div id="gp-code" hidden>
+                    <label>促销注释<textarea id="gp-json" spellcheck="false" placeholder="粘贴 JSON 数组或包含 JSON-LD 的 HTML"></textarea></label>
+                    <p>支持 Organization、DiscountOffer、PromotionCard。只使用固定值，不能包含模板变量或可执行脚本。</p>
+                </div>
+            </section>
+            <aside class="gp-preview">
+                <h3>收件箱模拟预览</h3>
+                <div class="gp-inbox">
+                    <div class="gp-line"><span class="gp-avatar"></span><strong id="gp-brand"></strong></div>
+                    <strong id="gp-subject"></strong>
+                    <div id="gp-badges"></div>
+                    <div id="gp-carousel"></div>
+                </div>
+                <p>价格、图片、链接和优惠码随当前模板版本保存。商品改价后需重新选择并发布。</p>
+                <p>实际展示由 Gmail 决定。请核对优惠有效期、图片和跳转地址。</p>
+            </aside>
+        </div>
+        <div class="gp-footer">
+            <span id="gp-message" role="status"></span>
+            <button type="button" id="gp-cancel">取消</button>
+            <button type="button" id="gp-check">检查并预览</button>
+            <button type="button" id="gp-apply">应用到模板</button>
+        </div>
+    </div>
+    <template id="gp-card-template">
+        <div class="gp-card">
+            <div class="gp-line"><strong></strong><button type="button" data-move="-1">上移</button><button type="button" data-move="1">下移</button><button type="button" data-remove>移除</button></div>
+            <div class="gp-grid">
+                <label class="gp-wide">商品图片<div class="gp-line"><input type="url" data-item="image" placeholder="https://"><button type="button" data-upload>上传图片</button></div></label>
+                <label class="gp-wide">商品链接<input type="url" data-item="url" placeholder="https://"></label>
+                <label>商品标题<input data-item="headline" maxlength="150"></label>
+                <label>位置<input data-item="position" type="number" min="1" step="1"></label>
+                <label>原价<input data-item="price" type="number" step="any" min="0"></label>
+                <label>币种<input data-item="priceCurrency" maxlength="3" placeholder="USD"></label>
+                <label>减免金额（非百分比）<input data-item="discountValue" type="number" step="any" min="0"></label>
+            </div>
+        </div>
+    </template>
+</dialog>

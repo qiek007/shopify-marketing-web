@@ -11,16 +11,19 @@
     <link rel="stylesheet" href="${ctx}/baseui/static/h-ui.admin/css/H-ui.admin.css">
     <link rel="stylesheet" href="${ctx}/baseui/lib/font-awesome-4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="${ctx}${uiAssetBase}/css/dashboard.css?v=20261217-store-avatar-large">
-    <link rel="stylesheet" href="${ctx}/shopify/css/store-domain-verification.css?v=20261028-dialog-layout">
-    <style>.cell-note.store-sync-note { max-width:none; white-space:nowrap; margin:10px 18px 14px; overflow-x:auto; text-overflow:clip; }
-    .store-sync-timing .cell-note { max-width:none; overflow-wrap:anywhere; }</style>
 </head>
 <body class="shopify-console">
 <%@ include file="fragments/header.jspf" %>
 <div class="console-layout">
     <%@ include file="fragments/navigation.jspf" %>
     <main class="console-main">
+        <%-- Console navigation replaces .console-main without copying the document head. --%>
+    <link rel="stylesheet" href="${ctx}/shopify/css/store-domain-verification.css?v=20261028-dialog-layout">
+    <link rel="stylesheet" href="${ctx}/shopify/css/store-transfer-confirmation.css?v=20261225-1">
+    <style>.cell-note.store-sync-note { max-width:none; white-space:nowrap; margin:10px 18px 14px; overflow-x:auto; text-overflow:clip; }
+    .store-sync-timing .cell-note { max-width:none; overflow-wrap:anywhere; }</style>
 <style data-store-panel-fold-styles>
+<%@ include file="/shopify/css/linked-stores.css" %>
 .store-panel-details > summary { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; list-style:none; cursor:pointer; }
 .store-panel-details > summary::-webkit-details-marker { display:none; }
 .store-panel-details > summary:focus-visible { outline:2px solid var(--green,#16845a); outline-offset:-2px; }
@@ -37,6 +40,8 @@
             <div><p class="eyebrow">我的店铺</p><h1><c:out value="${selectedShopDisplayName}" default="店铺状态"/></h1></div>
         </section>
         <c:if test="${not empty successMessage}"><div class="flash-message success"><i class="fa fa-check-circle"></i><c:out value="${successMessage}"/></div></c:if>
+        <%@ include file="../shared/installed-transfer.jspf" %>
+        <%@ include file="../shared/market-invitation.jspf" %>
         <c:if test="${not empty errorMessage}"><div class="flash-message danger"><i class="fa fa-exclamation-circle"></i><c:out value="${errorMessage}"/></div></c:if>
         <section class="content-section">
             <c:choose>
@@ -48,7 +53,7 @@
                     <c:set var="lastStoreSync" value="${currentStore.lastSyncedAt}"/>
                     <c:if test="${auwStore}"><c:set var="lastStoreSync" value="${customSync.syncState eq 'COMPLETED' and not empty customSync.lastCompletedAt ? customSync.lastCompletedAt : customAutomation.lastSuccessAt}"/></c:if>
                     <c:if test="${not empty shoplineSync}"><c:set var="lastStoreSync" value="${shoplineSync.lastSyncedAt}"/></c:if>
-                    <div class="table-wrap"><table class="status-table wide-table"><thead><tr><th>店铺</th><th>连接</th><th>商品</th><th>客户</th><th>订单</th><th>安装时间</th><th>最近同步</th></tr></thead><tbody><tr>
+                    <div class="table-wrap"><table class="status-table wide-table"><thead><tr><th>${sourceFilter.multiple ? '营销店铺与来源网店' : '店铺'}</th><th>连接</th><th>商品</th><th>客户</th><th>订单</th><th>${sourceFilter.multiple ? '安装 / 接入时间' : '安装时间'}</th><th>最近同步</th></tr></thead><tbody><tr>
                         <td>
                             <c:set var="storeCardName" value="${selectedShopDisplayName}"/>
                             <c:if test="${empty storeCardName or storeCardName eq currentStore.shopDomain}">
@@ -66,7 +71,15 @@
                                 <div>
                                     <strong><c:out value="${empty storeCardLabel ? currentStore.shopDomain : storeCardLabel}"/></strong>
                                     <c:if test="${not empty storeCardLabel and storeCardLabel ne currentStore.shopDomain}"><span class="cell-note"><c:out value="${currentStore.shopDomain}"/></span></c:if>
+                                    <c:choose>
+                                        <c:when test="${sourceFilter.multiple}">
+                                            <span class="store-main-label"><c:out value="${sourceFilter.primaryLabel}" default="主连接"/></span>
+                                            <span class="cell-note"><c:out value="${empty shoplineSync ? sourceProfile.connectorLabel : 'Shopline 连接器'}" default="未确认"/></span>
+                                        </c:when>
+                                        <c:otherwise>
                                     <span class="cell-note">来源类型：<c:out value="${empty shoplineSync ? sourceProfile.sourceLabel : 'SHOPLINE'}" default="暂不可用"/> · 连接器：<c:out value="${empty shoplineSync ? sourceProfile.connectorLabel : 'SHOPLINE 连接器'}" default="未确认"/></span>
+                                        </c:otherwise>
+                                    </c:choose>
                                 </div>
                             </div>
                         </td>
@@ -106,7 +119,7 @@
                                         <input type="hidden" name="_connectorSyncCsrf" value="<c:out value='${connectorSyncCsrf}'/>">
                                     </c:if>
                                     <button class="action-button" type="submit" ${not shopifyStore and not manualConnectorSync.ready ? 'disabled="disabled"' : ''}>
-                                        <i class="fa fa-refresh" aria-hidden="true"></i><span>立即同步</span>
+                                        <i class="fa fa-refresh" aria-hidden="true"></i><span>${sourceFilter.multiple ? '同步主网店' : '立即同步'}</span>
                                     </button>
                                 </form>
                                 <c:if test="${not shopifyStore and not manualConnectorSync.ready}">
@@ -120,14 +133,24 @@
                                     <input type="hidden" name="expectedVersion" value="<c:out value='${customSync.configVersion}'/>">
                                     <input type="hidden" name="expectedBatchId" value="<c:out value='${customSync.batchId}'/>">
                                     <input type="hidden" name="_connectionCsrf" value="<c:out value='${customConnectionCsrf}'/>">
-                                    <button class="action-button" type="submit"><i class="fa fa-refresh"></i><span>立即同步</span></button>
+                                    <button class="action-button" type="submit"><i class="fa fa-refresh"></i><span>${sourceFilter.multiple ? '同步主网店' : '立即同步'}</span></button>
                                 </form>
                             </c:if>
                             <c:if test="${auwStore and customSync.syncState eq 'ACTIVE'}"><span class="cell-note" role="status">同步中</span></c:if>
                         </div></td>
-                    </tr></tbody>
-                    <c:if test="${shopifyStore && currentStore.status eq 'ACTIVE'}">
-                        <tfoot><tr><td colspan="7" class="store-sync-note">每日自动同步（距上次成功同步满 24 小时），无需保持页面打开；也可点击“立即同步”提前执行。</td></tr></tfoot>
+                    </tr>
+                    <%@ include file="../shared/store-sources-status.jspf" %>
+                    </tbody>
+                    <c:if test="${sourceFilter.multiple or (shopifyStore and currentStore.status eq 'ACTIVE')}">
+                        <tfoot><tr><td colspan="7" class="store-sync-note">
+                            <c:choose>
+                                <c:when test="${sourceFilter.multiple}">
+                                    <c:if test="${shopifyStore and currentStore.status eq 'ACTIVE'}">主网店距上次成功同步满 24 小时后自动同步。</c:if>
+                                    新增网店独立同步，商品、客户和订单显示整轮同步状态。同步按钮仅操作所在行的网店。
+                                </c:when>
+                                <c:otherwise>每日自动同步（距上次成功同步满 24 小时），无需保持页面打开；也可点击“立即同步”提前执行。</c:otherwise>
+                            </c:choose>
+                        </td></tr></tfoot>
                     </c:if>
                     </table></div>
                     <c:if test="${not empty shoplineSync and (shoplineSync.automaticSync or not empty shoplineSync.sourceWatermark or not empty shoplineSync.syncStatus)}">
@@ -146,16 +169,6 @@
         </section>
         <c:if test="${not empty selectedShop}">
             <c:url var="quotaHistoryUrl" value="/stores/quota/history"><c:param name="shop" value="${selectedShop}"/></c:url>
-            <c:url var="transactionalEmailUrl" value="/stores/transactional-email"><c:param name="shop" value="${selectedShop}"/></c:url>
-            <section class="content-section spaced-section store-overview-panel store-transactional-section" aria-labelledby="store-transactional-heading">
-                <div class="store-panel-heading">
-                    <div class="store-panel-title">
-                        <span class="store-panel-icon"><i class="fa fa-envelope-o" aria-hidden="true"></i></span>
-                        <div><h2 id="store-transactional-heading">事务邮件</h2><p>配置邮箱验证码和验证链接邮件，查看发送记录、送达状态与用量。</p></div>
-                    </div>
-                    <a class="primary-button" data-transactional-email-entry href="<c:out value='${transactionalEmailUrl}'/>"><i class="fa fa-envelope-o" aria-hidden="true"></i><span>事务邮件设置与用量</span><i class="fa fa-angle-right" aria-hidden="true"></i></a>
-                </div>
-            </section>
             <section class="content-section spaced-section store-overview-panel store-quota-section">
 <details class="store-panel-details store-quota-details" data-store-panel="quota">
                 <summary class="store-panel-heading" id="store-quota-summary">
@@ -183,43 +196,18 @@
             </div>
 </details>
 </section>
+            <c:url var="transactionalEmailUrl" value="/stores/transactional-email"><c:param name="shop" value="${selectedShop}"/></c:url>
+            <section class="content-section spaced-section store-overview-panel store-transactional-section" aria-labelledby="store-transactional-heading">
+                <div class="store-panel-heading">
+                    <div class="store-panel-title">
+                        <span class="store-panel-icon"><i class="fa fa-envelope-o" aria-hidden="true"></i></span>
+                        <div><h2 id="store-transactional-heading">事务邮件</h2><p>配置邮箱验证码和验证链接邮件，查看发送记录、送达状态与用量。</p></div>
+                    </div>
+                    <a class="primary-button" data-transactional-email-entry href="<c:out value='${transactionalEmailUrl}'/>"><i class="fa fa-envelope-o" aria-hidden="true"></i><span>事务邮件设置与用量</span><i class="fa fa-angle-right" aria-hidden="true"></i></a>
+                </div>
+            </section>
         </c:if>
         <c:if test="${not empty selectedShop}">
-            <c:if test="${shopifyStore}">
-            <c:url var="pixelStatusUrl" value="/stores/web-pixel/status"><c:param name="shop" value="${selectedShop}"/></c:url>
-            <c:url var="reauthorizeUrl" value="/shopify/install"><c:param name="shop" value="${selectedShop}"/></c:url>
-            <section class="content-section spaced-section store-overview-panel" data-store-pixel-status
-                     data-status-url="${pixelStatusUrl}" data-can-configure="${canConfigureSender}"
-                     data-can-reauthorize="${canManageStoreLifecycle}">
-<details class="store-panel-details store-pixel-details" data-store-panel="pixel">
-<summary class="store-panel-heading" id="store-pixel-summary">
-                <div class="store-panel-title">
-                    <span class="store-panel-icon"><i class="fa fa-line-chart" aria-hidden="true"></i></span>
-                    <div><h2>客户行为采集</h2><p>通过 Shopify Web Pixel 采集浏览、商品查看、搜索、加购与结账事件</p></div>
-                </div>
-                <div class="store-panel-actions">
-                    <span class="store-panel-badge pending" data-pixel-state role="status">
-                        <i class="fa fa-spinner fa-spin" aria-hidden="true"></i><span>加载中</span>
-                    </span>
-                    <div class="pixel-heading-actions" data-pixel-actions hidden>
-                        <a class="primary-button" href="${reauthorizeUrl}" data-pixel-reauthorize hidden><i class="fa fa-refresh" aria-hidden="true"></i><span>重新授权 Shopify</span></a>
-                        <form method="post" action="${ctx}/stores/web-pixel/enable" data-pixel-enable hidden>
-                            <input type="hidden" name="shop" value="${selectedShop}">
-                            <button class="primary-button" type="submit"><i class="fa fa-plug" aria-hidden="true"></i><span data-pixel-submit-label>启用客户行为采集</span></button>
-                        </form>
-                    </div>
-                    <span class="store-panel-toggle" aria-hidden="true"><i class="fa fa-chevron-down"></i></span>
-                </div>
-            </summary>
-<div class="store-panel-content">
-                <div class="system-notice" data-pixel-notice><i class="fa fa-spinner fa-spin" data-pixel-icon></i><div><strong data-pixel-message>正在读取客户行为采集状态</strong><span data-pixel-id hidden></span></div></div>
-            </div>
-</details>
-</section>
-            </c:if>
-            <c:if test="${canConfigureStore}">
-                <%@ include file="fragments/store-ga4-connection.jspf" %>
-            </c:if>
             <section class="content-section spaced-section store-overview-panel">
                 <details class="store-sender-details">
                 <summary class="store-panel-heading">
@@ -255,6 +243,22 @@
                 </div>
                 </details>
             </section>
+            <c:if test="${shopifyStore or not empty shoplineSync or auwStore or sourceFilter.multiple}">
+                <c:url var="pixelStatusUrl" value="/stores/web-pixel/status"><c:param name="shop" value="${selectedShop}"/></c:url>
+                <c:url var="reauthorizeUrl" value="/shopify/install"><c:param name="shop" value="${selectedShop}"/></c:url>
+                <section class="content-section spaced-section store-overview-panel"
+                         ${shopifyStore ? 'data-store-pixel-status' : ''}
+                         data-status-url="${pixelStatusUrl}" data-can-configure="${canConfigureSender}"
+                         data-can-reauthorize="${canManageStoreLifecycle}">
+                    <%@ include file="../shared/store-live-panel.jspf" %>
+                </section>
+            </c:if>
+            <c:if test="${canConfigureStore}">
+                <c:choose>
+                    <c:when test="${not empty ga4Stores}"><%@ include file="../shared/ga4-storefronts.jspf" %></c:when>
+                    <c:otherwise><%@ include file="fragments/store-ga4-connection.jspf" %></c:otherwise>
+                </c:choose>
+            </c:if>
             <section class="content-section spaced-section store-overview-panel">
                 <details class="store-member-details" data-management-department-bound="${managementDepartmentBound}">
                 <summary class="store-panel-heading">
@@ -366,10 +370,10 @@
 
         function renderPixelBadge(current) {
             var labels = {
-                ENABLED: '已启用', PENDING: '等待自动配置', RETRYING: '等待自动重试',
+                ENABLED: '${primaryPaused ? "采集已停用" : "采集已开启"}', PENDING: '等待自动配置', RETRYING: '等待自动重试',
                 DISABLED: '未配置', REAUTHORIZATION_REQUIRED: '需要重新授权', UNAVAILABLE: '状态暂不可用'
             };
-            var enabled = current === 'ENABLED';
+            var enabled = current === 'ENABLED' && ${primaryPaused ? 'false' : 'true'};
             state.classList.toggle('pending', !enabled);
             state.querySelector('i').className = enabled ? 'fa fa-check-circle' : 'fa fa-info-circle';
             state.querySelector('span').textContent = labels[current] || labels.UNAVAILABLE;
@@ -378,9 +382,13 @@
         function renderPixelStatus(result) {
             var current = result.state || 'UNAVAILABLE';
             renderPixelBadge(current);
+            var trigger = panel.querySelector('[data-primary-trigger]');
+            if (trigger && ${liveControlsAvailable and liveWorkflowEnabled and not primaryPaused ? 'true' : 'false'}) {
+                trigger.textContent = current === 'ENABLED' ? '实时触发已开启' : '请核对平台像素配置';
+            }
             notice.classList.toggle('danger', current === 'UNAVAILABLE');
             icon.className = current === 'ENABLED' ? 'fa fa-line-chart' : 'fa fa-info-circle';
-            message.textContent = result.message || '客户行为采集状态暂不可用';
+            message.textContent = current === 'ENABLED' && result.pixelId ? '像素 ID' : (result.message || '客户行为采集状态暂不可用');
             pixelId.textContent = result.pixelId || '';
             pixelId.hidden = !result.pixelId;
             if (panel.dataset.canConfigure === 'true') {
@@ -388,7 +396,7 @@
                 reauthorize.hidden = !canReauthorize || current !== 'REAUTHORIZATION_REQUIRED';
                 enable.hidden = current === 'REAUTHORIZATION_REQUIRED';
                 if (submitLabel) submitLabel.textContent = current === 'ENABLED'
-                        ? '更新采集配置' : '启用客户行为采集';
+                        ? '更新采集配置' : '${sourceFilter.multiple ? "启用主网店采集" : "启用客户行为采集"}';
             }
         }
 

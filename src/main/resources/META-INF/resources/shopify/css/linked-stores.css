@@ -1,0 +1,10 @@
+.store-ga4-scope {color:#536979; font-size:12px; line-height:1.6; margin:0}
+.store-identity .store-main-label {display:block; font-size:13px; line-height:1.6; margin-top:3px; overflow-wrap:anywhere; white-space:normal}
+.linked-store .linked-state:is([data-state=ACTIVE],[data-state=READY]) {color:#137551}
+.linked-store .linked-state:is([data-state=FAILED],[data-state=EXPIRED]),.store-ga4-warning {color:#934b12}
+.store-ga4-warning {line-height:1.6; margin:10px 0; font-size:13px}
+.linked-store-action form {margin:0}
+.linked-store-action button {min-height:34px;white-space:nowrap}
+.linked-store-action button span {font-size:inherit;color:inherit}
+.linked-store-action button:disabled {opacity:.65;cursor:not-allowed}
+.linked-store .linked-store-hint {white-space:normal;max-width:340px;font-size:12px;line-height:1.6;margin:8px 0 0;color:#84511a;background:#fff8e9;padding:8px 12px;border-radius:5px}

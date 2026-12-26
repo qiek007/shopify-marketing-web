@@ -4,7 +4,7 @@
     <c:when test="${customerOrdersMobile}">
         <c:forEach items="${customerOrderRows}" var="order">
             <article class="mc-order">
-                <strong><c:out value="${order.orderName}"/></strong>
+                <strong><c:out value="${order.orderName}"/></strong><c:if test="${not empty customerDetail.orderOriginNames[order.sourceId]}"><p class="mc-meta"><c:out value="${customerDetail.orderOriginNames[order.sourceId]}"/></p></c:if>
                 <%@ include file="/WEB-INF/shared/customer-order-classification.jspf" %>
                 <p><c:out value="${order.currency}"/> <c:out value="${order.totalPrice}"/> · 商品 <c:out value="${order.totalQuantity}"/> 件</p>
                 <p class="mc-meta">财务 <c:out value="${order.financialStatus}"/> · 履约 <c:out value="${order.fulfillmentStatus}"/> · 优惠 <c:out value="${order.totalDiscounts}"/></p>
@@ -19,7 +19,7 @@
                 <tbody>
                 <c:forEach items="${customerOrderRows}" var="order">
                     <tr>
-                        <td><strong><c:out value="${order.orderName}"/></strong><%@ include file="/WEB-INF/shared/customer-order-classification.jspf" %></td>
+                        <td><strong><c:out value="${order.orderName}"/></strong><c:if test="${not empty customerDetail.orderOriginNames[order.sourceId]}"><span class="cell-note"><c:out value="${customerDetail.orderOriginNames[order.sourceId]}"/></span></c:if><%@ include file="/WEB-INF/shared/customer-order-classification.jspf" %></td>
                         <td><c:out value="${order.financialStatus}"/></td>
                         <td><c:out value="${order.fulfillmentStatus}"/></td>
                         <td><c:out value="${order.totalQuantity}"/></td>

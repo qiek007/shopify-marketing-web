@@ -1,0 +1,42 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${canConfigureStore and canConfigureSender and liveControlsAvailable and not empty connectorSyncCsrf and not empty liveVersion and not empty liveId}">
+    <c:if test="${allowRefresh and not liveRefreshAvailable}">
+        <span class="live-upgrade" title="当前核心节点尚不支持更新采集配置，请在升级后刷新">
+            <button class="action-button" type="button" disabled aria-label="更新采集配置，需先升级核心服务">
+                <i class="fa fa-plug" aria-hidden="true"></i><span>更新采集配置</span>
+            </button>
+        </span>
+    </c:if>
+    <c:if test="${liveRefreshAvailable and allowRefresh}">
+        <form method="post" action="${ctx}/stores/live" class="live-refresh"
+              onsubmit="if(!window.confirm(this.querySelector('button').title))return false;this.elements.confirmLive.value='yes';this.querySelector('button').disabled=true;this.querySelector('button span').textContent='更新中…';">
+            <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+            <input type="hidden" name="sourceId" value="<c:out value='${liveId}'/>">
+            <input type="hidden" name="sourceVersion" value="<c:out value='${liveVersion}'/>">
+            <input type="hidden" name="_connectorSyncCsrf" value="<c:out value='${connectorSyncCsrf}'/>">
+            <c:if test="${liveId eq 'primary'}"><input type="hidden" name="binding" value="<c:out value='${shoplineSync.pixelRefreshKey}'/>"></c:if>
+            <input type="hidden" name="liveMode" value="REFRESH">
+            <input type="hidden" name="confirmLive" value="">
+            <button class="action-button" type="submit" ${refreshBusy ? 'disabled' : ''}
+                    title="<c:out value='${liveLabel}'/>&#10;${refreshBusy ? '网店正在同步或更新配置，请稍后刷新。' : '确认更新此网店的采集配置？将保留当前启用状态，不回放历史事件。'}">
+                <i class="fa fa-plug" aria-hidden="true"></i><span>更新采集配置</span>
+            </button>
+        </form>
+    </c:if>
+    <form method="post" action="${ctx}/stores/live" class="live-control"
+          onsubmit="if(!window.confirm(this.querySelector('button').title))return false;this.elements.confirmLive.value='yes';this.querySelector('button').disabled=true;">
+        <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+        <input type="hidden" name="sourceId" value="<c:out value='${liveId}'/>">
+        <input type="hidden" name="sourceVersion" value="<c:out value='${liveVersion}'/>">
+        <input type="hidden" name="_connectorSyncCsrf" value="<c:out value='${connectorSyncCsrf}'/>">
+        <c:if test="${liveId eq 'primary'}"><input type="hidden" name="binding" value="<c:out value='${primaryLive.binding}'/>"></c:if>
+        <input type="hidden" name="liveMode" value="${liveOn ? 'OFF' : 'ON'}">
+        <button class="${liveOn ? 'action-button' : 'primary-button'}" type="submit"
+                title="<c:out value='${liveLabel}'/>&#10;${liveOn ? '确认停止此网店的行为采集和实时触发？常规数据同步继续运行。' : '确认启用此网店的行为采集和实时触发？新的加购或结账事件可能触发已启用的自动营销邮件。'}"
+                ${not liveOn and not liveWorkflowEnabled ? 'disabled' : ''}>
+            <i class="fa ${liveOn ? 'fa-pause' : 'fa-power-off'}" aria-hidden="true"></i>
+            <span>${liveOn ? '停用采集与触发' : '启用采集与触发'}</span>
+        </button>
+        <input type="hidden" name="confirmLive" value="">
+    </form>
+</c:if>

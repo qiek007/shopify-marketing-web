@@ -342,7 +342,7 @@ class ThemeResourceParityTest {
         String dashboard = Files.readString(ROOT.resolve("WEB-INF/shopify/dashboard.jsp"));
         String script = Files.readString(ROOT.resolve("shopify/js/dashboard-trend.js"));
 
-        assertThat(dashboard).contains("dashboard-trend.js?v=20261204-send-delivery");
+        assertThat(dashboard).contains("dashboard-trend.js?v=20261226-ga4");
         assertThat(script).contains(
                 "event.clientY - visual.getBoundingClientRect().top + 14",
                 "visual.clientHeight - tooltip.offsetHeight - 8")
@@ -507,8 +507,9 @@ class ThemeResourceParityTest {
                     .resolve("fragments/navigation.jspf"));
 
             for (String path : paths) {
+                String scope=Set.of("dashboard","customers","products").contains(path)?"${storeSourceQuery}":"";
                 assertThat(navigation).contains(
-                        "href=\"${ctx}/" + path + "?shop=${selectedShop}\"");
+                        "href=\"${ctx}/" + path + "?shop=${selectedShop}"+scope+"\"");
             }
         }
     }
@@ -556,9 +557,7 @@ class ThemeResourceParityTest {
                     "class=\"filter-form list-filter-form\"", "name=\"name\"",
                     "name=\"subject\"", "name=\"updatedFrom\"", "name=\"updatedTo\"",
                     "${templateNameFilter}", "${templateSubjectFilter}",
-                    "<%@ include file=\"/WEB-INF/shared/template-pagination.jspf\" %>");
-            assertThat(Files.readString(ROOT.resolve("WEB-INF/shared/template-pagination.jspf")))
-                    .contains("<c:param name=\"updatedFrom\"", "<c:param name=\"updatedTo\"");
+                    "<c:param name=\"updatedFrom\"", "<c:param name=\"updatedTo\"");
             assertThat(automations).contains(
                     "class=\"filter-form list-filter-form automation-filter-form\"", "name=\"name\"",
                     "name=\"status\"", "name=\"triggerEvent\"",
@@ -721,7 +720,7 @@ class ThemeResourceParityTest {
                     "UTM 内容", "${campaignDetail.utmContentDisplayName}");
             assertThat(automations).contains(
                     "dashboard.css?v=20261002-utm-override",
-                    "automations.js?v=20261004-recipient-export",
+                    "automations.js?v=20261226-ga4",
                     "ga4-utm-parameters",
                     "data-automation-utm-source",
                     "data-automation-utm-medium",
@@ -879,7 +878,9 @@ class ThemeResourceParityTest {
     }
 
     private static String templateCatalogContract(Path page) throws Exception {
-        return Files.readString(page)
+        String template=Files.readString(page);
+        assertThat(template).contains("/WEB-INF/shared/template-pagination.jspf");
+        return template+Files.readString(ROOT.resolve("WEB-INF/shared/template-pagination.jspf"))
                 + Files.readString(page.getParent().resolve("fragments/template-preview.jspf"))
                 + Files.readString(ROOT.resolve("shopify/js/template-version-preview.js"));
     }

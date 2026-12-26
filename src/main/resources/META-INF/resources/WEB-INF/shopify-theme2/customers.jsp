@@ -19,10 +19,12 @@
         <section class="page-heading"><div><p class="eyebrow">客户管理</p></div></section>
         <section class="content-section">
             <div class="section-heading"><div><h2>客户列表</h2><p>每页显示 10 位客户，查询结果同步分页</p></div><div class="section-heading-actions"><span id="customer-result-count" class="section-count" data-customer-result-count>正在统计</span><c:if test="${not empty selectedShop and canManageCustomers}"><c:url var="customerTagCatalogUrl" value="/customers/tags"><c:param name="shop" value="${selectedShop}"/></c:url><a class="action-button" href="<c:out value='${customerTagCatalogUrl}'/>"><i class="fa fa-tags" aria-hidden="true"></i><span>标签管理</span></a><a class="action-button" href="${ctx}/customers/deleted?shop=${selectedShop}"><i class="fa fa-trash-o" aria-hidden="true"></i><span>已删除客户</span></a><a class="primary-button compact" href="${ctx}/customers/imports?shop=${selectedShop}"><i class="fa fa-upload"></i>导入客户</a></c:if></div></div>
+            <c:if test="${not empty sourceFilter.choices}"><p class="storefront-note">按网店筛选客户归属。订单数和累计消费为营销店铺合计。批量操作请在全部网店下进行。</p></c:if>
             <form class="workspace-form" method="get" action="${ctx}/customers/results" data-customer-results-form data-initial-page="${empty param.page ? 1 : param.page}" data-customer-tags-url="${ctx}/customers/tags/options">
                 <input type="hidden" name="shop" value="${selectedShop}">
                 <input type="hidden" name="size" value="${param.size eq '20' or param.size eq '30' ? param.size : '10'}">
                 <div class="form-grid">
+                    <%@ include file="/WEB-INF/shared/storefront-selector.jspf" %>
                     <label><span>姓名或邮箱</span><input name="q" value="<c:out value='${customerFilter.search}'/>" placeholder="搜索姓名或邮箱"></label>
                     <div class="customer-tag-field"><span>客户标签</span><details class="customer-tag-select"><summary><span data-customer-tag-summary>${empty customerFilter.tags ? '全部标签' : '已选标签'}</span><i class="fa fa-chevron-down"></i></summary><div class="customer-tag-options"><%@ include file="/WEB-INF/shared/customer-tag-search.jspf" %><c:set var="untaggedSelected" value="false"/><c:forEach items="${customerFilter.tags}" var="selectedTag"><c:if test="${selectedTag eq '__UNTAGGED__'}"><c:set var="untaggedSelected" value="true"/></c:if></c:forEach><label class="customer-tag-option-special"><input type="checkbox" name="tag" value="__UNTAGGED__" data-untagged="true" data-tag-selected="${untaggedSelected}"${untaggedSelected ? ' checked' : ''}><span>无标签</span></label><c:forEach items="${customerFilter.tags}" var="selectedTag"><c:if test="${selectedTag ne '__UNTAGGED__'}"><label><input type="checkbox" name="tag" value="<c:out value='${selectedTag}'/>" data-tag-selected="true" checked><span><c:out value="${selectedTag}"/></span></label></c:if></c:forEach><span class="muted-text" data-no-customer-tags>正在加载标签…</span></div></details></div>
                     <label><span class="customer-range-heading"><span>行为类型</span><small class="customer-filter-hint">（邮件打开数据可能受邮箱隐私代理影响，仅作为筛选参考）</small></span><select name="activity"><option value="">不限</option><optgroup label="站内行为"><option value="VIEWED"${customerFilter.activity eq 'VIEWED' ? ' selected' : ''}>有浏览记录</option><option value="CARTED"${customerFilter.activity eq 'CARTED' ? ' selected' : ''}>有加入购物车记录</option><option value="ORDERED"${customerFilter.activity eq 'ORDERED' ? ' selected' : ''}>有订单记录</option></optgroup><optgroup label="邮件互动"><option value="EMAIL_DELIVERED"${customerFilter.activity eq 'EMAIL_DELIVERED' ? ' selected' : ''}>已送达邮件</option><option value="EMAIL_OPENED"${customerFilter.activity eq 'EMAIL_OPENED' ? ' selected' : ''}>已打开邮件</option><option value="EMAIL_CLICKED"${customerFilter.activity eq 'EMAIL_CLICKED' ? ' selected' : ''}>已点击链接</option><option value="EMAIL_FAILED"${customerFilter.activity eq 'EMAIL_FAILED' ? ' selected' : ''}>发送失败/退信</option><option value="EMAIL_DELIVERED_NOT_OPENED"${customerFilter.activity eq 'EMAIL_DELIVERED_NOT_OPENED' ? ' selected' : ''}>最近送达未打开</option><option value="EMAIL_OPENED_NOT_CLICKED"${customerFilter.activity eq 'EMAIL_OPENED_NOT_CLICKED' ? ' selected' : ''}>最近打开未点击</option></optgroup></select></label>
@@ -417,6 +419,7 @@
                     var params = new URLSearchParams(new FormData(form));
                     params.set('page', page || '1');
                     if (cursor) params.set('cursor', cursor);
+
                     loading();
                     fetch(form.action + '?' + params.toString(), {
                         credentials: 'same-origin', signal: activeRequest.signal,
@@ -438,7 +441,22 @@
                         lastSuccessfulQuery.delete('cursor');
                         lastSuccessfulQuery.delete('size');
                         lastSuccessfulTotal = total && total.dataset.customerTotalExact === 'true' ? total.dataset.customerTotal : null;
-                        if (bulkActions) bulkActions.hidden = false;
+                        var selectedSource=params.get('storeSource');
+                        if(selectedSource!==null) {
+                            var selectedUrl=new URL(location.href);
+                            if(selectedSource) selectedUrl.searchParams.set('storeSource',selectedSource);
+                            else selectedUrl.searchParams.delete('storeSource');
+                            selectedUrl.searchParams.set('page',lastSuccessfulPage);
+                            window.history.replaceState(window.history.state, '', selectedUrl.toString());
+                            document.querySelectorAll('.console-sidebar a[href]').forEach(function(a) {
+                                var url=new URL(a.href,location.href);
+                                if(!/\/(dashboard|customers|products|orders|discounts)$/.test(url.pathname))return;
+                                if(selectedSource)url.searchParams.set('storeSource',selectedSource);
+                                else url.searchParams.delete('storeSource');
+                                a.href=url.href;
+                            });
+                        }
+                        if (bulkActions) bulkActions.hidden = !!selectedSource;
                     }).catch(function (error) {
                         if (error.name === 'AbortError') return;
                         host.innerHTML = '<div class="empty-state compact"><i class="fa fa-exclamation-circle"></i><strong>客户数据加载失败</strong><span>请稍后重新查询</span></div>';
@@ -460,6 +478,7 @@
                     lastSuccessfulQuery = null;
                     lastSuccessfulTotal = null;
                     if (bulkActions) bulkActions.hidden = true;
+                    if (event.target.name === 'storeSource') { load(1); return; }
                     if (event.target.name === 'activity') { updateDateDescription(); updateBehaviorCountFilters(); }
                     if (event.target.name !== 'tag') return;
                     if (event.target.checked && event.target.dataset.untagged === 'true') {
@@ -541,6 +560,7 @@
                 }
                 if (reset) reset.addEventListener('click', function () {
                     form.reset();
+                    if(form.elements.storeSource) form.elements.storeSource.value = '';
                     updateTagSummary();
                     updateBehaviorCountFilters();
                     if (activeRequest) activeRequest.abort();

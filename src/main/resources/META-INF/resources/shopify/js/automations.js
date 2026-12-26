@@ -187,6 +187,29 @@
     messageNode.textContent = message || '';
     messageNode.hidden = !message;
     var metrics = detail.querySelector('[data-automation-ga4-metrics]');
+    var stores = detail.querySelector('[data-ga4-stores]');
+    if (stores) {
+      stores.replaceChildren();
+      stores.hidden = !ga4.showMetrics || !Array.isArray(ga4.storefronts) || !ga4.storefronts.length;
+      if (!stores.hidden) {
+        var table = document.createElement('table');
+        table.className = 'status-table';
+        var head = table.createTHead().insertRow();
+        ['GA4 购买归属', '购买次数', '购买收入'].forEach(function (title) {
+          var th = document.createElement('th');
+          th.textContent = title;
+          head.appendChild(th);
+        });
+        var body = table.createTBody();
+        ga4.storefronts.forEach(function (entry) {
+          var row = body.insertRow();
+          [entry.label, entry.count, entry.revenue + ' ' + entry.currency].forEach(function (value) {
+            row.insertCell().textContent = value;
+          });
+        });
+        stores.appendChild(table);
+      }
+    }
     metrics.hidden = !ga4.showMetrics;
     if (!ga4.showMetrics) return;
     detail.querySelector('[data-automation-ga4-count]').textContent = text(ga4.purchaseCountDisplay, '0');

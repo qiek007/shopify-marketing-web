@@ -1,0 +1,74 @@
+#gp-open { display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:1px solid #b7ccc5;background:#fff;color:#175d49;border-radius:4px;cursor:pointer;white-space:nowrap;font-size:13px }
+#gp-open.gp-on { background:#e2f5ec;color:#116443;border-color:#64b698 }
+#gp-open.gp-on::after { content:"";width:7px;height:7px;background:#148957;border-radius:50% }
+#gmail-promo { --accent:#127653;--line:#dce5ea;--muted:#576e7e; color:#152e40;border:0;padding:0;border-radius:12px;width:min(1130px,96vw);max-width:none;max-height:94vh;margin:auto;background:#fff;box-shadow:0 20px 80px #0d24373d;font-size:14px;line-height:1.5;overflow:hidden }
+#gmail-promo:not([open]),#gmail-promo [hidden],#gmail-promo .gp-results:empty {display:none!important}
+#gmail-promo::backdrop {background:#11273788}
+#gmail-promo * {box-sizing:border-box}
+#gmail-promo :is(h2,h3,p,label,nav,aside,section){margin:0;padding:0;float:none;line-height:1.55}
+#gmail-promo .gp-frame {height:min(850px,92vh);display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#gmail-promo :is(.gp-header,.gp-footer,.gp-line,nav,#gp-badges){display:flex;align-items:center;gap:10px}
+#gmail-promo .gp-header,#gmail-promo .gp-footer {padding:15px 22px;flex-wrap:wrap;background:#fff}
+#gmail-promo .gp-header {border-bottom:1px solid var(--line)}
+#gmail-promo h2 {font-size:19px;font-weight:650}
+#gmail-promo h3 {font-size:15px;font-weight:650;margin:18px 0 10px}
+#gmail-promo p,#gmail-promo small,#gp-message {color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+#gmail-promo button {border:1px solid #c6d5de;cursor:pointer;color:#234355;background:#fff;padding:7px 12px;border-radius:5px;font:inherit;font-size:13px;white-space:nowrap;line-height:1.5}
+#gmail-promo button:hover,#gp-open:hover{color:#096343;background:#effaf5;border-color:var(--accent)}
+#gmail-promo button:disabled {opacity:.48;cursor:default}
+#gmail-promo :is(button,input,textarea,select):focus-visible,#gp-open:focus-visible {outline:2px solid #158566;outline-offset:1px}
+#gmail-promo .gp-switch {margin-left:auto;display:flex;align-items:center;gap:7px;cursor:pointer}
+#gmail-promo #gp-enabled {appearance:none;width:36px;height:20px;padding:2px;border:0;border-radius:14px;background:#97a8b3;cursor:pointer;margin:0}
+#gp-enabled::before {display:block;content:"";width:16px;height:16px;border-radius:50%;background:white}
+#gmail-promo #gp-enabled:checked {background:var(--accent)}
+#gp-enabled:checked::before {transform:translateX(16px)}
+#gmail-promo #gp-close {font-size:22px;padding:0 8px;border:0}
+#gmail-promo .gp-content {display:grid;grid-template-columns:56% 44%;min-height:0}
+#gmail-promo .gp-edit,#gmail-promo .gp-preview {overflow:auto;min-width:0;padding:18px 22px 24px}
+#gmail-promo .gp-preview {background:#f3f7f8;border-left:1px solid var(--line)}
+#gmail-promo .gp-preview h3 {margin-top:0}
+#gmail-promo .gp-preview p {margin-top:14px}
+#gmail-promo nav {background:#f1f5f7;gap:4px;padding:4px;border-radius:7px}
+#gmail-promo nav button {flex:1;background:none;border-color:transparent;color:var(--muted)}
+#gmail-promo nav [aria-pressed=true] {background:white;border-color:var(--line);color:var(--accent);font-weight:650}
+#gmail-promo .gp-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#gmail-promo .gp-wide {grid-column:1/-1}
+#gmail-promo label {display:grid;gap:4px;font-size:13px;color:#30495b;font-weight:500;min-width:0}
+#gmail-promo :is(input:not([type=checkbox]),select,textarea){display:block;background:white;color:#152e40;border:1px solid #bfcfd8;min-width:0;width:100%;height:36px;border-radius:5px;padding:7px 10px;font:inherit;font-weight:400;line-height:1.45}
+#gmail-promo .gp-line input {flex:1}
+#gmail-promo .gp-line button {flex:none}
+#gmail-promo #gp-json {font:13px/1.6 Consolas,monospace;height:48vh;resize:vertical}
+#gmail-promo #gp-code,#gp-fields>label,#gp-fields>.gp-line,#gp-add {margin-top:12px}
+#gmail-promo .gp-card {margin-top:14px;padding:12px;background:#f6f9fa;border:1px solid var(--line);border-radius:8px}
+#gmail-promo .gp-card>.gp-line {margin-bottom:8px;gap:5px}
+#gmail-promo .gp-card>.gp-line button {padding:3px 7px}
+#gmail-promo .gp-card strong {margin-right:auto}
+#gmail-promo [data-remove]{color:#ac4035}
+#gmail-promo .gp-results {max-height:185px;overflow:auto;margin-top:6px;border:1px solid var(--line);border-radius:5px;padding:4px;font-size:13px}
+#gmail-promo .gp-results button {display:block;width:100%;text-align:left;white-space:normal;border:0;overflow-wrap:anywhere}
+#gmail-promo .gp-inbox {padding:18px;background:white;border:1px solid var(--line);box-shadow:0 3px 10px #17324508;border-radius:12px;overflow-wrap:anywhere}
+#gmail-promo .gp-avatar {display:grid;place-items:center;border-radius:50%;width:38px;height:38px;flex:none;color:#135e50;background:#e1f3ec;font-weight:650;overflow:hidden}
+#gmail-promo .gp-avatar img {width:100%;height:100%;object-fit:contain}
+#gp-subject {display:block;font-size:16px;margin:12px 0}
+#gp-badges {flex-wrap:wrap}
+#gp-badges span {font-size:13px;background:#e3f2e6;color:#166632;border-radius:5px;padding:3px 8px;font-weight:600}
+#gp-carousel {display:flex;overflow-x:auto;gap:10px;scroll-snap-type:x proximity;padding:8px 0}
+#gp-carousel>div {flex:0 0 44%;scroll-snap-align:start;min-width:0}
+#gp-carousel>div:only-child {flex-basis:100%}
+#gp-carousel :is(img,span) {display:grid;place-items:center;width:100%;aspect-ratio:1;object-fit:cover;background:#edf2f4;color:#57707f;border-radius:8px}
+#gp-carousel strong {display:block;margin:6px 0;font-size:13px}
+#gp-carousel del {margin-left:6px;color:var(--muted);font-size:12px}
+#gmail-promo .gp-footer {border-top:1px solid var(--line);justify-content:flex-end}
+#gp-message {flex:1;margin-right:auto}
+#gp-message.gp-error {color:#ad372c}
+#gmail-promo #gp-apply {background:var(--accent);color:white;border-color:var(--accent);font-weight:600}
+@media(max-width:800px) {
+ #gmail-promo .gp-content {display:block;overflow:auto}
+ #gmail-promo :is(.gp-edit,.gp-preview){overflow:visible;padding:14px}
+ #gmail-promo :is(.gp-header,.gp-footer){padding:12px;gap:6px}
+ #gmail-promo .gp-header p {display:none}
+ #gp-message {flex-basis:100%}
+ #gmail-promo .gp-grid {grid-template-columns:minmax(0,1fr)}
+ #gmail-promo .gp-footer button {flex:auto;padding:7px}
+ #gmail-promo .gp-results {max-height:140px}
+}

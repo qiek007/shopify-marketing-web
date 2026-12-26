@@ -1,0 +1,176 @@
+<%@ page pageEncoding="UTF-8" %>
+<style>
+.ga4-sites .ga4-site{display:grid;grid-template-columns:minmax(210px,1.4fr) minmax(180px,1fr) minmax(165px,.9fr) auto;align-items:center;gap:18px;padding:20px 24px}
+.ga4-sites .ga4-site+.ga4-site{border-top:1px solid var(--line,#e6ecef)}
+.ga4-site .ga4-site-info{min-width:0;overflow-wrap:anywhere;line-height:1.6;font-size:14px}
+.ga4-site small{display:block;color:var(--muted,#617483);font-size:12px;line-height:1.6;margin-top:3px}
+.ga4-site-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.ga4-site-actions form{margin:0}
+.ga4-site .ga4-site-actions button{white-space:nowrap;min-height:34px}
+.ga4-site .ga4-site-mode{display:grid;gap:7px;margin:0 0 18px;font-size:13px;font-weight:600}
+.ga4-site select{width:100%;height:42px;border:1px solid #bdcbd2;border-radius:5px;color:var(--ink);background:white;padding:0 10px}
+.ga4-site fieldset{margin:0;padding:0;border:0;min-width:0}
+.ga4-site fieldset.ga4-credential-field{margin-top:18px;padding-top:16px;border-top:1px solid #e5ecef}
+.ga4-site fieldset[hidden],.ga4-site [hidden]{display:none!important}
+.ga4-site .ga4-form-grid input[readonly]{background:#f1f5f7;color:#526475}
+.ga4-site .ga4-advanced{margin-top:18px;padding-top:14px;border-top:1px solid #e5ecef}
+.ga4-site .ga4-advanced summary{cursor:pointer;color:#187151;font-weight:600;font-size:13px}
+.ga4-site .ga4-advanced .ga4-form-grid{margin-top:13px}
+.ga4-site .ga4-advanced summary:focus-visible{outline:2px solid #16845b;outline-offset:3px}
+.ga4-site .ga4-dialog-heading p{overflow-wrap:anywhere}
+.ga4-site .ga4-dialog-heading button{flex-shrink:0}
+.ga4-site .ga4-site-tip{padding:10px 12px;background:#edf6f2;border-radius:5px;font-size:13px;line-height:1.65;color:#285647}
+@media(max-width:1260px){.ga4-sites .ga4-site{grid-template-columns:1fr 1fr;gap:12px}}
+@media(max-width:640px){.ga4-sites .ga4-site{grid-template-columns:1fr;padding:16px}.ga4-site-actions{justify-content:start}.ga4-site .ga4-form-grid{grid-template-columns:1fr}}
+</style>
+<section class="ga4-settings-card store-ga4-card" aria-labelledby="ga4-current-connection-title">
+<details class="store-panel-details store-ga4-details" data-store-panel="ga4"<c:if test="${param.openGa4 eq 'true'}"> open</c:if>>
+<summary class="ga4-card-heading" id="store-ga4-summary">
+    <div class="ga4-card-title"><span class="ga4-card-icon"><i class="fa fa-link" aria-hidden="true"></i></span>
+    <div><h2 id="ga4-current-connection-title">Google Analytics 4</h2><p>按网店配置 GA4，查看邮件带来的购买收入</p></div></div>
+    <div class="ga4-heading-actions"><span class="ga4-connection-badge">${ga4Stores.sources.size()} 家网店</span>
+    <span class="store-panel-toggle" aria-hidden="true"><i class="fa fa-chevron-down"></i></span></div>
+</summary>
+<div class="store-panel-content ga4-sites">
+    <c:forEach items="${ga4Stores.sources}" var="site" varStatus="siteIndex">
+        <c:remove var="prop" scope="page"/>
+        <c:set var="owners" value="${0}"/>
+        <c:set var="firstOwner" value=""/>
+        <c:forEach items="${ga4Stores.properties}" var="candidate">
+            <c:if test="${candidate.property_id eq site.property or (not ga4Stores.managed and site.id eq 'primary')}">
+                <c:set var="prop" value="${candidate}"/>
+            </c:if>
+        </c:forEach>
+        <c:if test="${not empty prop}">
+            <c:forEach items="${ga4Stores.sources}" var="member">
+                <c:if test="${member.property eq prop.property_id}">
+                    <c:if test="${owners eq 0}"><c:set var="firstOwner" value="${member.id}"/></c:if>
+                    <c:set var="owners" value="${owners+1}"/>
+                </c:if>
+            </c:forEach>
+        </c:if>
+        <c:set var="connected" value="${not empty prop}"/>
+        <c:set var="dialogId" value="ga4-site-${siteIndex.index}"/>
+        <div class="ga4-site">
+            <div class="ga4-site-info">
+                <strong><c:out value="${site.label}"/></strong>
+                <c:if test="${not empty site.stream or not empty site.hosts}"><small><c:if test="${not empty site.stream}">数据流 <c:out value="${site.stream}"/>　</c:if><c:out value="${site.hosts}"/></small></c:if>
+            </div>
+            <c:choose>
+                <c:when test="${connected}">
+                    <div class="ga4-site-info">
+                        <strong><c:out value="${empty prop.property_name ? 'GA4 属性' : prop.property_name}"/></strong>
+                        <c:if test="${owners gt 1}"><span class="status-pill neutral">${owners} 家共用</span></c:if>
+                        <small><c:out value="${prop.property_id}"/> · <c:out value="${prop.zone_id}"/> · <c:out value="${prop.currency}"/></small>
+                    </div>
+                    <div>
+                        <span class="status-pill ${prop.health eq 'SYNC_FAILED' ? 'blocked' : prop.health eq 'DATA' ? '' : 'neutral'}"><c:choose>
+                            <c:when test="${prop.busy eq '1'}">同步中</c:when>
+                            <c:when test="${prop.health eq 'SYNC_FAILED'}">同步失败</c:when>
+                            <c:when test="${prop.health eq 'ARCHIVED'}">已停止同步</c:when>
+                            <c:when test="${prop.health eq 'QUEUED'}">等待同步</c:when>
+                            <c:when test="${prop.health eq 'NO_PURCHASE_EVENT'}">未检测到购买</c:when>
+                            <c:when test="${prop.health eq 'UTM_NOT_MATCHED'}">未匹配邮件活动</c:when>
+                            <c:when test="${prop.health eq 'DATA'}">同步正常</c:when>
+                            <c:otherwise>已连接</c:otherwise>
+                        </c:choose></span>
+                        <small>上次成功 <time data-browser-time="<c:out value='${prop.lastSuccess}'/>"><c:out value="${prop.lastSuccess}" default="暂无记录"/></time></small>
+                    </div>
+                </c:when>
+                <c:otherwise>
+                    <div class="ga4-site-info"><span class="status-pill neutral">未连接</span></div>
+                    <small>配置后开始同步</small>
+                </c:otherwise>
+            </c:choose>
+            <div class="ga4-site-actions">
+                <c:if test="${connected and prop.health ne 'ARCHIVED' and (owners le 1 or firstOwner eq site.id)}">
+                    <form method="post" action="${ctx}/settings/ga4/${ga4Stores.managed ? 'store-sync' : 'sync'}" onsubmit="this.querySelector('button').disabled=true">
+                        <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+                        <input type="hidden" name="_connectorSyncCsrf" value="<c:out value='${connectorSyncCsrf}'/>">
+                        <input type="hidden" name="propertyId" value="<c:out value='${prop.property_id}'/>">
+                        <input type="hidden" name="syncVersion" value="<c:out value='${prop.sync_version}'/>">
+                        <button type="submit" class="action-button" ${prop.busy eq '1' ? 'disabled' : ''}><i class="fa fa-refresh"></i> ${owners gt 1 ? '同步共享属性' : '立即同步'}</button>
+                    </form>
+                </c:if>
+                <button class="${connected ? 'secondary-button' : 'primary-button'}" type="button" aria-haspopup="dialog" aria-controls="${dialogId}" onclick="document.getElementById(this.getAttribute('aria-controls')).showModal()">
+                    <i class="fa ${connected ? 'fa-pencil' : 'fa-plus'}" aria-hidden="true"></i> ${connected ? '编辑 GA4 连接' : '配置 GA4 连接'}
+                </button>
+            </div>
+            <dialog id="${dialogId}" class="ga4-config-dialog" aria-labelledby="${dialogId}-title" onclose="this.querySelector('form').reset();this.querySelector('[data-fields=new] input').setCustomValidity('');this.querySelector('select').onchange()">
+                <div class="ga4-dialog-heading">
+                    <div><h2 id="${dialogId}-title">${connected ? '编辑 GA4 连接' : '配置 GA4 连接'}</h2><p><c:out value="${site.label}"/></p></div>
+                    <button type="button" class="secondary-button ga4-dialog-close" aria-label="关闭配置" onclick="this.closest('dialog').close()"><i class="fa fa-times"></i></button>
+                </div>
+                <div class="ga4-dialog-body">
+                <form class="ga4-settings-form" method="post" enctype="multipart/form-data" action="${ctx}/settings/ga4/store-bind">
+                    <input type="hidden" name="shop" value="<c:out value='${selectedShop}'/>">
+                    <input type="hidden" name="_connectorSyncCsrf" value="<c:out value='${connectorSyncCsrf}'/>">
+                    <input type="hidden" name="ga4Source" value="<c:out value='${site.id}'/>">
+                    <input type="hidden" name="revision" value="<c:out value='${ga4Stores.revision}'/>">
+                    <label class="ga4-site-mode">连接方式
+                        <select name="bindingMode" onchange="var mode=this.selectedOptions[0].dataset.mode;this.form.querySelectorAll('[data-fields]').forEach(function(el){el.hidden=el.disabled=!el.dataset.fields.split(' ').includes(mode)});if(mode==='reuse')this.form.querySelector('.ga4-advanced').open=true;">
+                            <c:if test="${connected}">
+                                <option value="<c:out value='${prop.property_id}'/>" data-mode="current" selected>当前连接 · <c:out value="${prop.property_name}"/> · <c:out value="${prop.property_id}"/></option>
+                                <option value="upload" data-mode="renew">更新当前连接的服务账号授权</option>
+                            </c:if>
+                            <option value="upload" data-mode="new" ${connected ? '' : 'selected'}>新建独立连接</option>
+                            <c:forEach items="${ga4Stores.properties}" var="candidate">
+                                <c:if test="${not connected or candidate.property_id ne prop.property_id}">
+                                    <option value="<c:out value='${candidate.property_id}'/>" data-mode="reuse">复用 · <c:out value="${candidate.property_name}"/> · <c:out value="${candidate.property_id}"/></option>
+                                </c:if>
+                            </c:forEach>
+                        </select>
+                    </label>
+                    <c:if test="${connected}">
+                        <fieldset data-fields="current">
+                            <div class="ga4-form-grid">
+                                <label><span>GA4 属性 ID</span><input readonly value="<c:out value='${prop.property_id}'/>"></label>
+                                <label><span>属性名称</span><input readonly value="<c:out value='${prop.property_name}'/>"></label>
+                                <label><span>属性时区</span><input readonly value="<c:out value='${prop.zone_id}'/>"></label>
+                                <label><span>报告币种</span><input readonly value="<c:out value='${prop.currency}'/>"></label>
+                            </div>
+                            <small>调整数据流或域名无需重新授权。要更换属性，请选择新建或复用连接。</small>
+                        </fieldset>
+                        <fieldset data-fields="renew" disabled hidden>
+                            <div class="ga4-form-grid">
+                                <label><span>GA4 属性 ID</span><input name="propertyId" readonly value="<c:out value='${prop.property_id}'/>"></label>
+                                <label><span>属性名称</span><input name="propertyName" maxlength="255" value="<c:out value='${prop.property_name}'/>"></label>
+                                <label><span>属性时区</span><input name="propertyTimeZone" readonly value="<c:out value='${prop.zone_id}'/>"></label>
+                                <label><span>报告币种</span><input name="reportCurrency" readonly value="<c:out value='${prop.currency}'/>"></label>
+                            </div>
+                            <c:if test="${owners gt 1}"><p class="ga4-site-tip">更新授权会同时影响共用该属性的 ${owners} 家网店。</p></c:if>
+                        </fieldset>
+                    </c:if>
+                    <fieldset data-fields="new" ${connected ? 'disabled hidden' : ''}>
+                        <div class="ga4-form-grid">
+                            <label><span>GA4 属性 ID <em>必填</em></span><input name="propertyId" required pattern="(?:properties/)?[1-9][0-9]{0,30}" placeholder="例如 123456789"
+                                oninput="var id='properties/'+this.value.trim().split('/').pop();this.setCustomValidity(Array.from(this.form.elements.bindingMode.options).some(function(o){return o.value===id})?'该属性已有连接，请选择复用或更新原授权。':'')"></label>
+                            <label><span>属性名称</span><input name="propertyName" maxlength="255" placeholder="方便识别此网店的属性"></label>
+                            <label><span>属性时区 <em>必填</em></span><input name="propertyTimeZone" value="Asia/Shanghai" maxlength="64" required></label>
+                            <label><span>报告币种 <em>必填</em></span><input name="reportCurrency" value="USD" pattern="[A-Za-z]{3}" maxlength="3" required></label>
+                        </div>
+                    </fieldset>
+                    <fieldset class="ga4-credential-field" data-fields="new renew" ${connected ? 'disabled hidden' : ''}>
+                        <label for="${dialogId}-file">Service Account JSON <em>必填</em></label>
+                        <p>选择有权读取该 GA4 属性的密钥文件，最大 64 KiB。</p>
+                        <input id="${dialogId}-file" type="file" name="serviceAccountFile" accept="application/json,.json" required>
+                    </fieldset>
+                    <p class="ga4-site-tip" data-fields="reuse" hidden>共用同一属性时，请为各网店指定互不重叠的数据流或访问域名。</p>
+                    <details class="ga4-advanced" ${connected or not empty site.stream or not empty site.hosts ? 'open' : ''}>
+                        <summary>网店数据范围（独立属性可留空）</summary>
+                        <div class="ga4-form-grid">
+                            <label><span>数据流 ID</span><input name="streamId" pattern="[1-9][0-9]{0,30}" placeholder="数字数据流 ID" value="<c:out value='${site.stream}'/>"></label>
+                            <label><span>实际访问域名</span><input name="hosts" maxlength="2048" placeholder="shop.example.com, checkout.example.com" value="<c:out value='${site.hosts}'/>"></label>
+                        </div>
+                        <small>多个域名用逗号分隔。填写两项时，购买必须同时匹配。</small>
+                    </details>
+                    <div class="ga4-form-actions">
+                        <span>保存后将安排同步，历史合计保留。</span>
+                        <button class="primary-button" type="submit">保存网店配置</button>
+                    </div>
+                </form>
+                </div>
+            </dialog>
+        </div>
+    </c:forEach>
+</div></details></section>

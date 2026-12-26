@@ -14,7 +14,7 @@
     <script src="${ctx}/shopify/js/customer-timeline.js?v=20261105-shanghai1" defer></script>
 </head>
 <body class="shopify-console">
-<c:url var="customerListUrl" value="/customers">
+<c:url var="customerListUrl" value="/customers"><c:param name="storeSource" value="${customerDetail.storeSource}"/>
     <c:param name="shop" value="${selectedShop}"/>
     <c:param name="q" value="${param.q}"/>
     <c:param name="activity" value="${param.activity}"/>
@@ -31,7 +31,7 @@
         <section class="page-heading">
             <div>
                 <p class="eyebrow"><a href="${customerListUrl}"><i class="fa fa-arrow-left"></i> 返回客户列表</a></p>
-                <h1><c:out value="${customerDetail.customer.displayName}"/></h1>
+                <h1><c:out value="${customerDetail.customer.displayName}"/></h1><c:if test="${not empty customerDetail.originNames}"><p>来源网店 · <c:out value="${customerDetail.originNames}"/></p></c:if>
                 <p><c:out value="${customerDetail.customer.email}"/> · <c:out value="${customerDetail.customer.sourceId}"/></p>
             </div>
             <span class="status-pill" data-customer-subscription-badge><c:out value="${customerDetail.customer.consentState}"/></span>
