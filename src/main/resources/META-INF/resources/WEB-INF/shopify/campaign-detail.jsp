@@ -443,6 +443,7 @@
         <script src="${ctx}/shopify/js/customer-timeline.js?v=20261105-shanghai1"></script>
     </main>
 </div>
+<script src="${ctx}/shopify/js/campaign-audience-count.js?v=1"></script>
 <script src="${ctx}/shopify/js/campaign-schedule-window.js?v=20261211-10min"></script>
 <div id="provider-alias-data" hidden><c:forEach items="${providerAliases}" var="entry"><span data-provider-code="<c:out value='${entry.key}'/>" data-provider-alias="<c:out value='${entry.value}'/>"></span></c:forEach></div>
 <script>
@@ -910,6 +911,7 @@
             }).then(function (response) {
                 return response.json().catch(function () { return {}; }).then(function (payload) {
                     if (!response.ok) {
+                        if (response.status >= 500) throw Object.assign(new Error('统计连接暂不可用'), {transient:true});
                         throw new Error(payload.message || '无法加载客户预览，请稍后重试。');
                     }
                     return payload;
@@ -955,7 +957,11 @@
             audiencePreviewCountRequest = request;
             audiencePreviewCount.disabled = true;
             audiencePreviewTotal.textContent = '计算中…';
-            fetchAudiencePreview({ countOnly: 'true' }, request).then(function (data) {
+            pollCampaignAudienceCount(function (key) {
+                var params = { countOnly: 'true', asyncCount: 'true' };
+                if (key) params.countKey = key;
+                return fetchAudiencePreview(params, request);
+            },request.signal).then(function (data) {
                 if (audiencePreviewCountRequest !== request) return;
                 showAudiencePreviewTotal(data.total);
             }).catch(function (error) {

@@ -192,16 +192,16 @@
     #sm-activities .sp-activity-detail .campaign-policy-strip > div { padding: 9px; }
 }
 
-#sm-activities .sp-saved-preview {
+#sms-workspace .sp-saved-preview {
     width: min(456px, 96vw); max-height: 94vh; padding: 16px min(20px, 4vw);
     overflow: auto; border: 1px solid var(--line); border-radius: 10px; color: var(--ink);
 }
-#sm-activities .sp-saved-preview::backdrop { background: rgb(13 29 44 / 45%); }
-#sm-activities .sp-saved-preview .sp-heading { margin-bottom: 8px; }
-#sm-activities .sp-saved-preview .sp-heading h2 { overflow-wrap: anywhere; min-width: 0; flex: 1; }
-#sm-activities .sp-saved-preview .bad { color: #ae3527; }
-#sm-activities .sp-saved-preview .sp-actions { margin: 0; }
-#sm-activities .sp-saved-preview iframe {
+#sms-workspace .sp-saved-preview::backdrop { background: rgb(13 29 44 / 45%); }
+#sms-workspace .sp-saved-preview .sp-heading { margin-bottom: 8px; }
+#sms-workspace .sp-saved-preview .sp-heading h2 { overflow-wrap: anywhere; min-width: 0; flex: 1; }
+#sms-workspace .sp-saved-preview .bad { color: #ae3527; }
+#sms-workspace .sp-saved-preview .sp-actions { margin: 0; }
+#sms-workspace .sp-saved-preview iframe {
     display: block; margin: 0 auto; height: min(73vh, 896px); border: 0;
     background: white; border-radius: 6px; outline: 1px solid var(--line);
 }

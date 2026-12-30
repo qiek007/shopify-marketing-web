@@ -111,7 +111,7 @@ class SmsJspTest {
                 assertEquals(1,doc.select("script[src*=campaign-search-picker]").size());
                 assertEquals(1,doc.select("#sm-automation [name=budget][required]").size());
                 assertEquals(1,doc.select("#sm-automation select[name=template]").size());
-                assertTrue(doc.select("script[src*=sms.js]").attr("src").endsWith("sms.js?v=246"));
+                assertTrue(doc.select("script[src*=sms.js]").attr("src").endsWith("sms.js?v=247"));
                 assertEquals(1,doc.select("[data-customer-dialog-root] dialog[data-customer-detail-dialog] [data-customer-detail-body]").size());
                 assertEquals(1,doc.select("script[src*=customer-detail-dialog]").size());
                 assertEquals(1,doc.select("script[src*=customer-timeline]").size());

@@ -171,6 +171,7 @@
         var data = await response.json().catch(function () { return {}; });
         if (!response.ok) {
             if (response.status === 429) throw Error('客户预览繁忙，请稍后重试。');
+            if (response.status >= 500) throw Object.assign(new Error('预览连接暂不可用'), {transient:true});
             var message = data.message;
             if (!message || /nested exception|Exception:|^\d{3} [A-Z_]+/.test(message)) {
                 message = '暂时无法预览受众，请稍后重试。';
@@ -192,15 +193,19 @@
             if (current === session) countStatus.textContent = '仍在统计符合条件的客户总数，等待期间可继续翻页。';
         }, 5000);
         try {
-            var data = await request(params, current.controller.signal);
+            var data = await pollCampaignAudienceCount(function (key) {
+                var query = new URLSearchParams(params);
+                query.set('asyncCount', 'true');
+                if (key) query.set('countKey',key);
+                return request(query,current.controller.signal);
+            },current.controller.signal);
             if (current !== session) return;
-            if (!Number.isSafeInteger(data.total) || data.total < 0) throw Error('受众总数响应无效');
             countStatus.textContent = data.total === 0 && !result.hidden
                 ? '受众数据已变化，请重新预览。'
                 : '符合条件的客户：' + data.total.toLocaleString() + ' 人';
         } catch (error) {
             if (current !== session) return;
-            countStatus.textContent = error.message === '客户预览繁忙，请稍后重试。'
+            countStatus.textContent = error.countError || error.message === '客户预览繁忙，请稍后重试。'
                 ? error.message : '暂无法统计总人数。';
             retryCount.textContent = '重试总数';
             retryCount.hidden = false;

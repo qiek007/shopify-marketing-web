@@ -33,7 +33,7 @@
     <div id="sm-ready" hidden>
         <link rel="stylesheet" href="${ctx}/shopify/css/sms-audience.css?v=1">
         <link rel="stylesheet" href="${ctx}/shopify/css/campaign-search-picker.css?v=20261106">
-        <link rel="stylesheet" href="${ctx}/shopify/css/sms-page-editor.css?v=16">
+        <link rel="stylesheet" href="${ctx}/shopify/css/sms-page-editor.css?v=17">
         <div id="sm-plans">
             <section data-page="plans" id="sm-activities" aria-label="短信营销活动">正在读取短信活动…</section>
             <section data-page="landing" id="sm-landing" hidden aria-label="营销落地页"></section>
@@ -77,4 +77,4 @@
 </c:if>
 </div>
 <script defer src="${ctx}/shopify/js/campaign-search-picker.js?v=224"></script>
-<script defer src="${ctx}/shopify/js/sms.js?v=246"></script>
+<script defer src="${ctx}/shopify/js/sms.js?v=247"></script>

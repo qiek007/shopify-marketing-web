@@ -787,6 +787,57 @@ test('external detail offers a single safe direct preview only for a saved HTTPS
     }
 });
 
+test('landing page actions preview saved versions without publishing and require explicit reactivation',async()=>{
+    const calls=[];
+    const home={enabled:true,pageLifecycle:true,canApprove:true,templates:[],pages:[
+        {id:'a',title:'版本一',state:'DRAFT'},{id:'b',title:'版本二',state:'LIVE',url:'https://demo.test/promo/old'},
+        {id:'c',title:'版本三',state:'OFFLINE'}
+    ]};
+    const f=fixture({home,tools:{mailTools:()=>({showContent:(el,html)=>el.replaceChildren(element('iframe',html))})},
+        request:async req=>{
+            calls.push(req);
+            if(req.action==='pagePreview')return {contentHtml:'saved-'+req.pageId};
+            if(req.action==='home')return home;
+            if(req.action==='republish'||req.action==='withdraw')return {id:req.id,paused:1};
+            throw new Error(req.action);
+        }});
+    f.plans.pages();
+    const rows=f.tables[0].rows;
+    const actions=i=>rows[i].at(-1).children;
+    assert.deepEqual(actions(0).map(x=>x.textContent),['预览','发布']);
+    assert.deepEqual(actions(1).map(x=>x.textContent),['预览','下线']);
+    assert.deepEqual(actions(2).map(x=>x.textContent),['预览','重新上线']);
+    for(const [i,id] of ['a','b','c'].entries()){
+        await actions(i)[0].onclick();
+        assert.equal(f.all().find(n=>n.tag==='iframe').textContent,'saved-'+id);
+        assert.equal(calls.at(-1).action,'pagePreview');
+        f.button('关闭').onclick();
+    }
+    await actions(2)[1].onclick();
+    assert.equal(calls.at(-2).id,'c');
+    await actions(1)[1].onclick();
+    assert.deepEqual(calls.slice(3).map(x=>x.action),['republish','home','withdraw','home']);
+    assert.equal(calls.at(-2).id,'b');
+});
+
+test('offline landing page allows a private preview but keeps resume disabled',async()=>{
+    const p={id:'p',name:'春季',state:'PAUSED',page_id:'a',page_state:'OFFLINE',mode:'HOSTED',
+        body:'Hi',revision:8,spec:{validDays:7,prepay:true,rules:{all:true}}};
+    const f=fixture({home:{pageLifecycle:true,canApprove:true,canDispatch:true,plans:[p]},
+        tools:{mailTools:()=>({showContent:(el,html)=>el.replaceChildren(element('iframe',html))})},
+        request:async req=>{
+            if(req.action==='report')return {plan:p,run:{id:'b',selected:1,exclusions:{},quoted:5000},regions:[]};
+            assert.equal(req.action,'savedPreview');
+            return {contentHtml:'offline'};
+        }});
+    await f.plans.list();
+    await f.tables[0].rows[0][0].onclick();
+    assert.equal(f.button('恢复发送').disabled,true);
+    await f.button('预览页面').onclick();
+    assert.equal(f.all().find(n=>n.tag==='iframe').textContent,'offline');
+    assert.ok(!f.button('重新上线'));
+});
+
 test('live landing pages in SMS details only open the activity-specific phone preview',async()=>{
     const p={id:'live-campaign',name:'冬季活动',state:'DONE',revision:5,body:'Hi',mode:'HOSTED',
         page_id:'landing',page_state:'LIVE',page_title:'冬季精选',

@@ -482,15 +482,33 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
             notice,fields,line(retry,generate),
             tableOf(['页面','版本','状态','公开地址','操作'],home.pages.map(p=>{
                 const actions=line();
-                if(p.state!=='OFFLINE')actions.append(btn('生成预览',async()=>{const link=await previewPage(p.id);actions.append(link)}));
-                if(p.state==='DRAFT')actions.append(btn('发布',async()=>{
-                    if(!confirm('确认发布通用访问地址？请先检查页面内容。'))return;
-                    await save('publish',{id:p.id});await refresh();pages();
-                }));
-                if(p.state==='LIVE')actions.append(btn('撤回',async()=>{
-                    if(!confirm('撤回后已发链接将失效，关联活动停止发送。确认撤回？'))return;
-                    await save('withdraw',{id:p.id});await refresh();pages();
-                }));
+                if(home.pageLifecycle){
+                    const preview=btn('预览',async()=>{
+                        const dialog=mobilePreview(p.title,el('landing'));
+                        await dialog.load(api('pagePreview',{pageId:p.id}),
+                            '仅预览当前保存的版本，使用示例数据，不改变发布状态或营销统计。');
+                    });
+                    preview.setAttribute('aria-haspopup','dialog');
+                    actions.append(preview);
+                }else if(p.state!=='OFFLINE'){
+                    actions.append(btn('生成预览',async()=>actions.append(await previewPage(p.id))));
+                }
+                const transition=(label,action,question,success)=>{
+                    if(!home.canApprove)return;
+                    actions.append(btn(label,async()=>{
+                        if(!confirm('「'+p.title+'」'+question))return;
+                        const result=await save(action,{id:p.id});
+                        await refresh();pages();
+                        note(success+(result.paused?' 已暂停 '+result.paused+' 个关联活动。':''));
+                    }));
+                };
+                if(p.state==='DRAFT')transition('发布','publish','确认发布此落地页？请先核对预览内容。','落地页已发布。');
+                if(p.state==='LIVE')transition('下线','withdraw',
+                    '确认下线？公开地址和已发短信中的页面链接将暂时无法访问，相关发送任务会暂停。历史数据会保留。',
+                    '落地页已下线，原地址和历史统计已保留。');
+                if(p.state==='OFFLINE'&&home.pageLifecycle)transition('重新上线','republish',
+                    '确认重新上线？原公开地址和尚在有效期内的短信链接将恢复访问。已暂停的活动不会自动恢复发送。',
+                    '落地页已重新上线，关联活动仍需在活动详情中手动恢复发送。');
                 return [p.title,p.id.slice(0,8),text(p.state),p.url?anchor(p.url):'—',actions];
             })));
     }
@@ -1106,7 +1124,7 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
         }
         return copy;
     }
-    function mobilePreview(title){
+    function mobilePreview(title,parent=pane){
         const dialog=node('dialog','sp-saved-preview');
         dialog.setAttribute('aria-label','落地页手机预览');
         const close=make('button','关闭'),status=make('p','正在加载手机预览…'),content=node('div','sp-content-preview');
@@ -1115,7 +1133,7 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
         dialog.addEventListener('close',()=>dialog.remove(),{once:true});
         status.setAttribute('role','status');
         dialog.append(head(title+' · 手机预览',close),status,content);
-        pane.append(dialog);
+        parent.append(dialog);
         dialog.showModal();
         return {
             get open(){return dialog.open;},
@@ -1154,6 +1172,7 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
         };
         const edit=()=>editor(p);
         const pageState=p.page_state||home.pages.find(item=>item.id===p.page_id)?.state;
+        const offline=pageState==='OFFLINE';
         const waitingPage=!!spec.mailPage&&pageState!=='LIVE';
         const modern=!!spec.validDays,admin=home.canApprove!==false;
         const editable=admin||modern&&r.ownDraft&&['DRAFT','FREEZE_FAILED'].includes(p.state);
@@ -1163,20 +1182,20 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
         const locked=p.state==='PENDING_APPROVAL'&&r.approvalAudience==='LOCKED';
         const resubmit=p.state==='PENDING_APPROVAL'&&r.approvalAudience==='RESUBMIT';
         const canSend=p.state==='APPROVED'||(!approvalFirst&&p.state==='REVIEW');
-        const ready=modern&&admin&&home.canDispatch&&priced&&canSend&&pageState!=='OFFLINE';
+        const ready=modern&&admin&&home.canDispatch&&priced&&canSend&&!offline;
         if(editable&&['DRAFT','REVIEW','APPROVED','FREEZE_FAILED'].includes(p.state))actions.append(btn('编辑草稿',edit));
         if(approvalFirst){
             if(editable&&['DRAFT','FREEZE_FAILED'].includes(p.state))
                 change('submit','提交审批','提交后等待审批，暂不冻结受众或预扣费用。',true);
-            if(admin&&pending&&home.canFreeze&&!resubmit)
+            if(admin&&pending&&home.canFreeze&&!resubmit&&!offline)
                 change('approveFreeze','批准',locked?'按提交时锁定的受众规则冻结当前符合条件的号码并核价。不会发送或预扣费用。':
                     '批准后按当前分组和标签冻结名单并核价。不会发送或预扣费用。',true);
-        }else if(editable&&['DRAFT','REVIEW','APPROVED','FREEZE_FAILED'].includes(p.state)&&home.canFreeze&&(!waitingPage||modern))
+        }else if(editable&&['DRAFT','REVIEW','APPROVED','FREEZE_FAILED'].includes(p.state)&&home.canFreeze&&!offline&&(!waitingPage||modern))
             change('freeze',b?'重新冻结':modern?'提交审批':'冻结受众','根据当前规则重新生成名单并清除旧审批？不会发送或扣费。',true);
         if(admin&&spec.prepay&&p.state==='REQUOTED'){
             const retry=btn('核对新报价',()=>confirmDelivery(p,b,spec,'confirmPrice',false,r),true);
-            retry.disabled=!home.canDispatch;actions.append(retry);
-            change('reprice','重新核价','按当前可发送的剩余号码重新核价？不会追加预扣。');
+            retry.disabled=offline||!home.canDispatch;actions.append(retry);
+            if(!offline)change('reprice','重新核价','按当前可发送的剩余号码重新核价？不会追加预扣。');
         }else if(admin&&!pending&&['REVIEW','REQUOTED'].includes(p.state))change('approve',modern?'批准':'批准报价','确认审核 '+p.name+' 的受众和报价 '+fee+'？批准后需另行启动。',true).disabled=!Number(b.selected)||Number(b.quoted)>Number(p.budget);
         if((admin&&(pending||canSend))||(modern&&r.ownDraft&&(pending||p.state==='REVIEW')))
             change('reject',admin&&(pending||p.state==='REVIEW')?'驳回至草稿':'撤回至草稿','确认退回草稿？');
@@ -1190,8 +1209,8 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
         }
         if(admin&&((!modern&&p.state==='APPROVED')||p.state==='PAUSED')){
             const command=p.state==='APPROVED'?'start':'resume';
-            change(command,command==='start'?'确认启动':'恢复发送',spec.prepay?'恢复发送后继续使用已预扣的款项，余额不足以覆盖新报价时将再次等待确认。':'将向真实客户发送短信并扣款。活动「'+p.name+'」 · 已冻结 '+b.selected+' 个号码 · 报价 '+fee+' · 预算上限 '+money(p.budget,p.currency)+'。确认继续？',true).disabled=!home.canDispatch;
-            if(command==='resume'&&home.canFreeze)change('reprice','重新报价','仅重算未提交名单，清除原报价批准。确认继续？');
+            change(command,command==='start'?'确认启动':'恢复发送',spec.prepay?'恢复发送后继续使用已预扣的款项，余额不足以覆盖新报价时将再次等待确认。':'将向真实客户发送短信并扣款。活动「'+p.name+'」 · 已冻结 '+b.selected+' 个号码 · 报价 '+fee+' · 预算上限 '+money(p.budget,p.currency)+'。确认继续？',true).disabled=offline||!home.canDispatch;
+            if(command==='resume'&&home.canFreeze&&!offline)change('reprice','重新报价','仅重算未提交名单，清除原报价批准。确认继续？');
         }
         if(admin&&['SCHEDULED','RUNNING'].includes(p.state))change('pause','暂停活动',spec.prepay?'暂停期间保留未使用预扣款，在途请求继续结算。':'停止新提交，在途请求继续。');
         if(admin&&!['ARCHIVED','CANCELLED','DONE','EXPIRED'].includes(p.state))change('cancel','取消活动',(spec.prepay?'未使用预扣款将退回，已提交的短信继续按结果结算。':'')+'不可撤销。将停止后续发送和该活动营销链接，已发退订入口继续有效。');
@@ -1232,7 +1251,9 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
             EXPIRED:'活动已到期，营销链接已失效。',ARCHIVED:'活动已归档，可查看报告或复制为新活动。'
         };
         const desc=node('div','sp-command-text',make('strong','审批与执行'),make('span',hints[p.state]||text(p.state)));
-        if(p.reason)desc.append(make('span',text(p.reason)));
+        if(offline)desc.append(make('span','落地页已下线，请在「营销落地页」重新上线。'));
+        else if(p.reason==='PAGE_OFFLINE')desc.append(make('span','落地页已重新上线，活动仍处于暂停状态。'));
+        else if(p.reason)desc.append(make('span',text(p.reason)));
         const finished=['DONE','ARCHIVED','EXPIRED','CANCELLED'].includes(p.state);
         const exclusions=(ruleText.exclude||[]).map(describe);
         if(!modern&&spec.skipPaid)exclusions.push('冻结后新增付款的商城客户');
@@ -1264,7 +1285,8 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
                 link.className='action-button';
                 link.title='在新标签页打开保存的网址';
                 preview.append(link.href?line(link):make('p','缺少有效的 HTTPS 地址，暂时无法预览。'));
-            }else if(pageState==='DRAFT'||pageState==='LIVE'){
+            }else if(pageState==='DRAFT'||pageState==='LIVE'||(offline&&home.pageLifecycle)){
+                if(offline)preview.append(make('p','当前页面已下线，仅可预览。'));
                 preview.append(line(btn('预览页面',()=>savedPagePreview(p,pageTitle))));
                 if(pageState==='DRAFT'&&(!modern||admin&&home.canTrial)){
                     preview.append(make('p',modern?'确认发送时可一并发布。如需单条试发，请先在「营销落地页」发布。':'请先在「营销落地页」发布，再冻结受众或试发。'));
@@ -1283,7 +1305,7 @@ export function mount({root,el,make,table,call,time,money,run,note,random,data,h
                 make('p','未纳入 '+(excluded.join(' · ')||'无')+(spec.prepay?'。短信总段数 '+r.totalParts+' 段。':modern?'。发送前核价，费用不超过批准预算。':'。报价有效至 '+time(b.untilTime))),
                 tableOf(['地区','每条段数','号码数','单价','系数','预估','已扣'],r.regions.map(v=>[v.region,v.parts,v.recipients,money(v.unit_micros,p.currency),v.discount,money(v.estimated,p.currency),money(v.charged,p.currency)]))));
         }
-        if(admin&&!waitingPage&&home.canTrial&&['DRAFT','REVIEW','APPROVED'].includes(p.state)){
+        if(admin&&!offline&&!waitingPage&&home.canTrial&&['DRAFT','REVIEW','APPROVED'].includes(p.state)){
             const phone=input('','带地区码，例如 +852…','tel'),budget=input('','本次最高扣费','number'),status=make('p');
             budget.min=0.000001;budget.step='0.000001';phone.autocomplete='off';
             status.setAttribute('role','status');

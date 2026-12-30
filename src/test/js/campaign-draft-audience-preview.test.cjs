@@ -5,6 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const script = fs.readFileSync(path.join(__dirname,
+    '../../main/resources/META-INF/resources/shopify/js/campaign-audience-count.js'), 'utf8') + '\n' +
+    fs.readFileSync(path.join(__dirname,
     '../../main/resources/META-INF/resources/shopify/js/campaign-editor-audience.js'), 'utf8');
 
 function fixture({continuous = false, includeTags = ['VIP'], excludeTags = [], excludeSegmentIds = ['seg-excluded']} = {}) {
@@ -69,7 +71,7 @@ function fixture({continuous = false, includeTags = ['VIP'], excludeTags = [], e
     }
     function fetch(_url, options) {
         return new Promise(resolve => requests.push({...options,
-            respond: (data, ok = true) => resolve({ok, json: async () => data}),
+            respond: (data, ok = true, status = 200) => resolve({ok, status, json: async () => data}),
         }));
     }
     let time = 0;
@@ -191,6 +193,66 @@ test('single page gives an exact count and closing the dialog discards late resp
     f.requests[1].respond({customers: [customer('late')]});
     await flush();
     assert.equal(f.rows.children.length, 0);
+});
+
+test('async total uses a pinned key and displays only the completed result', async () => {
+    const f = fixture();
+    f.start.click();
+    f.requests[0].respond({customers:[customer('首行')], nextCursor:'more'});
+    await flush();
+    f.retry.click();
+    assert.equal(f.requests[1].body.get('asyncCount'),'true');
+    f.requests[1].respond({countStatus:'RUNNING',countKey:'key1'});
+    await flush();
+    assert.match(f.count.textContent,/正在统计/);
+    f.advanceTime(1300);
+    await flush();
+    assert.equal(f.requests[2].body.get('countKey'),'key1');
+    f.requests[2].respond({countStatus:'READY',countKey:'key1',total:4133});
+    await flush();
+    assert.match(f.count.textContent,/4,?133/);
+    assert.equal(f.retry.hidden,true);
+});
+
+test('a transient gateway error retries the same task without resubmitting a different selection', async () => {
+    const f=fixture();
+    f.start.click();
+    f.requests[0].respond({customers:[customer('首行')],nextCursor:'more'});
+    await flush();
+    f.retry.click();
+    f.requests[1].respond({countStatus:'RUNNING',countKey:'job1'});
+    await flush();
+    f.advanceTime(1300);
+    await flush();
+    f.requests[2].respond({},false,503);
+    await flush();
+    f.advanceTime(1600);
+    await flush();
+    assert.equal(f.requests[3].body.get('countKey'),'job1');
+    f.requests[3].respond({countStatus:'READY',countKey:'job1',total:42});
+    await flush();
+    assert.match(f.count.textContent,/42 人/);
+});
+
+test('closing dialog aborts polling, failed and stale responses cannot be interpreted as totals', async () => {
+    for (const [status, message] of [['BUSY',/繁忙/],['TIMEOUT',/超时/],['FAILED',/失败/],['CHANGED',/已变化/],['RUNNING',null]]) {
+        const f=fixture();
+        f.start.click();
+        f.requests[0].respond({customers:[customer('首行')],nextCursor:'more'});
+        await flush();
+        f.retry.click();
+        f.requests[1].respond({countStatus:status,countKey:'test',total:0});
+        await flush();
+        if (message) {
+            assert.match(f.count.textContent,message);
+            assert.equal(f.retry.hidden,false);
+        } else {
+            f.dialog.close();
+            f.advanceTime(10000);
+            await flush();
+            assert.equal(f.requests.length,2);
+        }
+    }
 });
 
 test('count failure keeps rows, permits a retry, and filter changes abort stale responses', async () => {

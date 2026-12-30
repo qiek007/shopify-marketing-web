@@ -22,7 +22,7 @@
         EMPTY_PAGE:'未找到可发布的网页内容，请核对模板。',INVALID_BUDGET:'请填写大于零的试发预算。',
         UNAPPROVED_IMAGE:'请使用已核准的图片地址或有效的内嵌图片',INVALID_WINDOW:'请检查预算、发送截止、优惠结束、链接到期和归因窗口',
         STALE_PAGE:'网页内容或状态已变化，请重新检查并预览。',TEMPLATE_MISSING:'邮件模板不可用，请选择其他已发布模板。',EXCLUSIVE_TARGET:'请选择外部网址或网页版本',SECOND_REVIEWER:'需由另一位店铺管理员审批',QUOTE_CHANGED:'报价发生变化，请刷新复核',
-        STALE_QUOTE:'报价无效、已过期或没有可发送号码，请重新冻结或重新报价',PAGE_OFFLINE:'落地页尚未发布或已经撤回',
+        STALE_QUOTE:'报价无效、已过期或没有可发送号码，请重新冻结或重新报价',PAGE_OFFLINE:'落地页尚未发布或已下线，请在营销落地页中核对状态。',
         DUPLICATE_LINK:'正文只能各包含一个营销链接和退订链接',REPORT_DISABLED:'数据报告尚未开放',
         CANCELLED:'已取消',DONE:'已完成',SENDING:'提交中',ACCEPTED:'通道受理',DELIVERED:'送达',FAILED:'投递失败',REJECTED:'通道拒绝',
         SKIPPED:'已跳过',QUEUED:'排队',UNKNOWN:'待核对',HOLD:'冻结',RELEASE:'解冻',CHARGE:'扣款',CREDIT:'充值',
@@ -68,8 +68,8 @@
         if(response.status===422&&op==='plan'&&['SMS_PRODUCT','SMS_TAG'].includes(json?.error)&&typeof json.message==='string'){
             throw new Error(json.message);
         }
-        if(body.action==='savedPreview'&&json?.message==='INLINE_PREVIEW_LARGE')
-            throw new Error('此页面超过 2 MiB 的预览上限，请在「营销落地页」生成完整预览。');
+        if(['savedPreview','pagePreview'].includes(body.action)&&json?.message==='INLINE_PREVIEW_LARGE')
+            throw new Error('此页面超过 2 MiB 的预览上限，请减少内嵌图片后重试。');
         // A rolling Web update may hit a node whose field allowlist predates recipient filters.
         if(response.status===400 && op==='plan' && body.action==='detail' && body.size===10){
             const legacy=await call('plan',{action:'detail',id:body.id,page:body.page});
@@ -227,7 +227,7 @@
         try{
             const home=await call('plan',{action:'home'});
             if(home.enabled){
-                const mod=await import('./sms-plans.js?v=246');
+                const mod=await import('./sms-plans.js?v=247');
                 const tools=home.mailCommerce?await import('./sms-mail-tools.js?v=5'):null;
                 if(!root.isConnected)return;
                 plans=mod.mount({root,el,make,table,call,time,money,run,note,random,data,home,label,trialRecord,tools,listState});

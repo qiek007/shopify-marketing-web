@@ -131,7 +131,7 @@
 </div>
 </form>
 <script src="${ctx}/shopify/js/campaign-search-picker.js?v=20261106-audience1"></script>
-<script src="${ctx}/shopify/js/campaign-editor-audience.js?v=20261220-continuous-preview"></script>
+<script src="${ctx}/shopify/js/campaign-audience-count.js?v=1"></script><script src="${ctx}/shopify/js/campaign-editor-audience.js?v=20261230-async"></script>
 <script src="${ctx}/shopify/js/campaign-audience-search.js?v=20261107-template1"></script>
 <script>
 (function(){
