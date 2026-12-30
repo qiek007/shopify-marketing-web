@@ -1,0 +1,20 @@
+<%@ page pageEncoding="UTF-8" %>
+<div class="customer-import-sms">
+    <label><span>短信抑制处理</span>
+        <small>仅处理本行成功导入的手机号。空号跳过，保留客户退订和人工抑制。</small>
+        <select name="smsSuppressionAction" ${canChangeImportSmsSuppression ? '' : 'disabled'}>
+            <option value="KEEP" selected>保持现状</option>
+            <c:if test="${canChangeImportSmsSuppression}">
+                <option value="ADD">加入短信抑制名单</option>
+                <option value="RELEASE">解除短信导入抑制</option>
+            </c:if>
+        </select>
+    </label>
+    <c:choose>
+        <c:when test="${canChangeImportSmsSuppression}">
+            <label class="sms-import-confirm" hidden><input type="checkbox" name="smsSuppressionConfirm" disabled>
+                <span data-sms-import-confirm></span></label>
+        </c:when>
+        <c:otherwise><small>需店铺管理员权限并启用短信导入抑制。</small></c:otherwise>
+    </c:choose>
+</div>

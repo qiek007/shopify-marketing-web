@@ -32,6 +32,7 @@ class StorefrontFilterJspRenderingTest {
                         "key",source,"primary",false,"multiple",true,"filtered",true));
                 req.setAttribute("sourceLabels",Map.of("p1","B & C"));req.setAttribute("productOrigin","B & C");
                 req.setAttribute("search","A&B");
+                req.setAttribute("contactWorkspaceEnabled",true);
                 var item=Map.of("sourceId","p1","title","相同商品名","orderName","#01","displayName","测试客户");
                 var data=Map.of("pageSize",10,"page",1,"items",List.of(item),"hasNext",true,"total",12,"totalPages",2);
                 req.setAttribute("products",data);req.setAttribute("orders",data);req.setAttribute("discounts",data);
@@ -60,6 +61,15 @@ class StorefrontFilterJspRenderingTest {
                 assertThat(resp.statusCode()).as(view+" "+doc.text().substring(0,Math.min(170,doc.text().length()))).isEqualTo(200);
                 if(!view.equals("product-detail")&&!view.startsWith("fragments"))
                     assertThat(doc.select("select[name=storeSource] option[selected]").attr("value")).as(view).isEqualTo(source);
+                if(view.equals("customers")){
+                    var form=doc.select("form[data-customer-results-form]");
+                    assertThat(form.text()).doesNotContain("查询结果同步分页","按网店筛选客户归属");
+                    assertThat(form.select(".section-heading select[name=storeSource]")).hasSize(1);
+                    assertThat(form.select("select[name=storeSource]")).hasSize(1);
+                    assertThat(form.select(".form-grid select[name=storeSource]")).isEmpty();
+                    assertThat(form.select("input[name=q]").attr("placeholder")).contains("手机号");
+                    assertThat(form.attr("data-phone-search")).isEqualTo("true");
+                }
                 if(view.equals("dashboard")){
                     var selector=doc.select("form[data-dashboard-source]");
                     assertThat(selector).hasSize(1);

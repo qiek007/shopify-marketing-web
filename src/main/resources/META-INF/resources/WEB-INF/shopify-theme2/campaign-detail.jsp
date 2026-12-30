@@ -87,7 +87,12 @@
             </div>
         </section>
         <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND'}"><div class="system-notice" role="status" id="campaign-approval-sending"><strong>已批准，等待发送</strong><span>受众冻结完成并通过发送校验后，系统将自动提交发送。</span></div></c:if>
-        <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND_FAILED'}"><div class="system-notice"><strong>自动发送未完成</strong><span>请检查冻结受众、额度及模板状态；如有尚未明确订阅的客户，请确认后手动发送。</span></div></c:if>
+        <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND_FAILED'}"><c:choose>
+                <c:when test="${not empty approvedSendFailureSummary}">
+                    <div class="system-notice" role="alert"><strong><c:out value="${approvedSendFailureSummary}"/></strong></div>
+                </c:when>
+                <c:otherwise><div class="system-notice"><strong>自动发送未完成</strong><span>请检查冻结受众、额度及模板状态；如有尚未明确订阅的客户，请确认后手动发送。</span></div></c:otherwise>
+            </c:choose></c:if>
         <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SCHEDULE'}">
             <div class="system-notice" role="status" id="campaign-approval-scheduling">
                 <strong>已批准，等待完成定时</strong>
@@ -95,12 +100,17 @@
             </div>
         </c:if>
         <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SCHEDULE_FAILED'}">
-            <div class="system-notice" role="alert"><strong>未能设置定时，未发送邮件</strong><span>请检查冻结结果、发送额度、订阅确认和计划时间，再重新定时。</span></div>
+            <c:choose>
+                <c:when test="${not empty approvedSendFailureSummary}">
+                    <div class="system-notice" role="alert"><strong><c:out value="${approvedSendFailureSummary}"/></strong></div>
+                </c:when>
+                <c:otherwise><div class="system-notice" role="alert"><strong>未能设置定时，未发送邮件</strong><span>请检查冻结结果、发送额度、订阅确认和计划时间，再重新定时。</span></div></c:otherwise>
+            </c:choose>
         </c:if>
         <section class="campaign-command-bar">
             <div>
                 <strong>审批与执行</strong>
-                <span>批准后系统冻结受众。可选择冻结完成后立即发送，或按指定时间发送。</span>
+                <span>提交审批时锁定受众规则，批准后冻结实际名单。要采用最新分组条件，请先撤回至草稿。</span>
                 <c:if test="${campaignDetail.pendingApproval}">
                     <form id="campaign-approve-send-form" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px" method="post" action="${ctx}/campaigns/action" onsubmit="return confirm('确认批准活动并在受众冻结完成后自动发送？');">
                         <input type="hidden" name="shop" value="${campaignDetail.shopDomain}">
@@ -120,7 +130,7 @@
                         <button class="primary-button" type="submit"><i class="fa fa-paper-plane-o"></i>提交审批</button>
                     </form>
                 </c:if>
-                <c:if test="${campaignDetail.status eq 'DRAFT' or campaignDetail.status eq 'PENDING_APPROVAL'}">
+                <c:if test="${campaignDetail.status eq 'DRAFT'}">
                     <a class="action-button" href="${ctx}/campaigns/editor?shop=${campaignDetail.shopDomain}&amp;campaignId=${campaignDetail.campaignId}"><i class="fa fa-pencil"></i>编辑活动</a>
                 </c:if>
                 <c:if test="${canManageCampaigns && (campaignDetail.status eq 'DRAFT' or campaignDetail.status eq 'PENDING_APPROVAL' or campaignDetail.status eq 'APPROVED')}">
@@ -376,6 +386,7 @@
                     <i class="fa fa-times" aria-hidden="true"></i>
                 </button>
             </header>
+            <%@ include file="/WEB-INF/shared/contact-dialog-reader.jspf" %>
             <div id="campaign-customer-dialog-body" class="campaign-customer-dialog-body"></div>
         </dialog>
         <dialog id="campaign-customer-email-preview-dialog"

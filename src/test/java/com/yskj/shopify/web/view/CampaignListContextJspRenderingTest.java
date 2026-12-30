@@ -184,6 +184,9 @@ class CampaignListContextJspRenderingTest {
                 assertThat(testList.select("a[href*=continuous-test]")).isEmpty();
                 assertThat(testList.select("a[href*=continuous-editor]")).hasSize(1);
                 if(!"mobile".equals(theme)){
+                    // The sidebar swaps only the main content and sidebar, not the document head.
+                    assertThat(testList.select("link[rel=stylesheet][href*=/shopify/css/sms.css]")).hasSize(1);
+                    assertThat(testList.select("#sms-workspace, script[src*=/shopify/js/sms.js]")).isEmpty();
                     assertThat(testList.select(".page-heading a[href*=continuous-editor]")).isEmpty();
                     var actions=testList.select(".section-heading-actions a.primary-button.compact");
                     assertThat(actions.eachText()).containsExactly("创建活动","创建持续发送");

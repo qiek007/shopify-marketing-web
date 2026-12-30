@@ -457,6 +457,7 @@
       <h2 data-customer-detail-title>客户详情</h2>
       <button class="icon-button dialog-close-button" type="button" data-customer-detail-close aria-label="关闭客户详情"><span aria-hidden="true">×</span></button>
     </header>
+    <%@ include file="/WEB-INF/shared/contact-dialog-reader.jspf" %>
     <div class="campaign-customer-dialog-body" data-customer-detail-body></div>
   </dialog>
   <dialog class="template-preview-dialog customer-email-preview-dialog" data-customer-preview-dialog aria-label="营销邮件预览">

@@ -1,0 +1,80 @@
+<%@ page pageEncoding="UTF-8" %>
+<div data-customer-dialog-root>
+<section id="sms-workspace"
+         data-customer-base="${ctx}"
+         data-view-customers="${canViewCustomers and not sourceFilter.filtered and empty param.storeSource}"
+         data-self-actor="web:<c:out value='${logineduser.domainid}'/>:<c:out value='${logineduser.id}'/>"
+         data-self-name="<c:out value='${logineduser.lastName}'/>"
+         data-tags="${ctx}/customers/tags/options" data-shop="<c:out value='${selectedShop}'/>" data-base="${ctx}/sms/" data-token="<c:out value='${smsToken}'/>">
+    <header class="sm-flex sm-toolbar">
+        <h1>短信营销</h1>
+        <span id="sm-status" class="sm-pill">正在检查通道</span>
+        <button type="button" data-sms-view="plans" hidden><i class="fa fa-arrow-left" aria-hidden="true"></i>返回活动列表</button>
+        <button type="button" data-sms-view="landing" hidden><i class="fa fa-file-text-o" aria-hidden="true"></i>营销落地页</button>
+        <button type="button" data-sms-view="auto" hidden><i class="fa fa-random" aria-hidden="true"></i>自动化</button>
+        <button id="sm-refresh" type="button"><i class="fa fa-refresh" aria-hidden="true"></i>刷新</button>
+    </header>
+    <p id="sm-note" role="status" aria-live="polite">正在读取当前店铺…</p>
+    <c:if test="${contactWorkspaceEnabled and not sourceFilter.filtered and empty param.storeSource}">
+        <link rel="stylesheet" href="${ctx}/shopify/css/contact-integration.css?v=4">
+        <dialog id="sm-customer" class="campaign-customer-dialog" aria-labelledby="sm-customer-title">
+            <header class="campaign-customer-dialog-heading">
+                <h2 id="sm-customer-title">客户详情</h2>
+                <form method="dialog"><button type="submit" aria-label="关闭客户详情">关闭</button></form>
+            </header>
+            <div class="campaign-customer-dialog-body">
+                <p id="sm-frozen-phone"></p>
+                <h3>当前联系方式</h3>
+                <div id="sm-contact" class="ci-summary" role="status"></div>
+                <div id="sm-contact-events"></div>
+            </div>
+        </dialog>
+    </c:if>
+    <div id="sm-ready" hidden>
+        <link rel="stylesheet" href="${ctx}/shopify/css/sms-audience.css?v=1">
+        <link rel="stylesheet" href="${ctx}/shopify/css/campaign-search-picker.css?v=20261106">
+        <link rel="stylesheet" href="${ctx}/shopify/css/sms-page-editor.css?v=16">
+        <div id="sm-plans">
+            <section data-page="plans" id="sm-activities" aria-label="短信营销活动">正在读取短信活动…</section>
+            <section data-page="landing" id="sm-landing" hidden aria-label="营销落地页"></section>
+        </div>
+        <section data-page="auto" hidden>
+            <h2>自动化节点</h2>
+            <p>只跟进启动后通道已受理的邮件。停用或重新发布原工作流后，已有节点不会跟进新版本。</p>
+            <div id="sm-nodes"></div>
+            <h2>添加邮件后的短信节点</h2>
+            <form id="sm-automation"><div class="sm-pair">
+                <label>节点名称<input name="name" maxlength="100" required></label>
+                <label>短信模板<select name="template" required></select></label>
+                <label>触发方式<select name="trigger"><option value="EMAIL">邮件活动受理后</option><option value="WORKFLOW">工作流邮件步骤受理后</option></select></label>
+                <label>关联来源<select name="source" required></select></label>
+                <label id="sm-step" hidden>工作流邮件步骤<select name="step"></select></label>
+                <label>等待分钟数<input type="number" name="minutes" min="1" max="43200" value="60" required></label>
+                <label>累计预算上限<input type="number" name="budget" min="0.000001" step="0.000001" required></label>
+            </div><label class="sm-check"><input type="checkbox" name="skipPaid" checked>邮件后已付款则跳过短信</label>
+            <button class="sm-main">保存待启动节点</button></form>
+        </section>
+    </div>
+</section>
+<c:if test="${canViewCustomers and not sourceFilter.filtered and empty param.storeSource}">
+    <dialog class="campaign-customer-dialog" data-customer-detail-dialog aria-labelledby="sm-profile-title">
+        <header class="campaign-customer-dialog-heading">
+            <h2 id="sm-profile-title" data-customer-detail-title>客户详情</h2>
+            <button class="icon-button dialog-close-button" type="button" data-customer-detail-close aria-label="关闭客户详情"><i class="fa fa-times" aria-hidden="true"></i></button>
+        </header>
+        <%@ include file="/WEB-INF/shared/contact-dialog-reader.jspf" %>
+        <div class="campaign-customer-dialog-body" data-customer-detail-body></div>
+    </dialog>
+    <dialog class="template-preview-dialog customer-email-preview-dialog" data-customer-preview-dialog aria-label="营销邮件预览">
+        <div class="template-preview-heading">
+            <h2>营销邮件预览</h2>
+            <button class="icon-button dialog-close-button" type="button" data-customer-preview-close aria-label="关闭预览"><i class="fa fa-times" aria-hidden="true"></i></button>
+        </div>
+        <div class="template-preview-body"><iframe id="campaign-customer-email-preview-frame" data-customer-preview-frame title="该客户收到的营销邮件" sandbox src="about:blank"></iframe></div>
+    </dialog>
+    <script defer src="${ctx}/shopify/js/customer-timeline.js?v=20261105-shanghai1"></script>
+    <script defer src="${ctx}/shopify/js/customer-detail-dialog.js?v=1"></script>
+</c:if>
+</div>
+<script defer src="${ctx}/shopify/js/campaign-search-picker.js?v=224"></script>
+<script defer src="${ctx}/shopify/js/sms.js?v=246"></script>

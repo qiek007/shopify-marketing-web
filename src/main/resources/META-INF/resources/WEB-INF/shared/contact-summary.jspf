@@ -1,0 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${contactWorkspaceEnabled and not empty customerDetail.customer.sourceId and not sourceFilter.filtered and empty param.storeSource}">
+    <div hidden class="ci-summary" data-ci-detail="<c:out value='${customerDetail.customer.sourceId}'/>"></div>
+</c:if>

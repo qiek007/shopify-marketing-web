@@ -18,6 +18,9 @@
     <%@ include file="fragments/navigation.jspf" %>
     <main class="console-main">
         <section class="page-heading"><div><p class="eyebrow">客户分组</p></div></section>
+    <c:if test="${smsWorkspaceEnabled and canManageCampaigns and not empty selectedShop and not sourceFilter.filtered}">
+        <p>动态分组可用于邮件和短信活动。可按是否有手机号、手机号归属地筛选，发送资格按渠道分别核验。</p>
+    </c:if>
         <c:if test="${not empty successMessage}"><div class="flash-message success"><i class="fa fa-check-circle"></i><c:out value="${successMessage}"/></div></c:if>
         <c:if test="${not empty errorMessage}"><div class="flash-message danger"><i class="fa fa-exclamation-circle"></i><c:out value="${errorMessage}"/></div></c:if>
         <section class="content-section">

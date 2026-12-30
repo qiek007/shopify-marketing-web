@@ -94,14 +94,17 @@
         <c:if test="${campaignDetail.status eq 'CANCELLED'}"><p class="md-detail-note" role="status" data-campaign-cancel-notice>活动已取消。取消仅停止尚未提交的后续发送。本平台无法撤回已提交或正在提交给邮件通道的邮件，这些邮件仍可能继续送达。活动有效期内回调继续统计，已产生的明细和统计保留，并按有效期规则归档。</p></c:if>
     <c:if test="${not empty successMessage}"><p role="status" class="md-detail-note"><c:out value="${successMessage}"/></p></c:if>
     <c:if test="${not empty errorMessage}"><p role="alert" class="md-detail-note md-detail-error"><c:out value="${errorMessage}"/></p></c:if>
+    <c:if test="${campaignDetail.status eq 'PENDING_APPROVAL'}">
+        <p class="md-detail-note">受众规则已锁定，批准后冻结实际名单。如需使用最新分组条件，请先撤回审批。</p>
+    </c:if>
     <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SCHEDULE'}">
         <p role="status" class="md-detail-note">已批准，受众冻结完成后将自动设置定时。计划发送时间 <time data-mobile-scheduled-time data-scheduled-at="<c:out value='${campaignDetail.scheduledAt}'/>"><c:out value="${campaignDetail.scheduledAt}"/></time>。请刷新查看结果。</p>
     </c:if>
     <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SCHEDULE_FAILED'}">
-        <p role="alert" class="md-detail-note md-detail-error">未能设置定时，未发送邮件。请检查受众、额度、订阅确认和计划时间，再重新定时。</p>
+        <p role="alert" class="md-detail-note md-detail-error"><c:choose><c:when test="${not empty approvedSendFailureSummary}"><c:out value="${approvedSendFailureSummary}"/></c:when><c:otherwise>未能设置定时，未发送邮件。请检查受众、额度、订阅确认和计划时间，再重新定时。</c:otherwise></c:choose></p>
     </c:if>
     <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND'}"><p class="md-detail-note">已批准，系统正在冻结受众；完成后自动提交发送。</p></c:if>
-    <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND_FAILED'}"><p role="alert" class="md-detail-note md-detail-error">自动发送未完成，请检查受众、额度和模板状态，刷新后确认是否需要手动发送。</p></c:if>
+    <c:if test="${campaignDetail.status eq 'APPROVED' and approvedSendState eq 'APPROVE_AND_SEND_FAILED'}"><p role="alert" class="md-detail-note md-detail-error"><c:choose><c:when test="${not empty approvedSendFailureSummary}"><c:out value="${approvedSendFailureSummary}"/></c:when><c:otherwise>自动发送未完成，请检查受众、额度和模板状态，刷新后确认是否需要手动发送。</c:otherwise></c:choose></p></c:if>
     <c:if test="${campaignDetail.status eq 'SCHEDULED'}"><p class="md-detail-note">计划发送：<time data-mobile-scheduled-time data-scheduled-at="<c:out value='${campaignDetail.scheduledAt}'/>"><c:out value="${campaignDetail.scheduledAt}" default="时间未设置"/></time><c:if test="${not empty campaignDetail.scheduleErrorSummary}"><br><c:out value="${campaignDetail.scheduleErrorSummary}"/></c:if></p></c:if>
 
     <section class="md-detail-section" aria-labelledby="md-progress-title">

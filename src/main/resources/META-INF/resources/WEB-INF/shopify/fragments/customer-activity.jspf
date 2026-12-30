@@ -1,6 +1,7 @@
 <%@ page pageEncoding="UTF-8" %>
 <div class="timeline-item timeline-type-<c:out value='${activity.type}'/>">
     <span class="timeline-icon" aria-hidden="true"><c:choose>
+        <c:when test="${activity.source eq 'SMS'}"><i class="fa fa-commenting-o"></i></c:when>
         <c:when test="${activity.type eq 'EMAIL_DELIVERED'}"><i class="fa fa-check"></i></c:when>
         <c:when test="${activity.type eq 'EMAIL_OPENED'}"><i class="fa fa-envelope-open-o"></i></c:when>
         <c:when test="${activity.type eq 'EMAIL_CLICKED'}"><i class="fa fa-mouse-pointer"></i></c:when>

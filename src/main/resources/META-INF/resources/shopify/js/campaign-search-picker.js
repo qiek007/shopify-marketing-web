@@ -88,7 +88,16 @@
                 if (next < 0) input.focus(); else if (next < options.length) options[next].focus();
             }
         });
-        document.addEventListener('click', function (event) { if (!root.contains(event.target)) close(); });
+        if (config.localDismiss) {
+            root.addEventListener('focusout', function (event) {
+                if (event.relatedTarget && !root.contains(event.relatedTarget)) close();
+            });
+            root.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') { close(); trigger.focus(); }
+            });
+        } else {
+            document.addEventListener('click', function (event) { if (!root.contains(event.target)) close(); });
+        }
         refresh();
         return {refresh: refresh};
     }

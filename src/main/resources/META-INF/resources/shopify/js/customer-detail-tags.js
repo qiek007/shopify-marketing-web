@@ -38,6 +38,11 @@
             return;
         }
         closeTagOptions(input);
+        if (action === 'add' && assignedTags(root).has(tag.toLocaleLowerCase())) {
+            status.removeAttribute('data-error');
+            status.textContent = '该客户已有此标签。';
+            return;
+        }
         var controls = root.querySelectorAll('button, input');
         root.setAttribute('aria-busy', 'true');
         controls.forEach(function (control) { control.disabled = true; });
@@ -47,7 +52,7 @@
             var response = await fetch(root.dataset.url, {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                headers: { 'Content-Type': 'application/json;charset=UTF-8', Accept: 'application/json' },
                 body: JSON.stringify({ customerId: root.dataset.customerId, action: action, tag: tag })
             });
             var data = await response.json().catch(function () { return {}; });
@@ -108,7 +113,12 @@
         input.removeAttribute('aria-activedescendant');
     }
 
-    function searchTags(input) {
+    function assignedTags(root) {
+        return new Set(Array.from(root.querySelectorAll('[data-remove-customer-tag]'),
+            function (button) { return button.dataset.removeCustomerTag.toLocaleLowerCase(); }));
+    }
+
+    function searchTags(input, showAll) {
         var root = input.closest('[data-customer-detail-tags]');
         if (root.hasAttribute('aria-busy')) return;
         var state = tagSearchState(input);
@@ -117,10 +127,12 @@
             var request = new AbortController();
             state.request = request;
             var url = new URL(root.dataset.optionsUrl, location.href);
-            var term = input.value.trim();
-            url.searchParams.set('q', term);
+            var term = showAll ? '' : input.value.trim();
+            // Omitting q requests the full shop catalogue. Search results are capped by the server.
+            if (term) url.searchParams.set('q', term);
+            else url.searchParams.delete('q');
             try {
-                var response = await fetch(url, { signal: request.signal, headers: { Accept: 'application/json' } });
+                var response = await fetch(url, { cache: 'no-store', signal: request.signal, headers: { Accept: 'application/json' } });
                 if (!response.ok) throw new Error();
                 var tags = await response.json();
                 if (!Array.isArray(tags)) throw new Error();
@@ -129,18 +141,32 @@
                 var matches = tags.filter(function (tag) {
                     return typeof tag === 'string' && tag.toLocaleLowerCase().includes(query);
                 });
+                var assigned = assignedTags(root);
+                var canCreate = term && !assigned.has(query) && !matches.some(function (tag) {
+                    return tag.toLocaleLowerCase() === query;
+                });
+                if (canCreate) matches.unshift(term);
+                var items = document.createDocumentFragment();
                 matches.forEach(function (tag, index) {
                     var item = document.createElement('li');
                     item.id = state.list.id + '-' + index;
-                    item.dataset.selectCustomerTag = tag;
                     item.setAttribute('role', 'option');
                     item.setAttribute('aria-selected', 'false');
-                    item.textContent = tag;
-                    state.list.append(item);
+                    if (assigned.has(tag.toLocaleLowerCase())) {
+                        item.setAttribute('aria-disabled','true');
+                        item.textContent = tag + '（已添加）';
+                    } else {
+                        item.dataset.selectCustomerTag = tag;
+                        if (canCreate && index === 0) item.dataset.createTag = 'true';
+                        item.textContent = item.dataset.createTag ? '新建并添加「' + tag + '」' : tag;
+                    }
+                    items.append(item);
                 });
+                state.list.replaceChildren(items);
+                state.list.scrollTop = 0;
                 if (!matches.length) {
                     var empty = document.createElement('li');
-                    empty.textContent = '没有匹配的标签，可直接添加新标签。';
+                    empty.textContent = '暂无已有标签，可直接输入新标签。';
                     state.list.append(empty);
                 }
                 state.list.hidden = false;
@@ -152,12 +178,13 @@
                     status.textContent = '无法加载已有标签，请重试。';
                 }
             }
-        }, 180);
+        }, showAll || !input.value.trim() ? 0 : 160);
     }
 
-    function selectTag(input, tag) {
-        input.value = tag;
+    function selectTag(input, option) {
+        input.value = option.dataset.selectCustomerTag;
         closeTagOptions(input);
+        if (option.dataset.createTag) input.form.requestSubmit();
     }
 
     ['focusin', 'input'].forEach(function (name) {
@@ -169,15 +196,23 @@
         if (event.target.matches('[data-customer-tag-search]')) closeTagOptions(event.target);
     });
     document.addEventListener('mousedown', function (event) {
-        if (event.target.closest('[data-select-customer-tag]')) event.preventDefault();
+        if (event.target.closest('[data-customer-tag-options], [data-customer-tag-toggle]')) event.preventDefault();
     });
     document.addEventListener('click', function (event) {
+        var toggle = event.target.closest('[data-customer-tag-toggle]');
+        if (toggle) {
+            var field = toggle.parentElement.querySelector('[data-customer-tag-search]');
+            field.focus();
+            searchTags(field, true);
+            return;
+        }
         var option = event.target.closest('[data-select-customer-tag]');
-        if (option) selectTag(option.parentElement.parentElement.querySelector('input'), option.dataset.selectCustomerTag);
+        if (option) selectTag(option.parentElement.parentElement.querySelector('input'), option);
+        else if (event.target.matches('[data-customer-tag-search]') && event.target.getAttribute('aria-expanded') !== 'true') searchTags(event.target);
     });
     document.addEventListener('keydown', function (event) {
         var input = event.target;
-        if (!input.matches('[data-customer-tag-search]')) return;
+        if (!input.matches('[data-customer-tag-search]') || event.isComposing) return;
         var state = tagSearchState(input);
         if (event.key === 'Escape' && !state.list.hidden) {
             event.preventDefault();
@@ -185,11 +220,16 @@
             closeTagOptions(input);
             return;
         }
+        if (state.list.hidden && event.key === 'ArrowDown') {
+            event.preventDefault();
+            searchTags(input,true);
+            return;
+        }
         var options = state.list.querySelectorAll('[data-select-customer-tag]');
         if (state.list.hidden || !options.length) return;
         if (event.key === 'Enter' && state.active >= 0) {
             event.preventDefault();
-            selectTag(input, options[state.active].dataset.selectCustomerTag);
+            selectTag(input, options[state.active]);
         } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             if (state.active < 0) state.active = event.key === 'ArrowDown' ? 0 : options.length - 1;

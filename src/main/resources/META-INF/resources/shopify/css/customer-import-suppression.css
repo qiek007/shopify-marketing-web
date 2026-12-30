@@ -77,3 +77,15 @@
         padding: 12px;
     }
 }
+
+.customer-import-sms { display:grid; align-content:end; min-width:0; gap:6px; }
+.customer-import-sms > label { display:grid; min-width:0; gap:6px; }
+.customer-import-sms small { color:var(--muted); font-size:12px; }
+.customer-import-sms .sms-import-confirm { display:flex; align-items:center; gap:7px; }
+.customer-import-sms .sms-import-confirm[hidden] { display:none; }
+.customer-import-sms .sms-import-confirm input { width:16px; height:16px; min-height:0; flex-shrink:0; }
+
+@media(min-width:1321px) {
+    .customer-import-fields:has(.customer-import-sms) { grid-template-columns:repeat(5,minmax(0,1fr)) max-content; }
+    .customer-import-fields:has(.customer-import-sms) .customer-import-names-only { grid-column:3 / 6; }
+}

@@ -80,7 +80,9 @@ class CustomerTagDetailJspRenderingTest {
                     assertThat(root).isNotNull();
                     assertThat(root.select("[data-customer-tag-list] .status-pill > span").eachText())
                             .containsExactly("VIP", "常客 <春季>");
-                    assertThat(root.select("[data-customer-tag-add] button")).hasSize(editable ? 1 : 0);
+                    assertThat(root.select("[data-customer-tag-add] button[type=submit]")).hasSize(editable ? 1 : 0);
+                    assertThat(root.select("[data-customer-tag-toggle][type=button]")).hasSize(editable ? 1 : 0);
+                    assertThat(root.select("[data-customer-tag-options][role=listbox]")).hasSize(editable ? 1 : 0);
                     assertThat(root.select("[data-remove-customer-tag]")).hasSize(editable ? 2 : 0);
                     assertThat(root.select("[data-customer-tag-search][role=combobox]")).hasSize(editable ? 1 : 0);
                     var page = Jsoup.parse(response.body());

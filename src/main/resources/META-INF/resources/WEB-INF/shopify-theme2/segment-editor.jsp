@@ -48,6 +48,7 @@
 
         <dialog id="campaign-customer-dialog" class="campaign-customer-dialog" aria-labelledby="campaign-customer-dialog-title">
             <header class="campaign-customer-dialog-heading"><div><p class="eyebrow">分群客户明细</p><h2 id="campaign-customer-dialog-title">客户详情</h2></div><button class="icon-button dialog-close-button" type="button" data-campaign-customer-close title="关闭客户详情" aria-label="关闭客户详情"><i class="fa fa-times"></i></button></header>
+            <%@ include file="/WEB-INF/shared/contact-dialog-reader.jspf" %>
             <div id="campaign-customer-dialog-body" class="campaign-customer-dialog-body"></div>
         </dialog>
         <dialog id="campaign-customer-email-preview-dialog" class="template-preview-dialog customer-email-preview-dialog" aria-labelledby="campaign-customer-email-preview-title">
@@ -59,10 +60,10 @@
 <select id="segment-campaign-options" data-available="${segmentCampaignOptions ne null}" hidden disabled aria-hidden="true">
     <c:forEach items="${segmentCampaignOptions}" var="activity"><option value="<c:out value='${activity.id}'/>"><c:out value="${activity.name}"/> · <c:out value="${activity.date}"/></option></c:forEach>
 </select>
-<script src="${ctx}/shopify/js/segment-behavior-metric.js?v=20261218-suppression"></script>
+<script src="${ctx}/shopify/js/segment-behavior-metric.js?v=216-phone"></script>
 <script src="${ctx}/shopify/js/segment-tag-picker.js?v=20261218-campaigns2"></script>
 <script src="${ctx}/shopify/js/segment-preview-pager.js?v=20261223"></script>
-<script src="${ctx}/shopify/js/segment-rule-controls.js?v=20261218-suppression"></script>
+<script src="${ctx}/shopify/js/segment-rule-controls.js?v=216-phone"></script>
 <script>
 (function () {
     var groups = document.getElementById('segment-groups');

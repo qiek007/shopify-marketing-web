@@ -29,8 +29,15 @@
     grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
     gap: 12px;
 }
-.import-tag-adjustment-fields label { display: grid; gap: 4px; }
-.import-tag-adjustment-fields input,
+.import-tag-adjustment-fields > label,
+.import-tag-adjustment-fields > .customer-tag-field { display: grid; gap: 4px; }
+.import-tag-adjustment-fields .customer-tag-field > span { font: inherit; color: inherit; }
+.import-tag-adjustment-fields .customer-tag-select { min-width: 0; }
+.import-tag-adjustment-fields summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-tag-adjustment-fields .customer-tag-options { box-sizing: border-box; max-height: 156px; overscroll-behavior: contain; }
+.import-tag-adjustment-fields .customer-tag-options label { padding-block: 4px; }
+.import-tag-adjustment-fields .customer-tag-options input[type="radio"] { flex: none; }
+.import-tag-adjustment-fields .customer-tag-options label span { overflow-wrap: anywhere; }
 .import-tag-adjustment-fields select {
     box-sizing: border-box;
     width: 100%;

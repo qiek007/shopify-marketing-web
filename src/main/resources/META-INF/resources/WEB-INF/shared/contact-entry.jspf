@@ -1,0 +1,12 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${contactWorkspaceEnabled and not empty selectedShop and not sourceFilter.filtered}">
+    <c:url var="contactsUrl" value="${mobilePage eq 'customers' ? '/mobile/customers/contacts' : '/customers/contacts'}">
+        <c:param name="shop" value="${selectedShop}"/>
+    </c:url>
+    <c:url var="contactsCheckUrl" value="/customers/contacts/available">
+        <c:param name="shop" value="${selectedShop}"/>
+    </c:url>
+    <a hidden style="display:none" id="contact-v2-entry" class="${mobilePage eq 'customers' ? 'mc-button' : 'btn btn-default radius'}"
+       href="<c:out value='${contactsUrl}'/>" data-check="<c:out value='${contactsCheckUrl}'/>">客户联系方式</a>
+    <script src="${ctx}/shopify/js/contact-entry.js?v=3" defer></script>
+</c:if>

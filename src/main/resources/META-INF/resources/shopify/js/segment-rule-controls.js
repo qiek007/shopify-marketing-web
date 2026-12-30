@@ -7,7 +7,7 @@
     var metricLabels = {EXISTS: '固定日期范围', WITHIN_LAST_DAYS: '最近 N 个自然日', OLDER_THAN_DAYS: 'N 天前及更早'};
     var operatorsByField = {
         ALL_CUSTOMERS: ['EXISTS'], SEARCH_TEXT: ['CONTAINS'],
-        CONSENT_STATE: ['EQ', 'NE'], SUPPRESSED: ['EQ'], ORDER_COUNT: ['EQ', 'GTE', 'LTE'],
+        CONSENT_STATE: ['EQ', 'NE'], SUPPRESSED: ['EQ'], HAS_PHONE: ['EQ'], PHONE_REGION: ['EQ'], ORDER_COUNT: ['EQ', 'GTE', 'LTE'],
         TOTAL_SPENT: ['EQ', 'GTE', 'LTE'], TAG: ['EQ', 'NE', 'CONTAINS'], NO_TAG: ['EXISTS'],
         CAMPAIGN_PARTICIPATION: ['CAMPAIGN_ANY', 'CAMPAIGN_ALL', 'CAMPAIGN_NONE'],
         LAST_ORDER_AT: timeOperators, RECENCY_DAYS: ['EQ', 'GTE', 'LTE'].concat(relativeOperators),
@@ -24,6 +24,10 @@
         CONSENT_STATE: {
             label: '营销订阅状态',
             options: [['SUBSCRIBED', '已订阅'], ['NOT_SUBSCRIBED', '未订阅'], ['UNSUBSCRIBED', '已退订']]
+        },
+        HAS_PHONE: {
+            label: '是否有手机号',
+            options: [['YES', '是'], ['NO', '否']]
         },
         SUPPRESSED: {
             label: '是否在抑制名单中',
@@ -85,6 +89,61 @@
             select.add(new Option('当前值：' + current, current));
         }
         select.value = current;
+    }
+
+    // A single form value keeps the rules, preview, copy and export payloads identical.
+    function showPhoneRegions(value) {
+        var pick = createValueSelect(value, '添加手机号归属地');
+        pick.required = false;
+        var display = typeof Intl.DisplayNames === 'function'
+            ? new Intl.DisplayNames(['zh-CN'], {type: 'region', fallback: 'none'}) : null;
+        var selected = Array.from(new Set(value.value.toUpperCase().split(/[,，]/).map(function (v) {
+            return v.trim();
+        }).filter(Boolean)));
+        var codes = ('HK MO TW CN SG MY US CA GB AU NZ JP KR IN ID PH VN TH DE FR IT ES AE BR MX ' +
+            'AD AF AG AI AL AM AO AQ AR AS AT AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BS BT BV BW BY BZ ' +
+            'CC CD CF CG CH CI CK CL CM CO CR CU CV CW CX CY CZ DJ DK DM DO DZ EC EE EG EH ER ET FI FJ FK FM FO ' +
+            'GA GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HM HN HR HT HU IE IL IM IO IQ IR IS JE JM JO ' +
+            'KE KG KH KI KM KN KP KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MP MQ MR MS MT MU MV MW MZ ' +
+            'NA NC NE NF NG NI NL NO NP NR NU OM PA PE PF PG PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW ' +
+            'SA SB SC SD SE SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TJ TK TL TM TN TO TR TT TV TZ ' +
+            'UA UG UM UY UZ VA VC VE VG VI VU WF WS XK YE YT ZA ZM ZW').split(' ');
+        var chips = document.createElement('div');
+        chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px';
+        pick.parentNode.appendChild(chips);
+        function title(code) {
+            var name = display && /^[A-Z]{2}$/.test(code) && display.of(code);
+            return name ? name+' · '+code : code;
+        }
+        function draw() {
+            value.value = selected.join(',');
+            pick.required = selected.length === 0;
+            pick.replaceChildren(new Option(selected.length ? '继续添加归属地（任一匹配）' : '请选择归属地，可多选', ''));
+            pick.disabled = selected.length >= 30;
+            codes.forEach(function (code) {
+                if (!selected.includes(code)) pick.add(new Option(title(code), code));
+            });
+            chips.replaceChildren();
+            selected.forEach(function (code) {
+                var remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'action-button';
+                remove.textContent = title(code)+' ×';
+                remove.setAttribute('aria-label','移除 '+title(code));
+                remove.onclick = function () {
+                    selected = selected.filter(function (v) { return v !== code; });
+                    draw();
+                    value.dispatchEvent(new Event('input',{bubbles:true}));
+                };
+                chips.appendChild(remove);
+            });
+        }
+        pick.addEventListener('change', function () {
+            if (pick.value && !selected.includes(pick.value)) selected.push(pick.value);
+            draw();
+            value.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+        draw();
     }
 
     function showDictionary(value, dictionary) {
@@ -178,7 +237,7 @@
     }
 
     function usesDictionary(field) {
-        return field === 'CAMPAIGN_PARTICIPATION' || field === 'TAG' || field === 'LOCALE' || Boolean(dictionaries[field]);
+        return field === 'PHONE_REGION' || field === 'CAMPAIGN_PARTICIPATION' || field === 'TAG' || field === 'LOCALE' || Boolean(dictionaries[field]);
     }
 
     function sync(row, keepValueType) {
@@ -259,6 +318,7 @@
         value.classList.toggle('fixed-rule-value', fixed);
         if (dictionaries[field.value]) showDictionary(value, dictionaries[field.value]);
         if (field.value === 'LOCALE') showLocaleOptions(value);
+        if (field.value === 'PHONE_REGION') showPhoneRegions(value);
     }
 
     global.SegmentRuleControls = {

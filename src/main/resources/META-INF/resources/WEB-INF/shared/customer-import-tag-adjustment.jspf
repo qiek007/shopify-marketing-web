@@ -24,12 +24,19 @@
                             <option value="REMOVE">移除标签</option>
                         </select>
                     </label>
-                    <label>
-                        <span>客户标签</span>
-                        <input name="tag" type="text" list="import-adjustment-tags" maxlength="100"
-                               required autocomplete="off" placeholder="选择或输入标签">
-                        <datalist id="import-adjustment-tags"></datalist>
-                    </label>
+                    <div class="customer-tag-field">
+                        <span id="adjustment-tag-label">客户标签</span>
+                        <details class="customer-tag-select" data-adjustment-picker>
+                            <summary aria-labelledby="adjustment-tag-label adjustment-tag-value">
+                                <span id="adjustment-tag-value">请选择标签</span>
+                                <i class="fa fa-chevron-down" aria-hidden="true"></i>
+                            </summary>
+                            <div class="customer-tag-options">
+                                <%@ include file="/WEB-INF/shared/customer-tag-search.jspf" %>
+                                <div data-adjustment-options role="radiogroup" aria-labelledby="adjustment-tag-label"></div>
+                            </div>
+                        </details>
+                    </div>
                 </div>
                 <dl class="import-tag-adjustment-summary" data-adjustment-preview-summary hidden>
                     <div><dt>成功导入行数</dt><dd data-preview-successful></dd></div>

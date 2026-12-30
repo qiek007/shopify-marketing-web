@@ -20,10 +20,16 @@
     <%@ include file="fragments/navigation.jspf" %>
     <main class="console-main">
         <a class="back-link" href="${ctx}/campaigns?shop=${selectedShop}"><i class="fa fa-arrow-left"></i> 返回活动列表</a>
-        <section class="page-heading"><div><p class="eyebrow">营销活动</p><h1>${editorCampaign.existing ? '编辑活动' : '创建活动'}</h1><p>审批通过后按当前配置生成受众快照，发送必须等待快照完成</p></div><c:if test="${editorCampaign.existing}"><span class="status-pill neutral"><c:out value="${editorCampaign.status}"/></span></c:if></section>
+        <section class="page-heading"><div><p class="eyebrow">营销活动</p><h1>${editorCampaign.existing ? '编辑活动' : '创建活动'}</h1><p>提交时锁定受众规则，批准后再按当时的客户资料冻结名单。</p></div><c:if test="${editorCampaign.existing}"><span class="status-pill neutral"><c:out value="${editorCampaign.status}"/></span></c:if></section>
         <c:if test="${not empty errorMessage}"><div class="flash-message danger"><i class="fa fa-exclamation-circle"></i><c:out value="${errorMessage}"/></div></c:if>
         <section class="content-section form-section">
             <c:choose>
+                <c:when test="${editorCampaign.status eq 'PENDING_APPROVAL'}">
+                    <div class="system-notice" role="status"><span>受众规则已锁定。如需修改，请先在活动详情撤回审批。</span>
+                        <c:url var="lockedDetail" value="/campaigns/detail"><c:param name="shop" value="${selectedShop}"/><c:param name="campaignId" value="${editorCampaign.campaignId}"/></c:url>
+                        <a class="action-button" href="<c:out value='${lockedDetail}'/>">返回活动详情</a>
+                    </div>
+                </c:when>
                 <c:when test="${empty senderSettings and not shoplineDraftEditor}"><div class="empty-state compact"><i class="fa fa-envelope-o"></i><strong>尚未配置店铺发件身份</strong><span>请先到“我的店铺”配置至少一个邮件通道的发件身份。</span></div></c:when>
                 <c:when test="${empty templates}"><div class="empty-state compact"><i class="fa fa-file-text-o"></i><strong>尚未发布邮件模板</strong><span>请先建立并发布一个邮件模板。</span><a class="primary-button" href="${ctx}/templates?shop=${selectedShop}">管理邮件模板</a></div></c:when>
                 <c:otherwise>

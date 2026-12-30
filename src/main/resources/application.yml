@@ -22,6 +22,8 @@ shopify:
       enabled: true
   web:
     theme: ${SHOPIFY_WEB_THEME:classic}
+    contact-v2:
+      enabled: ${SHOPIFY_WEB_CONTACT_V2_ENABLED:false}
     dev-resource-root: ${SHOPIFY_WEB_DEV_RESOURCE_ROOT:}
     static-cache-seconds: ${SHOPIFY_WEB_STATIC_CACHE_SECONDS:0}
     customer-import:

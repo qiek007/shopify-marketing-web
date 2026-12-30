@@ -1,0 +1,33 @@
+<%@ page pageEncoding="UTF-8" %>
+<link rel="stylesheet" href="${ctx}/shopify/css/sms-suppressions.css?v=1">
+<link rel="stylesheet" href="${ctx}/shopify/css/contact-workspace.css?v=3">
+<link rel="stylesheet" href="${ctx}/shopify/css/contact-integration.css?v=3">
+<section class="content-section" id="sms-suppression-list" hidden
+         data-base="${ctx}" data-shop="<c:out value='${selectedShop}'/>">
+    <div class="section-heading">
+        <div><h2>短信抑制名单</h2><p>按当前店铺的手机号生效。短信退订不影响邮件营销，重新订阅需核验新的授权凭证。</p></div>
+        <span class="section-count" data-sms-total hidden></span>
+    </div>
+    <form class="workspace-form" autocomplete="off" data-sms-filter>
+        <div class="form-grid three">
+            <label><span>手机号码</span><input type="search" name="q" maxlength="40" placeholder="国际区号加完整号码，或后 4 位"></label>
+            <label><span>号码地区</span><input name="region" maxlength="2" pattern="[A-Za-z]{2}" placeholder="如 HK、US"></label>
+            <label><span>名单状态</span><select name="status"><option value="ACTIVE">有效</option><option value="RELEASED">已解除</option><option value="ALL">全部状态</option></select></label>
+        </div>
+        <div class="form-grid">
+            <label><span>进入日期从（北京时间）</span><input type="date" name="fromDate"></label>
+            <label><span>进入日期至</span><input type="date" name="toDate"></label>
+        </div>
+        <div class="form-actions filter-actions">
+            <button class="primary-button" type="submit"><i class="fa fa-search"></i>查询</button>
+            <button class="action-button" type="reset">清空条件</button>
+        </div>
+    </form>
+    <div class="sms-list-notice" data-sms-notice role="status" aria-live="polite"></div>
+    <div data-sms-results></div>
+    <div class="ci" data-sms-contacts></div>
+</section>
+<script type="module">
+    import {mountSuppressionTabs} from '${ctx}/shopify/js/sms-suppressions.js?v=2';
+    mountSuppressionTabs(document.getElementById('suppression-channels'));
+</script>

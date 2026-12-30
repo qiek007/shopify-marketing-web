@@ -1,0 +1,36 @@
+.customer-list-filter .customer-phone-filter {
+    align-self: start;
+    min-width: 0;
+}
+.customer-phone-options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 clamp(14px, 2vw, 28px);
+}
+.customer-list-filter .customer-phone-options label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    color: var(--ink);
+    font-size: 14px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.customer-list-filter .customer-phone-options input[type="radio"] {
+    appearance: auto;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--green);
+    box-shadow: none;
+    cursor: pointer;
+}
+.customer-phone-options input[type="radio"]:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 3px;
+}

@@ -20,8 +20,10 @@ class WebExcelExporterTest {
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(content))) {
             var row = workbook.getSheet("customers").getRow(0);
             assertThat(List.of(row.getCell(0).getStringCellValue(),
-                    row.getCell(1).getStringCellValue(), row.getCell(2).getStringCellValue()))
-                    .containsExactly("firstName", "lastName", "email");
+                    row.getCell(1).getStringCellValue(), row.getCell(2).getStringCellValue(),
+                    row.getCell(3).getStringCellValue()))
+                    .containsExactly("firstName", "lastName", "email", "phone");
+            assertThat(row.getSheet().getColumnStyle(3).getDataFormatString()).isEqualTo("@");
         }
     }
 

@@ -7,6 +7,16 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public class ShopifyWebThemeModelAdvice {
 
     private final ShopifyWebThemeProperties theme;
+    @org.springframework.beans.factory.annotation.Value("${AUW_SMS_WEB_ENABLED:false}")
+    private boolean smsWorkspaceEnabled;
+
+    @ModelAttribute("smsWorkspaceEnabled")
+    public boolean smsWorkspaceEnabled() { return smsWorkspaceEnabled; }
+    @org.springframework.beans.factory.annotation.Value("${shopify.web.contact-v2.enabled:false}")
+    private boolean contactWorkspaceEnabled;
+
+    @ModelAttribute("contactWorkspaceEnabled")
+    public boolean contactWorkspaceEnabled() { return contactWorkspaceEnabled; }
 
     public ShopifyWebThemeModelAdvice(ShopifyWebThemeProperties theme) { this.theme = theme; }
 

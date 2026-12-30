@@ -34,6 +34,6 @@
     <%@ include file="/WEB-INF/shared/continuous-detail.jspf" %>
 </c:otherwise></c:choose>
 </main>
-<script src="${ctx}/shopify/js/customer-detail-tags.js?v=20261207-suppression-reasons" defer></script>
+<script src="${ctx}/shopify/js/customer-detail-tags.js?v=20261227-tag-picker" defer></script>
 <%@ include file="fragments/footer.jspf" %>
 </body></html>

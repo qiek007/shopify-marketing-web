@@ -20,7 +20,15 @@ public class CustomerImportTemplateExporter {
     public byte[] export() {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            customerSheet(workbook);
+            var sheet = customerSheet(workbook);
+            var header = sheet.getRow(0);
+            var phone = header.createCell(3);
+            phone.setCellValue("phone");
+            phone.setCellStyle(header.getCell(2).getCellStyle());
+            sheet.setColumnWidth(3, 24 * 256);
+            var text = workbook.createCellStyle();
+            text.setDataFormat(workbook.createDataFormat().getFormat("@"));
+            sheet.setDefaultColumnStyle(3, text);
             workbook.write(output);
             return output.toByteArray();
         } catch (IOException failure) {

@@ -9,6 +9,15 @@
 .storefront-shared { margin:17px 0 9px; font-weight:600; font-size:13px; color:var(--muted,#53687c); }
 .storefront-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:12px; }
 .storefront-summary .storefront-note { margin:0; }
+.customer-list-filter .customer-list-heading { display:flex; align-items:center; flex-wrap:wrap; gap:14px 24px; }
+.customer-list-heading .storefront-choice { flex:0 1 424px; }
+.customer-list-heading .section-heading-actions { margin-left:auto; }
+.customer-list-filter > .storefront-note { margin:12px 18px 0; }
+@media(max-width:900px) {
+  .customer-list-filter .customer-list-heading { align-items:stretch; flex-direction:column; }
+  .customer-list-heading .storefront-choice { flex:auto; }
+  .customer-list-heading .section-heading-actions { margin-left:0; justify-content:flex-start; }
+}
 .storefront-shared + .metric-grid { margin-top:0; }
 .page-heading + .content-section > form.filter-form.has-sources { grid-template-columns:minmax(270px,430px) minmax(240px,550px) auto; }
 .page-heading + .content-section > form.discount-filter-form.has-sources { grid-template-columns:minmax(240px,390px) minmax(170px,450px) minmax(130px,195px) auto; }

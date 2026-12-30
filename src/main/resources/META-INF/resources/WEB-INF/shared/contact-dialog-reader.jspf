@@ -1,0 +1,10 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${contactWorkspaceEnabled and not empty selectedShop and not sourceFilter.filtered and empty param.storeSource}">
+    <c:url var="ciReaderUrl" value="/customers/contacts/panel"><c:param name="shop" value="${selectedShop}"/></c:url>
+    <link rel="stylesheet" href="${ctx}/shopify/css/contact-integration.css?v=4">
+    <span hidden data-ci-reader="<c:out value='${ciReaderUrl}'/>"></span>
+    <script type="module">
+        import {mountContactDialog} from '${ctx}/shopify/js/contact-summary.js?v=4';
+        document.querySelectorAll('dialog [data-ci-reader]').forEach(mountContactDialog);
+    </script>
+</c:if>

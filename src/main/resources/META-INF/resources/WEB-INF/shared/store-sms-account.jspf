@@ -1,0 +1,39 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${smsWorkspaceEnabled and canManageAccess and (not empty storeSmsQuota or storeSmsQuotaUnavailable)}">
+    <c:url var="smsLedgerUrl" value="/sms/billing"><c:param name="shop" value="${selectedShop}"/></c:url>
+    <section class="content-section spaced-section store-overview-panel store-quota-section">
+        <details class="store-panel-details store-quota-details" data-store-panel="sms-quota">
+            <summary class="store-panel-heading" id="store-sms-summary">
+                <div class="store-panel-title">
+                    <span class="store-panel-icon"><i class="fa fa-comment-o" aria-hidden="true"></i></span>
+                    <div><h2>短信账户</h2><p>短信余额与邮件额度独立。通道受理后按段扣费，结果待核对时冻结金额。</p></div>
+                </div>
+                <div class="store-panel-actions">
+                    <c:choose>
+                        <c:when test="${storeSmsQuotaUnavailable}"><span class="store-panel-badge pending">读取失败</span></c:when>
+                        <c:when test="${not storeSmsQuota.opened}"><span class="store-panel-badge pending">未开户</span></c:when>
+                        <c:otherwise>
+                            <span class="store-panel-badge${storeSmsQuota.enabled ? '' : ' pending'}">${storeSmsQuota.enabled ? '可用余额' : '已停用'}　<c:out value="${storeSmsQuota.available}"/></span>
+                            <a class="primary-button" href="<c:out value='${smsLedgerUrl}'/>"><i class="fa fa-history" aria-hidden="true"></i><span>费率与流水</span></a>
+                        </c:otherwise>
+                    </c:choose>
+                    <span class="store-panel-toggle" aria-hidden="true"><i class="fa fa-chevron-down"></i></span>
+                </div>
+            </summary>
+            <div class="store-panel-content">
+                <c:choose>
+                    <c:when test="${storeSmsQuotaUnavailable}"><div class="empty-state compact">短信账户暂时无法读取，请稍后刷新。</div></c:when>
+                    <c:when test="${not storeSmsQuota.opened}"><div class="empty-state compact">当前店铺尚未开通短信账户。</div></c:when>
+                    <c:otherwise>
+                        <div class="store-quota-grid" aria-label="短信账户概览">
+                            <article class="store-quota-metric available"><span>可用余额</span><strong><c:out value="${storeSmsQuota.available}"/></strong><small>可用于短信发送</small></article>
+                            <article class="store-quota-metric reserved"><span>冻结金额</span><strong><c:out value="${storeSmsQuota.held}"/></strong><small>等待通道结果确认</small></article>
+                            <article class="store-quota-metric consumed"><span>累计扣费</span><strong><c:out value="${storeSmsQuota.spent}"/></strong><small>已结算的短信费用</small></article>
+                            <article class="store-quota-metric balance"><span>店铺计费系数</span><strong><c:out value="${storeSmsQuota.discount}"/></strong><small>计费段数 × 地区单价 × 系数</small></article>
+                        </div>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+        </details>
+    </section>
+</c:if>

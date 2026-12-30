@@ -1,0 +1,71 @@
+.cv2 {
+    --cv-ink: #18364a;
+    --cv-quiet: #526978;
+    --cv-line: #d8e3e9;
+    --cv-accent: #126c61;
+    color: var(--cv-ink);
+    font-size: 14px;
+    max-width: 100%;
+    min-width: 0;
+}
+.cv2 *, .cv2 *::before, .cv2 *::after { box-sizing: border-box; }
+.cv2 [hidden] { display: none !important; }
+.cv2 .cv2-back { text-decoration: none; color: var(--cv-quiet); }
+.cv2 .cv2-heading, .cv2 .cv2-actions, .cv2 .cv2-check {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.cv2 .cv2-heading { justify-content: space-between; margin: 14px 0; }
+.cv2 h1, .cv2 h2 { margin: 0; font-size: 21px; line-height: 1.5; font-weight: 650; }
+.cv2 h2 { font-size: 18px; }
+.cv2 .cv2-panel { padding: 22px; background: white; border: 1px solid var(--cv-line); border-radius: 12px; }
+.cv2 .cv2-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 14px; align-items: end; }
+.cv2 .wide { grid-column: span 2; }
+.cv2 label { display: grid; align-content: end; gap: 5px; line-height: 1.5; font-weight: 500; color: var(--cv-quiet); }
+.cv2 button, .cv2 input:not([type="checkbox"]), .cv2 select {
+    height: auto; min-height: 36px; padding: 6px 10px; font: inherit; line-height: 1.5;
+    border: 1px solid #bcced8; border-radius: 6px; background: white; color: var(--cv-ink);
+}
+.cv2 input:not([type="checkbox"]), .cv2 select { width: 100%; min-width: 0; }
+.cv2 input[readonly] { background: #f3f7fa; }
+.cv2 button { white-space: nowrap; cursor: pointer; }
+.cv2 button:hover { color: var(--cv-accent); border-color: var(--cv-accent); }
+.cv2 button.primary { color: white; background: var(--cv-accent); border-color: var(--cv-accent); }
+.cv2 button.danger { color: #ad3d2b; }
+.cv2 button:disabled { opacity: .56; cursor: default; }
+.cv2 :focus-visible { outline: 2px solid #148276; outline-offset: 2px; }
+.cv2 p, .cv2 #cv-message, .cv2 #cv-page { margin: 0; font-size: 13px; color: var(--cv-quiet); line-height: 1.65; overflow-wrap: anywhere; }
+.cv2 #cv-message { padding: 16px 0 10px; min-height: 3em; }
+.cv2 #cv-error, .cv2 #cv-message.error { color: #ad3d2b; }
+.cv2 #cv-error:not(:empty) { margin-bottom: 14px; overflow-wrap: anywhere; }
+.cv2 .cv2-scroll { max-width: 100%; overflow-x: auto; }
+.cv2 table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+.cv2 td, .cv2 th { min-width: 78px; border: 0; border-bottom: 1px solid var(--cv-line); padding: 12px 8px; text-align: left; overflow-wrap: anywhere; }
+.cv2 th { background: #f2f6f8; font-weight: 600; color: var(--cv-quiet); white-space: nowrap; }
+.cv2 .cv2-list td:first-child { min-width: 112px; font-weight: 600; }
+.cv2 .cv2-list td:nth-child(2) { min-width: 132px; }
+.cv2 .cv2-list td:nth-child(4) { white-space: nowrap; }
+.cv2 .cv2-list td:last-child { min-width: 114px; }
+.cv2 td button { border: 0; min-height: 30px; padding: 2px 4px; color: var(--cv-accent); }
+.cv2 .cv2-yes { color: var(--cv-accent); font-weight: 600; }
+.cv2 dialog { width: min(610px,94vw); padding: 8px 24px 24px; color: var(--cv-ink); border: 0; border-radius: 14px; max-height: 88vh; overflow: auto; margin: auto; }
+.cv2 dialog::backdrop { background: rgba(14,33,46,.4); }
+.cv2 dialog .cv2-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.cv2 dialog .cv2-scroll { margin: 12px 0; max-height: 40vh; }
+.cv2 #cv-job-summary { margin-top: 10px; line-height: 1.8; }
+@media (max-width: 1150px) {
+    .cv2 .cv2-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+    .cv2 .cv2-panel { padding: 14px; }
+    .cv2 .cv2-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+    .cv2 button, .cv2 input:not([type="checkbox"]), .cv2 select { min-height: 40px; }
+    .cv2 dialog { padding: 6px 16px 20px; }
+    .cv2 .cv2-list thead { display: none; }
+    .cv2 .cv2-list, .cv2 .cv2-list tbody, .cv2 .cv2-list tr { display: block; }
+    .cv2 .cv2-list tr { border-top: 1px solid var(--cv-line); padding: 10px 0; }
+    .cv2 .cv2-list td { display: grid; grid-template-columns: 90px 1fr; align-items: baseline; padding: 5px 0; border: 0; }
+    .cv2 .cv2-list td::before { content: attr(data-label); color: var(--cv-quiet); font-weight: 400; }
+    .cv2 .cv2-list td:last-child { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cv2 .cv2-list td:last-child::before { content: none; }
+    .cv2 .cv2-list td button { padding: 6px; min-height: 38px; }
+}

@@ -16,8 +16,11 @@
         .customer-detail-tags-list .status-pill{display:inline-flex;gap:6px;align-items:center;max-width:100%;overflow-wrap:anywhere}
         .customer-detail-tag-remove{border:0;background:transparent;color:inherit;font:inherit;font-size:15px;cursor:pointer;padding:0 3px}
         .customer-detail-tag-form{margin-top:10px}
-        .customer-detail-tag-picker{position:relative;width:min(100%,260px)}
-        .customer-detail-tag-form input{width:100%;min-height:34px;box-sizing:border-box;padding:5px 8px;border:1px solid #bac8d4;border-radius:4px}
+        .customer-detail-tag-picker{position:relative;width:min(100%,320px);min-width:0}
+        .customer-detail-tag-form input{width:100%;min-height:34px;box-sizing:border-box;padding:5px 34px 5px 8px;border:1px solid #bac8d4;border-radius:4px}
+        .customer-detail-tag-picker .customer-detail-tag-toggle{position:absolute;right:1px;top:1px;height:32px;width:32px;padding:0;border:0;background:transparent;cursor:pointer;color:#436078}
+        .customer-detail-tag-options [data-create-tag]{color:#087854;font-weight:600}
+        .customer-detail-tag-options [aria-disabled=true]{color:#78889a;cursor:default}
         .customer-detail-tag-options{position:absolute;z-index:2;top:calc(100% + 4px);left:0;right:0;margin:0;padding:4px;background:#fff;border:1px solid #bac8d4;border-radius:4px;max-height:144px;overflow:auto;list-style:none}
         .customer-detail-tag-options li{padding:5px 8px;overflow-wrap:anywhere}
         .customer-detail-tag-options li[role="option"]{cursor:pointer}
@@ -46,9 +49,10 @@
     <c:if test="${canEditCustomerTags}">
         <form class="customer-detail-tag-form" data-customer-tag-add>
             <div class="customer-detail-tag-picker">
-                <input name="tag" type="text" maxlength="100" required autocomplete="off" placeholder="输入新标签或搜索已有标签"
+                <input name="tag" type="text" maxlength="100" required autocomplete="off" placeholder="选择、搜索或输入新标签"
                        aria-label="标签名称" aria-expanded="false" aria-autocomplete="list" role="combobox"
                        data-customer-tag-search>
+                <button type="button" class="customer-detail-tag-toggle" aria-label="查看全部已有标签" title="查看全部已有标签" data-customer-tag-toggle>▾</button>
                 <ul class="customer-detail-tag-options" data-customer-tag-options role="listbox" aria-label="本店已有标签" hidden></ul>
             </div>
             <button type="submit" class="action-button">添加标签</button>

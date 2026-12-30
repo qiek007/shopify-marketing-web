@@ -29,8 +29,20 @@
                 <i class="fa fa-file-text-o" aria-hidden="true"></i><span>邮件模板</span>
             </a>
             <a class="nav-item${activeMenu eq 'campaigns' ? ' active' : ''}" href="${ctx}/campaigns?shop=${selectedShop}">
-                <i class="fa fa-paper-plane-o" aria-hidden="true"></i><span>营销活动</span>
+                <i class="fa fa-paper-plane-o" aria-hidden="true"></i><span>邮件营销</span>
             </a>
+            <c:if test="${smsWorkspaceEnabled and canManageCampaigns and not empty selectedShop}">
+                <c:url var="smsTemplatesUrl" value="/sms/templates"><c:param name="shop" value="${selectedShop}"/></c:url>
+                <a class="nav-item${activeMenu eq 'smsTemplates' ? ' active' : ''}" href="<c:out value='${smsTemplatesUrl}'/>">
+                    <i class="fa fa-comment-o" aria-hidden="true"></i><span>短信模板</span>
+                </a>
+            </c:if>
+            <c:if test="${smsWorkspaceEnabled and canManageCampaigns and not empty selectedShop}">
+                <c:url var="smsWorkspaceUrl" value="/sms"><c:param name="shop" value="${selectedShop}"/></c:url>
+                <a class="nav-item${activeMenu eq 'sms' ? ' active' : ''}" href="<c:out value='${smsWorkspaceUrl}'/>">
+                    <i class="fa fa-commenting-o" aria-hidden="true"></i><span>短信营销</span>
+                </a>
+            </c:if>
             <a class="nav-item${activeMenu eq 'automations' ? ' active' : ''}" href="${ctx}/automations?shop=${selectedShop}">
                 <i class="fa fa-random" aria-hidden="true"></i><span>自动营销</span>
             </a>

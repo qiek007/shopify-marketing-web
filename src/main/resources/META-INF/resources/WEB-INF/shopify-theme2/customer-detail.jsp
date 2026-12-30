@@ -37,6 +37,8 @@
             <span class="status-pill" data-customer-subscription-badge><c:out value="${customerDetail.customer.consentState}"/></span>
         </section>
 
+    <c:set var="contactView" value="detail"/><%@ include file="/WEB-INF/shared/contact-integration.jspf" %>
+    <%@ include file="/WEB-INF/shared/contact-summary.jspf" %>
         <section class="detail-grid">
             <div class="detail-stat"><span>成交订单</span><strong><c:out value="${customerDetail.customer.orderCount}"/></strong></div>
             <div class="detail-stat"><span>累计消费</span><strong><c:out value="${customerDetail.customer.currency}"/> <c:out value="${customerDetail.customer.totalSpent}"/></strong></div>
@@ -55,8 +57,8 @@
                 <div class="detail-stat"><span>创建时间</span><strong><%@ include file="/WEB-INF/shared/customer-detail-created-at.jspf" %></strong></div>
                 <div class="detail-stat"><span>更新时间</span><strong><%@ include file="/WEB-INF/shared/customer-detail-updated-at.jspf" %></strong></div>
             </div>
-            <div class="detail-stat"><span>订阅状态</span><%@ include file="/WEB-INF/shared/customer-detail-subscription.jspf" %></div>
-            <div class="detail-stat"><span>抑制名单</span><%@ include file="/WEB-INF/shared/customer-detail-suppression.jspf" %></div>
+            <div class="detail-stat"><span>邮件订阅状态</span><%@ include file="/WEB-INF/shared/customer-detail-subscription.jspf" %></div>
+            <div class="detail-stat"><span>邮件抑制名单</span><%@ include file="/WEB-INF/shared/customer-detail-suppression.jspf" %></div>
             <%@ include file="/WEB-INF/shared/customer-detail-tags.jspf" %>
         </section>
 
@@ -100,7 +102,7 @@
                 <button class="action-button" type="submit"><i class="fa fa-search"></i><span>查看时间段</span></button>
             </form>
             <c:if test="${not customerDetail.behaviorDataAvailable}">
-                <div class="flash-message"><i class="fa fa-info-circle"></i><span>Web Pixel 浏览、点击和加购行为数据源尚未接入；当前显示订单与邮件营销行为。</span></div>
+                <div class="flash-message"><i class="fa fa-info-circle"></i><span>Web Pixel 尚未接入。时间线仍可显示订单、邮件和短信营销记录。</span></div>
             </c:if>
             <c:set var="customerId" value="${customerDetail.customer.sourceId}"/>
             <div class="timeline-window-list" data-timeline-window-list>

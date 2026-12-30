@@ -492,7 +492,7 @@ class ThemeResourceParityTest {
                     "${canManageCustomers}", ">客户管理</span>", ">导入客户</span>",
                     ">抑制名单</span>",
                     "href=\"${ctx}/segments?shop=${selectedShop}\"", ">邮件模板</span>",
-                    ">营销活动</span>", ">自动营销</span>");
+                    ">邮件营销</span>", ">短信模板</span>", ">自动营销</span>");
         }
     }
 

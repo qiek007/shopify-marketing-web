@@ -96,23 +96,72 @@
             if (retry) state.poll = win.setTimeout(() => refreshTasks(state), 2500);
         }
 
-        async function suggestTags(state) {
-            const input = state.form.elements.tag;
-            const term = input.value.trim();
-            const requestId = ++state.tagRequest;
+        function showTagOptions(state, tags, term) {
+            const choices = new Set();
+            if (!term && state.tag) choices.add(state.tag);
+            tags.forEach(tag => {
+                if (typeof tag === 'string' && tag.trim()) choices.add(tag);
+            });
+            const rows = [];
+            function addChoice(tag, isNew) {
+                const label = node('label');
+                const radio = node('input');
+                radio.type = 'radio';
+                radio.name = 'tag';
+                radio.value = tag;
+                radio.checked = tag === state.tag;
+                if (isNew) radio.setAttribute('data-new-tag', '');
+                label.append(radio, node('span', isNew ? '使用新标签“' + tag + '”' : tag));
+                rows.push(label);
+            }
+            choices.forEach(tag => addChoice(tag, tag === state.tag && state.newTag));
+            if (term && state.form.elements.action.value === 'ADD' && !choices.has(term)) {
+                addChoice(term, true);
+            }
+            state.options.replaceChildren(...rows);
+            state.searchStatus.hidden = rows.length > 0;
+            state.searchStatus.textContent = rows.length ? '' : (term ? '没有匹配的标签' : '暂无标签');
+        }
+
+        async function suggestTags(state, term, requestId) {
             try {
                 const data = await request(urlFor(state.dialog.dataset.tagsUrl, { shop: state.shop, q: term }));
-                if (!isOpen(state) || requestId !== state.tagRequest || input.value.trim() !== term) return;
+                if (!isOpen(state) || requestId !== state.tagRequest) return;
                 const tags = Array.isArray(data) ? data : data.items;
-                if (!Array.isArray(tags)) return;
-                input.list.replaceChildren(...tags.filter(tag => typeof tag === 'string').map(tag => {
-                    const option = node('option');
-                    option.value = tag;
-                    return option;
-                }));
+                if (!Array.isArray(tags)) throw new Error('Invalid tag list');
+                if (!term) state.initialTags = tags;
+                showTagOptions(state, tags, term);
             } catch (error) {
-                // Suggestions are optional. The label can still be entered directly.
+                if (!isOpen(state) || requestId !== state.tagRequest) return;
+                state.lookupFailed = true;
+                state.searchStatus.textContent = '标签加载失败，请重试';
             }
+        }
+
+        function searchTags(state) {
+            win.clearTimeout(state.tagDelay);
+            const requestId = ++state.tagRequest;
+            const term = state.search.value.trim();
+            state.lookupFailed = false;
+            state.clear.disabled = !state.search.value;
+            state.options.parentElement.scrollTop = 0;
+            if (!term && state.initialTags) {
+                showTagOptions(state, state.initialTags, '');
+                return;
+            }
+            state.options.replaceChildren();
+            state.searchStatus.hidden = false;
+            state.searchStatus.textContent = term ? '正在搜索标签…' : '正在加载标签…';
+            if (term) state.tagDelay = win.setTimeout(() => suggestTags(state, term, requestId), 180);
+            else suggestTags(state, term, requestId);
+        }
+
+        function selectTag(state, tag, isNew) {
+            state.tag = tag;
+            state.newTag = isNew;
+            state.tagValue.textContent = tag || '请选择标签';
+            invalidatePreview(state);
+            state.status.textContent = '';
         }
 
         function invalidatePreview(state) {
@@ -127,10 +176,10 @@
             invalidatePreview(state);
             const requestId = state.previewRequest;
             const action = state.form.elements.action.value;
-            const tag = state.form.elements.tag.value.trim();
+            const tag = state.tag;
             if (!tag) {
-                state.status.textContent = '请先输入客户标签。';
-                state.form.elements.tag.focus();
+                state.status.textContent = '请先选择客户标签。';
+                state.picker.open = true;
                 return;
             }
             state.previewButton.disabled = true;
@@ -167,13 +216,14 @@
             if (state.submitting || !state.selection) return;
             const selection = state.selection;
             if (state.form.elements.action.value !== selection.action
-                    || state.form.elements.tag.value.trim() !== selection.tag) {
+                    || state.tag !== selection.tag) {
                 invalidatePreview(state);
                 state.status.textContent = '操作或标签已更改，请重新预览。';
                 return;
             }
             state.submitting = true;
-            const controls = [state.form.elements.action, state.form.elements.tag, state.previewButton, state.confirm, state.close];
+            state.picker.inert = true;
+            const controls = [state.form.elements.action, state.previewButton, state.confirm, state.close];
             controls.forEach(control => { control.disabled = true; });
             state.status.textContent = '正在提交标签调整…';
             try {
@@ -194,6 +244,7 @@
             } finally {
                 if (isOpen(state)) {
                     state.submitting = false;
+                    state.picker.inert = false;
                     controls.forEach(control => { control.disabled = false; });
                     state.confirm.disabled = !state.selection;
                     refreshTasks(state);
@@ -208,6 +259,12 @@
             form.reset();
             const state = {
                 dialog, form, shop: dialog.dataset.shop, jobId: button.dataset.jobId,
+                picker: dialog.querySelector('[data-adjustment-picker]'),
+                tagValue: dialog.querySelector('#adjustment-tag-value'),
+                options: dialog.querySelector('[data-adjustment-options]'),
+                search: dialog.querySelector('[data-customer-tag-search]'),
+                clear: dialog.querySelector('[data-customer-tag-search-clear]'),
+                searchStatus: dialog.querySelector('[data-customer-tag-search-status]'),
                 status: dialog.querySelector('[data-adjustment-status]'),
                 summary: dialog.querySelector('[data-adjustment-preview-summary]'),
                 confirm: dialog.querySelector('[data-adjustment-confirm]'),
@@ -218,15 +275,14 @@
                 tasks: [], previewRequest: 0, historyRequest: 0, tagRequest: 0
             };
             current = state;
-            invalidatePreview(state);
+            state.picker.open = false;
+            selectTag(state, '', false);
             state.history.replaceChildren();
-            state.status.textContent = '';
             state.historyStatus.textContent = '正在加载调整记录…';
             dialog.querySelector('[data-adjustment-batch]').textContent = '导入批次 ' + state.jobId;
-            form.elements.tag.list.replaceChildren();
             dialog.showModal();
             refreshTasks(state);
-            suggestTags(state);
+            searchTags(state);
         }
 
         doc.addEventListener('click', event => {
@@ -234,6 +290,18 @@
             if (button) {
                 openAdjustment(button);
             } else if (current && isOpen(current)) {
+                const state = current;
+                if (state.picker.open && !state.picker.contains(event.target)) state.picker.open = false;
+                if (event.target === state.clear) {
+                    state.search.value = '';
+                    searchTags(state);
+                    state.search.focus();
+                }
+                if (state.options.contains(event.target) && event.target.name === 'tag') {
+                    selectTag(state, event.target.value, event.target.hasAttribute('data-new-tag'));
+                    state.picker.open = false;
+                    state.picker.querySelector('summary').focus();
+                }
                 if (event.target.closest('[data-adjustment-confirm]')) submitChanges(current);
                 if (event.target.closest('[data-adjustment-close]') && !current.submitting) current.dialog.close();
             }
@@ -243,18 +311,40 @@
             event.preventDefault();
             if (!current.submitting) previewChanges(current);
         });
+        doc.addEventListener('toggle', event => {
+            if (!current || event.target !== current.picker || !isOpen(current)) return;
+            if (current.picker.open) {
+                current.search.focus();
+                if (current.lookupFailed) searchTags(current);
+            } else if (current.search.value || current.initialTags) {
+                current.search.value = '';
+                searchTags(current);
+            }
+        }, true);
+        doc.addEventListener('focusin', event => {
+            if (current && current.picker.open && !current.picker.contains(event.target)) {
+                current.picker.open = false;
+            }
+        });
         doc.addEventListener('input', event => {
-            const state = current;
-            if (!state || event.target !== state.form.elements.tag) return;
-            invalidatePreview(state);
-            state.status.textContent = '';
-            win.clearTimeout(state.tagDelay);
-            state.tagDelay = win.setTimeout(() => { if (isOpen(state)) suggestTags(state); }, 180);
+            if (current && event.target === current.search && !event.isComposing) searchTags(current);
+        });
+        doc.addEventListener('compositionend', event => {
+            if (current && event.target === current.search) searchTags(current);
+        });
+        doc.addEventListener('keydown', event => {
+            if (!current || !current.picker.open || event.isComposing) return;
+            if (event.target === current.search && event.key === 'Enter') event.preventDefault();
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                current.picker.open = false;
+                current.picker.querySelector('summary').focus();
+            }
         });
         doc.addEventListener('change', event => {
             if (!current || event.target !== current.form.elements.action) return;
-            invalidatePreview(current);
-            current.status.textContent = '';
+            selectTag(current, current.newTag ? '' : current.tag, false);
+            searchTags(current);
         });
         doc.addEventListener('cancel', event => {
             if (current && event.target === current.dialog && current.submitting) event.preventDefault();

@@ -1,0 +1,11 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${contactWorkspaceEnabled}">
+    <div class="customer-range-field customer-phone-filter" role="radiogroup" aria-labelledby="customer-phone-label">
+        <span id="customer-phone-label">是否有手机号</span>
+        <div class="customer-phone-options">
+            <label><input type="radio" name="hasPhone" value="" ${empty customerFilter.hasPhone ? 'checked' : ''}>不限</label>
+            <label><input type="radio" name="hasPhone" value="YES" ${customerFilter.hasPhone eq 'YES' ? 'checked' : ''}>有手机号</label>
+            <label><input type="radio" name="hasPhone" value="NO" ${customerFilter.hasPhone eq 'NO' ? 'checked' : ''}>无手机号</label>
+        </div>
+    </div>
+</c:if>

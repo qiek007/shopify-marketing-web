@@ -49,7 +49,7 @@
 
         <section class="content-section">
             <div class="section-heading">
-                <div><h2>活动列表</h2><p>草稿和待审批活动可以继续编辑；发送后的活动保留不可变执行记录</p></div>
+                <div><h2>活动列表</h2><p>草稿可编辑，待审批活动需先撤回才能修改受众。</p></div>
                 <div class="section-heading-actions">
                     <span class="section-count">共 <c:out value="${campaignPage.total}"/> 个</span>
                     <c:if test="${not empty selectedShop and canManageCampaigns}">
@@ -117,7 +117,7 @@
                         <td class="campaign-time-column"><time data-browser-time="<c:out value='${campaign.updatedAt}'/>" datetime="<c:out value='${campaign.updatedAt}'/>"><c:out value="${campaign.updatedAt}"/></time></td>
                         <td><div class="table-actions">
                             <a class="action-button" href="<c:out value='${campaignDetailUrl}'/>"><i class="fa fa-eye"></i>${campaign.status eq 'PENDING_APPROVAL' ? '查看并审批' : '查看明细'}</a>
-                            <c:if test="${canManageCampaigns and (campaign.status eq 'DRAFT' or campaign.status eq 'PENDING_APPROVAL')}"><a class="action-button" href="${ctx}/campaigns/editor?shop=${campaign.shopDomain}&amp;campaignId=${campaign.campaignId}"><i class="fa fa-pencil"></i>编辑</a></c:if>
+                            <c:if test="${canManageCampaigns and campaign.status eq 'DRAFT'}"><a class="action-button" href="${ctx}/campaigns/editor?shop=${campaign.shopDomain}&amp;campaignId=${campaign.campaignId}"><i class="fa fa-pencil"></i>编辑</a></c:if>
                             <c:if test="${canManageCampaigns and campaign.status eq 'DRAFT'}"><form method="post" action="${ctx}/campaigns/action"><input type="hidden" name="shop" value="${campaign.shopDomain}"><input type="hidden" name="campaignId" value="${campaign.campaignId}"><input type="hidden" name="action" value="SUBMIT"><button class="action-button" type="submit"><i class="fa fa-check"></i>提交审批</button></form></c:if>
                             <c:if test="${canManageCampaigns and campaignWithdrawPermissions[campaign.campaignId]}"><form method="post" action="${ctx}/campaigns/action" data-merchant-action-form data-confirm-message="撤回后返回草稿并清除冻结受众，发送前需重新审批" data-pending-label="撤回中…"><input type="hidden" name="shop" value="${campaign.shopDomain}"><input type="hidden" name="campaignId" value="${campaign.campaignId}"><input type="hidden" name="action" value="WITHDRAW"><button class="action-button" type="submit"><i class="fa fa-undo"></i>撤回审批</button></form></c:if>
                             <c:if test="${canManageCampaigns and empty runLabel}"><form method="post" action="${ctx}/campaigns/action" data-merchant-action-form data-pending-label="复制中…"><input type="hidden" name="shop" value="${campaign.shopDomain}"><input type="hidden" name="campaignId" value="${campaign.campaignId}"><input type="hidden" name="action" value="COPY"><button class="action-button" type="submit"><i class="fa fa-copy"></i>复制活动</button></form></c:if>

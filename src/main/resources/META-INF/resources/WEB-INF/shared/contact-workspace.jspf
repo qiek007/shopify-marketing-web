@@ -1,0 +1,126 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:url var="contactReturnUrl" value="${mobilePage eq 'customers' ? '/mobile/customers' : '/customers'}">
+    <c:param name="shop" value="${selectedShop}"/>
+</c:url>
+<section id="contacts-v2" class="cv2" data-shop="<c:out value='${selectedShop}'/>"
+         data-base="${ctx}/customers/contacts/" data-csrf="<c:out value='${contactCsrf}'/>"
+         data-write="${contactAccess.write}" data-review="${contactAccess.review}" data-consent="${contactAccess.consent}"
+         data-sms-suppression="${contactAccess.smsSuppression}" data-profile-lookup="${contactAccess.profileLookup}" data-erase="${contactAccess.erase}">
+    <a class="cv2-back" href="<c:out value='${contactReturnUrl}'/>">‹ 返回客户列表</a>
+    <div class="cv2-heading">
+        <h1>客户联系方式</h1>
+        <div class="cv2-actions">
+            <button type="button" id="cv-resume" hidden>查看上次任务</button>
+            <c:if test="${contactAccess.review}"><button type="button" id="cv-conflicts">冲突复核</button></c:if>
+            <c:if test="${contactAccess.export}"><button type="button" id="cv-export">导出名单</button></c:if>
+            <c:if test="${contactAccess.preview}">
+                <button type="button" id="cv-import">批量补录与导入</button>
+            </c:if>
+            <c:if test="${contactAccess.write}">
+                <button type="button" id="cv-new" class="primary">新增或补号</button>
+            </c:if>
+        </div>
+    </div>
+    <div class="cv2-panel">
+        <form id="cv-filters" class="cv2-grid" autocomplete="off">
+            <label class="wide">搜索<input type="search" name="q" maxlength="120" placeholder="姓名、邮箱或完整国际手机号"></label>
+            <label>邮箱<select name="hasEmail"><option value="">不限</option><option value="true">有邮箱</option><option value="false">无邮箱</option></select></label>
+            <label>手机号<select name="hasPhone"><option value="">不限</option><option value="true">有手机号</option><option value="false">无手机号</option></select></label>
+            <label>号码地区<input name="phoneRegion" maxlength="2" pattern="[A-Za-z]{2}" placeholder="如 HK、US"></label>
+            <label>客户来源<select name="sourceType"><option value="">全部来源</option><option value="STORE">商城</option><option value="IMPORTED">导入</option><option value="PHONE">独立手机档案</option></select></label>
+            <label>邮件订阅<select name="emailConsent"><option value="">不限</option><option value="SUBSCRIBED">已订阅</option><option value="NOT_SUBSCRIBED">未订阅</option><option value="UNSUBSCRIBED">已退订</option></select></label>
+            <label>短信订阅<select name="smsConsent"><option value="">不限</option><option value="SUBSCRIBED">已订阅</option><option value="UNKNOWN">未知</option><option value="UNSUBSCRIBED">已退订</option></select></label>
+            <label>短信授权资格<select name="smsEligible"><option value="">不限</option><option value="true">具备资格</option><option value="false">暂不具备</option></select></label>
+            <label class="wide">已保存的联系方式分群<select id="cv-segments"><option value="">选择分群</option></select></label>
+            <div class="cv2-actions wide">
+                <button type="submit" class="primary">筛选</button>
+                <button type="button" id="cv-clear">重置</button>
+                <c:if test="${contactAccess.write}"><button type="button" id="cv-save">另存分群</button></c:if>
+            </div>
+        </form>
+        <div id="cv-message" role="status" aria-live="polite"></div>
+        <div class="cv2-scroll">
+            <table class="cv2-list">
+                <thead><tr><th>客户</th><th>邮箱</th><th>邮件订阅</th><th>手机号</th><th>地区</th><th>短信订阅</th><th>短信授权资格</th><th>操作</th></tr></thead>
+                <tbody id="cv-records"></tbody>
+            </table>
+        </div>
+        <div class="cv2-heading">
+            <span id="cv-page"></span>
+            <div class="cv2-actions"><button id="cv-prev" type="button" disabled>上一页</button><button id="cv-next" type="button" disabled>下一页</button></div>
+        </div>
+    </div>
+    <dialog id="cv-dialog" aria-labelledby="cv-title">
+        <div class="cv2-heading"><h2 id="cv-title">客户资料</h2><button type="button" id="cv-close" aria-label="关闭">关闭</button></div>
+        <div id="cv-error" role="alert"></div>
+        <form id="cv-edit" class="cv2-grid" autocomplete="off" hidden>
+            <label class="wide">写入方式<select name="mode">
+                <option value="ENRICH">只给已有客户补号</option><option value="CREATE">允许新增客户</option><option value="REVIEW" disabled>复核与修改</option>
+            </select></label>
+            <label class="wide">客户 ID<input name="customerId" maxlength="191" placeholder="已有客户 ID 或下方邮箱至少填写一项"></label>
+            <label>名<input name="firstName" maxlength="128"></label><label>姓<input name="lastName" maxlength="128"></label>
+            <label class="wide">邮箱<input name="email" type="email" maxlength="320"></label>
+            <label>手机号<input name="phone" type="tel" maxlength="40" placeholder="+852…"></label>
+            <label>本地号码所属地区<input name="phoneRegion" maxlength="2" pattern="[a-zA-Z]{2}" placeholder="如 HK、US"></label>
+            <p class="wide" id="cv-edit-hint"></p>
+            <button type="submit" class="primary wide">保存资料</button>
+        </form>
+        <form id="cv-subscription" class="cv2-grid" hidden>
+            <p class="wide" id="cv-subject"></p>
+            <label class="wide">短信授权动作<select name="smsConsent">
+                <option value="UNSUBSCRIBED">记录退订</option><option value="SUBSCRIBED">记录明确订阅</option>
+            </select></label>
+            <label class="wide">发生时间（本地）<input name="smsConsentAt" type="datetime-local" required step="1"></label>
+            <label class="wide">来源<input name="smsSource" maxlength="64" required placeholder="填写实际授权或退订的来源"></label>
+            <label class="wide">证据引用<input name="smsEvidenceRef" maxlength="255" placeholder="订阅记录编号或证据索引"></label>
+            <label class="wide cv2-check" id="cv-resubscribe" hidden><input type="checkbox" name="resubscribe">已核验此次重新订阅的最新授权证据</label>
+            <button type="submit" class="primary wide">确认变更</button>
+        </form>
+        <form id="cv-group" class="cv2-grid" hidden>
+            <label class="wide">分群名称<input name="name" required maxlength="80"></label>
+            <p class="wide">保存当前已应用的筛选条件，仅用于联系方式名单和导出。</p>
+            <button type="submit" class="primary wide">保存</button>
+        </form>
+        <form id="cv-upload" class="cv2-grid" hidden>
+            <div class="cv2-actions wide">
+                <button type="button" data-template="csv">下载 CSV 模板</button><button type="button" data-template="xlsx">下载 XLSX 模板</button>
+            </div>
+            <label class="wide">导入模式<select name="mode">
+                <option value="ENRICH">只给已有客户补号</option><option value="CREATE">允许新增客户</option>
+            </select></label>
+            <label class="wide">CSV 或 XLSX，最多 8 MiB、10,000 行<input type="file" name="file" required accept=".csv,.xlsx"></label>
+            <p class="wide">邮箱和手机号可填其中一项或两项。手机号列用文本，包含国际区号或填写 phoneRegion。补号保留邮件订阅和抑制状态。新客户默认未订阅，手机号不等于短信授权。预检后须确认才会写入。</p>
+            <c:if test="${not contactAccess.write}"><p class="wide">当前仅开放预检，可下载结果，暂不能写入。</p></c:if>
+            <button type="submit" class="primary wide">开始预检</button>
+        </form>
+        <form id="cv-export-form" class="cv2-grid" hidden>
+            <p class="wide" id="cv-export-scope"></p>
+            <c:if test="${contactAccess.exportOptions}">
+                <label class="cv2-check"><input name="withPhone" type="checkbox" checked>手机号</label>
+                <label class="cv2-check"><input name="withRegion" type="checkbox" checked>号码地区</label>
+                <label class="wide cv2-check"><input name="withSms" type="checkbox" checked>短信订阅、授权资格和原因</label>
+            </c:if>
+            <label class="wide">按已应用的筛选条件导出<select name="format"><option value="xlsx">Excel 工作簿</option><option value="csv">CSV 文件</option></select></label>
+            <c:if test="${contactAccess.allowPhone}"><label class="wide cv2-check"><input name="includePhone" type="checkbox">导出完整手机号（操作将记录审计）</label></c:if>
+            <button type="submit" class="primary wide">创建导出任务</button>
+        </form>
+        <section id="cv-job" hidden>
+            <p id="cv-job-status" role="status" aria-live="polite"></p>
+            <div id="cv-job-summary"></div>
+            <div id="cv-job-rows" class="cv2-scroll"></div>
+            <div class="cv2-actions">
+                <button type="button" id="cv-job-prev" hidden>上一页</button>
+                <button type="button" id="cv-job-next" hidden>下一页</button>
+                <button type="button" id="cv-refresh">刷新</button>
+                <button type="button" id="cv-cancel" hidden>取消任务</button>
+                <button type="button" id="cv-download" hidden>下载结果</button>
+                <button type="button" id="cv-confirm" class="primary" hidden>确认导入</button>
+            </div>
+        </section>
+        <section id="cv-conflict-panel" hidden>
+            <p>复核联系方式归属。驳回仅结束本次建议，保留原有档案。</p>
+            <div class="cv2-scroll" id="cv-conflict-rows"></div>
+        </section>
+    </dialog>
+</section>
+<c:if test="${not contactEmbedded}"><script type="module" src="${ctx}/shopify/js/contact-workspace.js?v=3"></script></c:if>

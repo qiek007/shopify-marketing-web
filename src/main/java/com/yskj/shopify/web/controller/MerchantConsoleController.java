@@ -447,10 +447,54 @@ public class MerchantConsoleController {
     @PostMapping(value="/customers/restore",produces=MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> restoreCustomer(@RequestParam MultiValueMap<String,String> params,HttpSession session){return customerDeletionBody("customers.restore",params,session);}
 
+    // Older cores must reject a filtered mutation instead of silently ignoring the new field.
+    private String customerOperation(String operation,MultiValueMap<String,String> params) {
+        String phone=params.getFirst("hasPhone");
+        return phone==null||phone.isBlank()?operation:operation+"-phone";
+    }
+
+    @PostMapping("/customers/export.xlsx")
+    public void exportCustomerList(@RequestParam MultiValueMap<String,String> params,
+            HttpSession session,javax.servlet.http.HttpServletResponse response) throws IOException {
+        var user=requireUser(session);
+        String shop=params.getFirst("shop");
+        JSONObject filters=parameters(params);
+        for(String field:java.util.List.of("page","size","cursor","afterType","afterId")) filters.remove(field);
+        var file=java.nio.file.Files.createTempFile("customer-list-", ".xlsx");
+        try {
+            try(var output=java.nio.file.Files.newOutputStream(file)){
+                com.yskj.shopify.web.export.CustomerListWorkbook.write(output,(type,id)->{
+                    var query=new JSONObject(new java.util.LinkedHashMap<>(filters));
+                    if(type!=null){query.put("afterType",type);query.put("afterId",id);}
+                    var page=MerchantWebProtocol.validateResponse(client.exchange("customers.export-page",user,shop,query,null));
+                    if(!"JSON".equals(page.getString("kind"))){
+                        support.applyBody(page);
+                        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"导出未完成");
+                    }
+                    return page.getJSONObject("body");
+                });
+            }
+            response.setHeader(HttpHeaders.CACHE_CONTROL,"no-store");
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=customers.xlsx");
+            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            response.setContentLengthLong(java.nio.file.Files.size(file));
+            java.nio.file.Files.copy(file,response.getOutputStream());
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
+    }
+
     @GetMapping("/customers/results")
     public String customerResults(@RequestParam MultiValueMap<String, String> params,
                                   HttpSession session, Model model, RedirectAttributes redirect) {
-        return view("customers.results", params, session, model, redirect);
+        return view(customerOperation("customers.results",params), params, session, model, redirect);
+    }
+
+    @PostMapping("/customers/results")
+    public String customerPhoneResults(@RequestParam MultiValueMap<String,String> params,
+                                       HttpSession session, Model model, RedirectAttributes redirect) {
+        params.set("phoneLookup","1");
+        return view(customerOperation("customers.results",params), params, session, model, redirect);
     }
 
     @GetMapping(value = "/customers/tags/options", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -490,13 +534,13 @@ public class MerchantConsoleController {
     @PostMapping(value = "/customers/tags/add", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> addCustomerTag(@RequestParam MultiValueMap<String, String> params,
                                             HttpSession session) {
-        return body("customer-tags.add", params, session, null);
+        return body(customerOperation("customer-tags.add",params), params, session, null);
     }
 
     @PostMapping(value = "/customers/tags/remove", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> removeCustomerTag(@RequestParam MultiValueMap<String, String> params,
                                                HttpSession session) {
-        return body("customer-tags.remove", params, session, null);
+        return body(customerOperation("customer-tags.remove",params), params, session, null);
     }
 
     @PostMapping(value = "/customers/detail/suppression", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -526,7 +570,7 @@ public class MerchantConsoleController {
     @PostMapping(value = "/customers/delete", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> deleteCustomers(@RequestParam MultiValueMap<String, String> params,
                                              HttpSession session) {
-        return customerDeletionBody("customers.delete",params,session);
+        return customerDeletionBody(customerOperation("customers.delete",params), params, session);
     }
 
     @GetMapping(value = "/customers/delete/jobs/latest", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -546,7 +590,7 @@ public class MerchantConsoleController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> segmentFromFilter(@RequestParam MultiValueMap<String, String> params,
                                                HttpSession session) {
-        return body("segments.from-filter", params, session, null);
+        return body(customerOperation("segments.from-filter",params), params, session, null);
     }
 
     @GetMapping("/customers/imports")

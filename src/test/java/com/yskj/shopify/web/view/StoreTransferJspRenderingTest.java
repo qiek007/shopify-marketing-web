@@ -49,6 +49,10 @@ class StoreTransferJspRenderingTest {
                 move.put("id","a".repeat(32));move.put("version",3L);move.put("grantVersion",7L);
                 request.setAttribute("selectedShop",request.getParameter("other")==null?move.get("source"):move.get("target"));
                 request.setAttribute("customConnectionCsrf","fixture-csrf");
+                request.setAttribute("smsWorkspaceEnabled",true);
+                request.setAttribute("canManageAccess",request.getParameter("readonly")==null);
+                request.setAttribute("storeSmsQuota",Map.of("opened",true,"enabled",true,"available","USD 10.00",
+                        "held","USD 0.01","spent","USD 2.35","discount","1.0000"));
                 request.setAttribute("sourceProfile",Map.of("storeTransfer",move,"connectorLabel","Shopify 原生连接"));
                 if(request.getParameter("shopline")!=null || request.getParameter("split")!=null || request.getParameter("scoped")!=null || request.getParameter("full")!=null || request.getParameter("readonly")!=null || request.getParameter("legacy")!=null){
                     request.setAttribute("connectorSyncCsrf","fixture-source-token");
@@ -114,6 +118,16 @@ class StoreTransferJspRenderingTest {
                     var page=Jsoup.parse(response.body());
                     // A partial navigation imports only the new main and sidebar, not the head.
                     var main=page.selectFirst("main.console-main");
+                    var sms=main.select("[data-store-panel=sms-quota]");
+                    if("readonly".equals(mode))assertThat(sms).isEmpty();
+                    else {
+                        assertThat(sms.select(".store-quota-metric strong").eachText())
+                                .containsExactly("USD 10.00","USD 0.01","USD 2.35","1.0000");
+                        var ledger=URI.create(sms.select("a").attr("href"));
+                        assertThat(ledger.getPath().split(";")[0]).endsWith("/sms/billing");
+                        String selectedShop = "other".equals(mode) ? "destination-example.myshopify.com" : "from.myshopline.com";
+                        assertThat(ledger.getQuery()).isEqualTo("shop=" + selectedShop);
+                    }
                     assertThat(main.select("link[href*=store-transfer-confirmation]")).hasSize(1);
                     assertThat(main.select("link[href*=store-domain-verification]")).hasSize(1);
                     assertThat(main.select("style[data-store-panel-fold-styles]").html())

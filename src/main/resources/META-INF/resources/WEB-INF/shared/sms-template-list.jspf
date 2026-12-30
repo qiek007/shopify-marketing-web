@@ -1,0 +1,61 @@
+<%@ page pageEncoding="UTF-8" %>
+<link rel="stylesheet" href="${ctx}/shopify/css/sms-templates.css?v=1">
+<section id="sms-workspace" data-shop="<c:out value='${selectedShop}'/>" data-base="${ctx}/sms/" data-token="<c:out value='${smsToken}'/>">
+    <div class="sm-flex">
+        <h1>短信模板</h1>
+        <button id="sm-refresh" type="button">刷新</button>
+    </div>
+    <p id="sm-note" role="status" aria-live="polite">正在读取当前店铺的模板…</p>
+    <section id="sm-ready" class="sm-template-list" aria-label="短信模板列表" hidden>
+        <div class="sm-flex sm-template-tools">
+            <input id="sm-find" type="search" autocomplete="off" placeholder="搜索模板名称或短信内容" aria-label="搜索模板名称或短信内容">
+            <span id="sm-template-count" role="status"></span>
+            <button id="sm-new" class="sm-main" type="button"><i class="fa fa-plus" aria-hidden="true"></i> 新建短信模板</button>
+        </div>
+        <div id="sm-template-rows"></div>
+        <div class="sm-flex sm-template-pages" id="sm-template-pages" hidden>
+            <button type="button" id="sm-prev">上一页</button>
+            <span id="sm-page"></span>
+            <button type="button" id="sm-next">下一页</button>
+        </div>
+    </section>
+    <dialog id="sm-template-dialog" aria-labelledby="sm-dialog-title">
+        <header class="sm-flex">
+            <h2 id="sm-dialog-title">编辑短信模板</h2>
+            <button type="button" id="sm-close" aria-label="关闭模板编辑器"><span aria-hidden="true">×</span></button>
+        </header>
+        <div class="sm-template-body">
+            <p id="sm-dialog-note" role="status" aria-live="polite"></p>
+            <div class="sm-split"><form id="sm-editor">
+                <h2>模板内容</h2>
+                <label>模板名称<input name="name" maxlength="100" required></label>
+                <label>短信内容<textarea name="body" maxlength="1600" rows="9" required>您好，{{name}}！查看本期优惠 {{link}}</textarea></label>
+                <p>保存时自动在末尾追加退订链接，预览和计费已包含此链接。手动插入可指定位置。</p>
+                <div class="sm-vars"><button type="button" data-var="name">客户姓名</button><button type="button" data-var="firstName">名</button>
+                    <button type="button" data-var="shop">店铺域名</button><button type="button" data-var="link">专属短链</button>
+                    <button type="button" data-var="unsubscribe">退订链接</button></div>
+                <button type="submit" class="sm-main">保存模板</button>
+            </form>
+            <div id="sm-recipient-preview">
+                <div class="sm-flex"><h2>收件人预览</h2>
+                    <button type="button" id="sm-preview">预览</button>
+                </div>
+                <div class="sm-pair">
+                    <label>示例姓名<input id="sm-example" value="小林" maxlength="80"></label>
+                    <label>计费地区<select id="sm-region"></select></label>
+                </div>
+                <label>落地页地址<input type="url" id="sm-destination" name="destination" form="sm-editor"
+                        maxlength="1600" placeholder="https://" aria-describedby="sm-host"></label>
+                <p id="sm-host"></p>
+            <div class="sm-screen"><small>短信 · 示例</small><div id="sm-bubble">点击「预览」查看替换变量后的短信。</div></div>
+            <p id="sm-parts" aria-live="polite">实际分段以每位客户收到的内容为准。</p>
+            <p id="sm-preview-info" hidden></p>
+            <form id="sm-test"><h2>单条试发</h2>
+                <p id="sm-test-template" aria-live="polite">请先保存模板，再进行试发。</p>
+                <label>已授权的测试号码<input type="tel" name="phone" required maxlength="64" placeholder="+852…"></label>
+                <p>仅限白名单内已订阅的客户。按实际号码和模板自动报价，确认后发送，通道受理后扣费。</p>
+                <button type="submit" class="sm-main" id="sm-test-submit" aria-describedby="sm-test-template" disabled>核价并试发</button></form></div></div>
+        </div>
+    </dialog>
+</section>
+<script defer src="${ctx}/shopify/js/sms.js?v=233"></script>

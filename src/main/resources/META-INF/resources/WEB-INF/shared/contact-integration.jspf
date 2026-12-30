@@ -1,0 +1,36 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${contactWorkspaceEnabled and not empty selectedShop and (contactView eq 'list' or (not sourceFilter.filtered and empty param.storeSource))}">
+    <c:url var="contactPanelUrl" value="/customers/contacts/panel"><c:param name="shop" value="${selectedShop}"/></c:url>
+    <link rel="stylesheet" href="${ctx}/shopify/css/contact-workspace.css?v=3">
+    <link rel="stylesheet" href="${ctx}/shopify/css/contact-integration.css?v=4">
+    <div id="contact-hub" class="ci" hidden <c:if test="${compactCustomerList}">style="margin:0"</c:if> data-view="${contactView}" data-panel="<c:out value='${contactPanelUrl}'/>">
+        <div class="ci-tools" <c:if test="${compactCustomerList}">hidden</c:if>>
+            <c:choose>
+                <c:when test="${contactView eq 'groups'}">
+                    <div class="ci-caption"><strong>联系方式分组</strong>
+                        <span>按邮箱、手机号、地区和短信授权筛选。此处分组单独保存，不会改变邮件活动的受众。</span>
+                    </div>
+                    <button type="button" data-ci-filter="hasPhone">有手机号</button>
+                    <button type="button" data-ci-filter="smsEligible">具备短信授权</button>
+                    <button type="button" data-ci-open class="ci-primary">查看与筛选</button>
+                </c:when>
+                <c:when test="${contactView eq 'list' and not compactCustomerList}">
+                    <strong>联系方式</strong>
+                    <button type="button" data-ci-open>邮箱与手机号筛选</button>
+                    <button type="button" data-ci-filter="hasPhone">有手机号</button>
+                    <button type="button" data-ci-filter="noPhone">无手机号</button>
+                    <button type="button" data-ci-action="new">新增或补号</button>
+                    <button type="button" data-ci-action="export">筛选并导出</button>
+                </c:when>
+            </c:choose>
+            <button type="button" hidden data-ci-action="resume">上次文件任务</button>
+            <button type="button" hidden data-ci-collapse>${contactView eq 'list' ? '返回原客户列表' : '收起筛选'}</button>
+        </div>
+        <div data-ci-groups hidden></div>
+        <div role="status" data-ci-status hidden></div>
+    </div>
+    <script type="module">
+        import {mountContactHub} from '${ctx}/shopify/js/contact-integration.js?v=8';
+        mountContactHub(document.getElementById('contact-hub'));
+    </script>
+</c:if>

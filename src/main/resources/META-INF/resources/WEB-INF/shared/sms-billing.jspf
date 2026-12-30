@@ -1,0 +1,62 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:url var="billingStoresUrl" value="/stores"><c:param name="shop" value="${selectedShop}"/></c:url>
+<c:url var="billingRefreshUrl" value="/sms/billing"><c:param name="shop" value="${selectedShop}"/></c:url>
+<section class="page-heading">
+    <div>
+        <p class="eyebrow">短信账户</p>
+        <h1>短信费率与流水</h1>
+        <p><c:if test="${not empty selectedShopDisplayName and selectedShopDisplayName ne selectedShop}"><c:out value="${selectedShopDisplayName}"/> · </c:if><c:out value="${selectedShop}"/></p>
+    </div>
+    <div class="form-actions">
+        <a class="secondary-button" href="<c:out value='${billingStoresUrl}'/>"><i class="fa fa-arrow-left" aria-hidden="true"></i><span>返回店铺管理</span></a>
+        <a class="primary-button" href="<c:out value='${billingRefreshUrl}'/>"><i class="fa fa-refresh" aria-hidden="true"></i><span>刷新</span></a>
+    </div>
+</section>
+<c:choose>
+    <c:when test="${billingUnavailable}">
+        <div class="flash-message danger" role="alert">暂时无法读取短信账户，请稍后刷新。</div>
+    </c:when>
+    <c:when test="${empty billingAvailable}">
+        <div class="content-section empty-state">当前店铺尚未开通短信账户。</div>
+    </c:when>
+    <c:otherwise>
+        <section class="content-section" aria-label="短信账户概览">
+            <div class="store-quota-grid">
+                <article class="store-quota-metric available"><span>可用余额</span><strong><c:out value="${billingAvailable}"/></strong></article>
+                <article class="store-quota-metric reserved"><span>冻结金额</span><strong><c:out value="${billingHeld}"/></strong></article>
+                <article class="store-quota-metric consumed"><span>累计扣费</span><strong><c:out value="${billingSpent}"/></strong></article>
+                <article class="store-quota-metric balance"><span>店铺计费系数</span><strong><c:out value="${billingDiscount}"/></strong></article>
+            </div>
+        </section>
+        <section class="content-section spaced-section">
+            <div class="section-heading"><div>
+                <h2>地区费率</h2>
+                <p>每日上限 <c:out value="${billingLimit}"/> 条 · 账户默认同号间隔 <c:out value="${billingCooldown}"/> 分钟。短信活动单独设置时，以活动间隔为准。每条按分段数 × 地区单价 × 店铺系数结算，向上取整至百万分之一货币单位。</p>
+            </div></div>
+            <div class="table-wrap"><table class="status-table" id="sms-rate-list">
+                <thead><tr><th>号码地区</th><th>每段单价</th><th>单条最多段数</th></tr></thead>
+                <tbody>
+                    <c:forEach items="${billingRates}" var="rate">
+                        <tr><td><c:out value="${rate.region}"/></td><td><c:out value="${rate.unit}"/></td><td><c:out value="${rate.parts}"/></td></tr>
+                    </c:forEach>
+                    <c:if test="${empty billingRates}"><tr><td colspan="3" class="empty-state">暂无可用费率</td></tr></c:if>
+                </tbody>
+            </table></div>
+        </section>
+        <section class="content-section spaced-section">
+            <div class="section-heading"><div><h2>最近 40 笔流水</h2><p>按时间从新到旧排列。冻结金额在通道受理后转为扣费，未使用的金额解冻后回到可用余额。</p></div></div>
+            <div class="table-wrap"><table class="status-table store-quota-ledger-table" id="sms-ledger-list">
+                <thead><tr><th>时间</th><th>类型</th><th>金额</th><th>业务编号</th></tr></thead>
+                <tbody>
+                    <c:forEach items="${billingLedger}" var="entry">
+                        <tr>
+                            <td><time data-browser-time="<c:out value='${entry.stamp}'/>" datetime="<c:out value='${entry.stamp}'/>"><c:out value="${entry.stamp}"/></time></td>
+                            <td><c:out value="${entry.type}"/></td><td><c:out value="${entry.amount}"/></td><td><c:out value="${entry.ref}"/></td>
+                        </tr>
+                    </c:forEach>
+                    <c:if test="${empty billingLedger}"><tr><td colspan="4" class="empty-state">暂无短信资金流水</td></tr></c:if>
+                </tbody>
+            </table></div>
+        </section>
+    </c:otherwise>
+</c:choose>

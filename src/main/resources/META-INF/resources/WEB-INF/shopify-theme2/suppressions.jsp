@@ -4,7 +4,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>发件抑制名单 - Shopify 邮件营销</title>
+    <title>抑制名单 - Shopify 营销</title>
     <c:set var="ctx" value="${pageContext.request.contextPath}"/>
     <link rel="stylesheet" href="${ctx}/baseui/static/h-ui/css/H-ui.min.css">
     <link rel="stylesheet" href="${ctx}/baseui/static/h-ui.admin/css/H-ui.admin.css">
@@ -28,8 +28,13 @@
         <section class="page-heading">
             <div><p class="eyebrow">抑制名单</p></div>
         </section>
-        <section class="content-section">
-            <div class="section-heading"><div><h2>名单列表</h2><p>名单按店铺隔离，默认显示当前仍然有效的抑制记录</p></div><span class="section-count">共 <c:out value="${suppressions.total}"/> 条</span></div>
+        <div id="suppression-channels">
+        <nav class="suppression-tabs" aria-label="抑制渠道">
+            <button type="button" aria-controls="email-suppression-list" aria-pressed="true">邮件抑制名单</button>
+            <button type="button" aria-controls="sms-suppression-list" aria-pressed="false">短信抑制名单</button>
+        </nav>
+        <section class="content-section" id="email-suppression-list">
+            <div class="section-heading"><div><h2>邮件抑制名单</h2><p>仅影响当前店铺的营销邮件。移出名单不会更改短信订阅状态。</p></div><span class="section-count">共 <c:out value="${suppressions.total}"/> 条</span></div>
             <form class="workspace-form" method="get" action="${ctx}/suppressions" data-suppression-filter-form>
                 <input type="hidden" name="shop" value="${selectedShop}">
                 <input type="hidden" name="page" value="1">
@@ -91,8 +96,11 @@
                 </c:otherwise>
             </c:choose>
         </section>
+        <%@ include file="/WEB-INF/shared/sms-suppressions.jspf" %>
+        </div>
         <dialog id="suppression-customer-dialog" class="campaign-customer-dialog" aria-labelledby="suppression-customer-dialog-title">
             <header class="campaign-customer-dialog-heading"><div><p class="eyebrow">客户明细</p><h2 id="suppression-customer-dialog-title">客户详情</h2></div><button class="icon-button dialog-close-button" type="button" data-suppression-customer-close title="关闭客户详情" aria-label="关闭客户详情"><i class="fa fa-times" aria-hidden="true"></i></button></header>
+            <%@ include file="/WEB-INF/shared/contact-dialog-reader.jspf" %>
             <div id="suppression-customer-dialog-body" class="campaign-customer-dialog-body"></div>
         </dialog>
         <dialog id="suppression-customer-email-dialog" class="template-preview-dialog customer-email-preview-dialog" aria-labelledby="suppression-customer-email-title">
@@ -147,7 +155,7 @@
                 releaseDialog.querySelector('[data-suppression-release-close]').addEventListener('click', function () { releaseDialog.close(); });
             }
 
-            document.querySelector('.content-section').addEventListener('click', function (event) {
+            document.getElementById('suppression-channels').addEventListener('click', function (event) {
                 var link = event.target.closest('[data-suppression-customer-detail]');
                 if (!link || typeof dialog.showModal !== 'function') return;
                 event.preventDefault();

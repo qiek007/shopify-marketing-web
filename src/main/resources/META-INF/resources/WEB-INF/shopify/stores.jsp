@@ -196,6 +196,7 @@
             </div>
 </details>
 </section>
+            <%@ include file="/WEB-INF/shared/store-sms-account.jspf" %>
             <c:url var="transactionalEmailUrl" value="/stores/transactional-email"><c:param name="shop" value="${selectedShop}"/></c:url>
             <section class="content-section spaced-section store-overview-panel store-transactional-section" aria-labelledby="store-transactional-heading">
                 <div class="store-panel-heading">

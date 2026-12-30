@@ -35,6 +35,59 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
 class MerchantConsoleControllerTest {
+    @Test void exportsEveryPageWithOriginalFiltersAndTextCells() throws Exception {
+        var params=new LinkedMultiValueMap<String,String>();
+        params.add("shop","demo.myshopify.com");
+        params.add("hasPhone","YES");
+        params.add("storeSource","primary");
+        params.add("tag","A");
+        params.add("tag","B");
+        params.add("page","4");
+        params.add("cursor","ignored");
+        params.add("afterId","ignored");
+        var calls=new AtomicInteger();
+        when(client.exchange(eq("customers.export-page"),any(),eq("demo.myshopify.com"),any(),eq(null))).thenAnswer(inv->{
+            JSONObject filters=inv.getArgument(3);
+            assertThat(filters).containsEntry("storeSource","primary").containsEntry("hasPhone","YES")
+                    .doesNotContainKeys("cursor","page");
+            assertThat(filters.getJSONArray("tag")).containsExactly("A","B");
+            int n=calls.incrementAndGet();
+            var page=new JSONObject();
+            var row=new JSONObject();
+            row.put("name","=1+1");row.put("phone","+86****0712");row.put("customerId","00000000000000000"+n);
+            var rows=new com.alibaba.fastjson.JSONArray();rows.add(row);page.put("rows",rows);
+            if(n==1){
+                assertThat(filters).doesNotContainKey("afterId");
+                page.put("nextType","IMPORTED");page.put("nextId","key1");
+            }else assertThat(filters).containsEntry("afterType","IMPORTED").containsEntry("afterId","key1");
+            return MerchantWebProtocol.json(page);
+        });
+        var response=new org.springframework.mock.web.MockHttpServletResponse();
+        controller.exportCustomerList(params,session(),response);
+        assertThat(calls.get()).isEqualTo(2);
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+        try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(response.getContentAsByteArray()))){
+            var sheet=book.getSheetAt(0);
+            assertThat(sheet.getLastRowNum()).isEqualTo(2);
+            assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).isEqualTo("=1+1");
+            assertThat(sheet.getRow(2).getCell(1).getStringCellValue()).isEqualTo("000000000000000002");
+            assertThat(sheet.getRow(1).getCell(3).getStringCellValue()).isEqualTo("+86****0712");
+        }
+    }
+
+    @Test void phoneSearchForwardsExactNumberAndSelectedStorefront() {
+        var params=new LinkedMultiValueMap<String,String>();
+        params.add("shop","demo.myshopify.com");
+        params.add("storeSource","primary");
+        params.add("q","+852 5123 4567");
+        when(client.exchange(eq("customers.results"),any(),eq("demo.myshopify.com"),any(),eq(null)))
+                .thenReturn(MerchantWebProtocol.view("shopify/fragments/customer-results",new JSONObject()));
+        controller.customerPhoneResults(params,session(),new ExtendedModelMap(),new RedirectAttributesModelMap());
+        verify(client).exchange(eq("customers.results"),any(),eq("demo.myshopify.com"),argThat(p->
+                "1".equals(p.getString("phoneLookup")) && "primary".equals(p.getString("storeSource"))
+                && "+852 5123 4567".equals(p.getString("q"))),eq(null));
+    }
+
     @Test
     void campaignCustomerDialogUsesCustomerSummaryForBothProfileTypes() {
         String shop="demo.myshopify.com";

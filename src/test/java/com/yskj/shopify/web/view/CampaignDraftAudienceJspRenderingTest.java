@@ -178,7 +178,9 @@ class CampaignDraftAudienceJspRenderingTest {
                         .containsExactly("上一页", "下一页");
                 assertThat(draft.select("[data-draft-audience-preview]").attr("data-draft-audience-preview"))
                         .startsWith("/web/campaigns/editor/audience-preview");
-                assertThat(render(client,base+theme+"&status=PENDING_APPROVAL&access=yes").select("[data-draft-preview-open]")).isEmpty();
+                var pending = render(client,base+theme+"&status=PENDING_APPROVAL&access=yes");
+                assertThat(pending.select("[data-draft-preview-open], [data-campaign-editor-form]")).isEmpty();
+                if (!theme.equals("mobile")) assertThat(pending.text()).contains("受众规则已锁定");
                 assertThat(render(client,base+theme+"&status=DRAFT&access=no").select("[data-draft-preview-open]")).isEmpty();
                 var old = render(client,base+theme+"&status=DRAFT&access=no&model=old");
                 assertThat(old.select("select[name=segmentId] option[selected]").eachAttr("value")).containsExactly("seg-a");

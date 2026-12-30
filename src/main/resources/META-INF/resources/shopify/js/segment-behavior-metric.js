@@ -67,7 +67,7 @@
         }
 
         var profile = group('客户资料与活跃');
-        moveOptions(profile, ['SEARCH_TEXT', 'EMAIL', 'CUSTOMER_NAME', 'LOCALE',
+        moveOptions(profile, ['SEARCH_TEXT', 'EMAIL', 'CUSTOMER_NAME', 'HAS_PHONE', 'PHONE_REGION', 'LOCALE',
             'ACCOUNT_STATE', 'CUSTOMER_CREATED_AT', 'LAST_ACTIVITY_AT']);
         var eligibility = group('订阅与标签');
         moveOptions(eligibility, ['CONSENT_STATE', 'SUPPRESSED', 'TAG', 'NO_TAG']);

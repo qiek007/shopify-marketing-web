@@ -8,6 +8,7 @@
     </div>
     <span class="status-pill" data-customer-subscription-badge><c:out value="${customerDetail.customer.consentState}"/></span>
 </section>
+<%@ include file="/WEB-INF/shared/contact-summary.jspf" %>
 
 <section class="detail-grid campaign-customer-stats">
     <div class="detail-stat"><span>成交订单</span><strong><c:out value="${customerDetail.customer.orderCount}"/></strong></div>
@@ -21,8 +22,8 @@
     <div class="section-heading"><div><h3>客户信息</h3><p>当前店铺中的身份、营销资格和价值信息</p></div></div>
     <dl class="campaign-customer-facts">
         <div><dt>账号状态</dt><dd><c:out value="${customerDetail.stateLabel}" default="-"/></dd></div>
-        <div><dt>订阅状态</dt><dd><%@ include file="/WEB-INF/shared/customer-detail-subscription.jspf" %></dd></div>
-        <div><dt>抑制名单</dt><dd><%@ include file="/WEB-INF/shared/customer-detail-suppression.jspf" %></dd></div>
+        <div><dt>邮件订阅状态</dt><dd><%@ include file="/WEB-INF/shared/customer-detail-subscription.jspf" %></dd></div>
+        <div><dt>邮件抑制名单</dt><dd><%@ include file="/WEB-INF/shared/customer-detail-suppression.jspf" %></dd></div>
         <div><dt>地区语言</dt><dd><c:out value="${customerDetail.locale}" default="-"/></dd></div>
         <div><dt>客户来源</dt><dd><c:choose><c:when test="${customerDetail.customer.sourceType eq 'IMPORTED'}">文件导入</c:when><c:otherwise>Shopify</c:otherwise></c:choose></dd></div>
         <div><dt>购买频次</dt><dd><c:out value="${customerDetail.frequency}" default="0"/></dd></div>
@@ -66,7 +67,7 @@
         <button class="action-button" type="submit"><i class="fa fa-search"></i><span>查看时间段</span></button>
     </form>
     <c:if test="${not customerDetail.behaviorDataAvailable}">
-        <div class="flash-message"><i class="fa fa-info-circle"></i><span>Web Pixel 浏览、点击和加购行为数据源尚未接入；当前显示订单与邮件营销行为。</span></div>
+        <div class="flash-message"><i class="fa fa-info-circle"></i><span>Web Pixel 尚未接入。时间线仍可显示订单、邮件和短信营销记录。</span></div>
     </c:if>
     <div class="timeline-window-list" data-timeline-window-list>
         <div class="async-loading campaign-customer-timeline-loading"><i class="fa fa-spinner fa-spin"></i><strong>正在加载客户时间线</strong></div>

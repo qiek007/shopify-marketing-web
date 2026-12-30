@@ -16,26 +16,37 @@
 <div class="console-layout">
     <%@ include file="fragments/navigation.jspf" %>
     <main class="console-main">
-        <section class="page-heading"><div><p class="eyebrow">客户管理</p></div></section>
+        <section class="page-heading"><div><p class="eyebrow">客户管理</p></div>
+            <%@ include file="/WEB-INF/shared/contact-entry.jspf" %>
+        </section>
+    <c:set var="compactCustomerList" value="true"/><c:set var="contactView" value="list"/><%@ include file="/WEB-INF/shared/contact-integration.jspf" %>
         <section class="content-section">
-            <div class="section-heading"><div><h2>客户列表</h2><p>每页显示 10 位客户，查询结果同步分页</p></div><div class="section-heading-actions"><span id="customer-result-count" class="section-count" data-customer-result-count>正在统计</span><c:if test="${not empty selectedShop and canManageCustomers}"><c:url var="customerTagCatalogUrl" value="/customers/tags"><c:param name="shop" value="${selectedShop}"/></c:url><a class="action-button" href="<c:out value='${customerTagCatalogUrl}'/>"><i class="fa fa-tags" aria-hidden="true"></i><span>标签管理</span></a><a class="action-button" href="${ctx}/customers/deleted?shop=${selectedShop}"><i class="fa fa-trash-o" aria-hidden="true"></i><span>已删除客户</span></a><a class="primary-button compact" href="${ctx}/customers/imports?shop=${selectedShop}"><i class="fa fa-upload"></i>导入客户</a></c:if></div></div>
-            <c:if test="${not empty sourceFilter.choices}"><p class="storefront-note">按网店筛选客户归属。订单数和累计消费为营销店铺合计。批量操作请在全部网店下进行。</p></c:if>
-            <form class="workspace-form" method="get" action="${ctx}/customers/results" data-customer-results-form data-initial-page="${empty param.page ? 1 : param.page}" data-customer-tags-url="${ctx}/customers/tags/options">
+            <link rel="stylesheet" href="${ctx}/shopify/css/customer-phone-filter.css?v=1">
+            <form class="customer-list-filter" data-phone-search="${contactWorkspaceEnabled}" method="get" action="${ctx}/customers/results" data-customer-results-form data-initial-page="${empty param.page ? 1 : param.page}" data-customer-tags-url="${ctx}/customers/tags/options">
+            <div class="section-heading customer-list-heading">
+                <%@ include file="/WEB-INF/shared/storefront-selector.jspf" %>
+                <div class="section-heading-actions"><span id="customer-result-count" class="section-count" data-customer-result-count>正在统计</span><c:if test="${not empty selectedShop and canManageCustomers}"><c:url var="customerTagCatalogUrl" value="/customers/tags"><c:param name="shop" value="${selectedShop}"/></c:url><a class="action-button" href="<c:out value='${customerTagCatalogUrl}'/>"><i class="fa fa-tags" aria-hidden="true"></i><span>标签管理</span></a><a class="action-button" href="${ctx}/customers/deleted?shop=${selectedShop}"><i class="fa fa-trash-o" aria-hidden="true"></i><span>已删除客户</span></a><a class="primary-button compact" href="${ctx}/customers/imports?shop=${selectedShop}"><i class="fa fa-upload"></i>导入客户</a></c:if></div></div>
+            <div class="workspace-form">
                 <input type="hidden" name="shop" value="${selectedShop}">
                 <input type="hidden" name="size" value="${param.size eq '20' or param.size eq '30' ? param.size : '10'}">
                 <div class="form-grid">
-                    <%@ include file="/WEB-INF/shared/storefront-selector.jspf" %>
-                    <label><span>姓名或邮箱</span><input name="q" value="<c:out value='${customerFilter.search}'/>" placeholder="搜索姓名或邮箱"></label>
+                    <label><span>${contactWorkspaceEnabled ? '姓名、邮箱或手机号' : '姓名或邮箱'}</span>
+                        <input name="q" value="<c:out value='${customerFilter.search}'/>" placeholder="${contactWorkspaceEnabled ? '搜索姓名、邮箱或完整手机号（如 +852 5123 4567）' : '搜索姓名或邮箱'}">
+                    </label>
                     <div class="customer-tag-field"><span>客户标签</span><details class="customer-tag-select"><summary><span data-customer-tag-summary>${empty customerFilter.tags ? '全部标签' : '已选标签'}</span><i class="fa fa-chevron-down"></i></summary><div class="customer-tag-options"><%@ include file="/WEB-INF/shared/customer-tag-search.jspf" %><c:set var="untaggedSelected" value="false"/><c:forEach items="${customerFilter.tags}" var="selectedTag"><c:if test="${selectedTag eq '__UNTAGGED__'}"><c:set var="untaggedSelected" value="true"/></c:if></c:forEach><label class="customer-tag-option-special"><input type="checkbox" name="tag" value="__UNTAGGED__" data-untagged="true" data-tag-selected="${untaggedSelected}"${untaggedSelected ? ' checked' : ''}><span>无标签</span></label><c:forEach items="${customerFilter.tags}" var="selectedTag"><c:if test="${selectedTag ne '__UNTAGGED__'}"><label><input type="checkbox" name="tag" value="<c:out value='${selectedTag}'/>" data-tag-selected="true" checked><span><c:out value="${selectedTag}"/></span></label></c:if></c:forEach><span class="muted-text" data-no-customer-tags>正在加载标签…</span></div></details></div>
                     <label><span class="customer-range-heading"><span>行为类型</span><small class="customer-filter-hint">（邮件打开数据可能受邮箱隐私代理影响，仅作为筛选参考）</small></span><select name="activity"><option value="">不限</option><optgroup label="站内行为"><option value="VIEWED"${customerFilter.activity eq 'VIEWED' ? ' selected' : ''}>有浏览记录</option><option value="CARTED"${customerFilter.activity eq 'CARTED' ? ' selected' : ''}>有加入购物车记录</option><option value="ORDERED"${customerFilter.activity eq 'ORDERED' ? ' selected' : ''}>有订单记录</option></optgroup><optgroup label="邮件互动"><option value="EMAIL_DELIVERED"${customerFilter.activity eq 'EMAIL_DELIVERED' ? ' selected' : ''}>已送达邮件</option><option value="EMAIL_OPENED"${customerFilter.activity eq 'EMAIL_OPENED' ? ' selected' : ''}>已打开邮件</option><option value="EMAIL_CLICKED"${customerFilter.activity eq 'EMAIL_CLICKED' ? ' selected' : ''}>已点击链接</option><option value="EMAIL_FAILED"${customerFilter.activity eq 'EMAIL_FAILED' ? ' selected' : ''}>发送失败/退信</option><option value="EMAIL_DELIVERED_NOT_OPENED"${customerFilter.activity eq 'EMAIL_DELIVERED_NOT_OPENED' ? ' selected' : ''}>最近送达未打开</option><option value="EMAIL_OPENED_NOT_CLICKED"${customerFilter.activity eq 'EMAIL_OPENED_NOT_CLICKED' ? ' selected' : ''}>最近打开未点击</option></optgroup></select></label>
                     <label class="customer-range-field"><span class="customer-range-heading"><span data-customer-date-label>最近活动日期范围</span><small class="customer-filter-hint" data-customer-date-hint>（按最近活动时间筛选，无活动记录时按客户资料更新时间）</small></span><span class="customer-range-control"><input aria-label="开始日期" name="fromDate" type="date" value="<c:out value='${customerFilter.fromDate}'/>"><span class="range-separator">至</span><input aria-label="结束日期" name="toDate" type="date" value="<c:out value='${customerFilter.toDate}'/>"></span></label>
                 </div>
                 <div class="customer-filter-range-grid">
                     <label class="customer-range-field"><span>累计有效订单金额</span><span class="customer-range-control"><input aria-label="累计有效订单金额下限" name="minSpent" type="number" min="0" step="0.01" value="<c:out value='${customerFilter.minSpent}'/>"><span class="range-separator">至</span><input aria-label="累计有效订单金额上限" name="maxSpent" type="number" min="0" step="0.01" value="<c:out value='${customerFilter.maxSpent}'/>"></span><small class="customer-filter-hint">未取消且处于有效财务状态的订单总金额</small></label>
+                    <%@ include file="/WEB-INF/shared/customer-phone-filter.jspf" %>
                     <label class="customer-range-field" data-behavior-count-filter hidden><span>行为总次数</span><span class="customer-range-control"><input aria-label="行为总次数下限" name="minBehaviorCount" type="number" min="0" step="1" value="<c:out value='${customerFilter.minBehaviorCount}'/>"><span class="range-separator">至</span><input aria-label="行为总次数上限" name="maxBehaviorCount" type="number" min="0" step="1" value="<c:out value='${customerFilter.maxBehaviorCount}'/>"></span><small class="customer-filter-hint">统计所选时间范围内发生的全部行为事件</small></label>
                     <label class="customer-range-field" data-behavior-count-filter hidden><span data-behavior-unique-label>去重对象数</span><span class="customer-range-control"><input aria-label="去重对象数下限" name="minUniqueBehaviorCount" type="number" min="0" step="1" value="<c:out value='${customerFilter.minUniqueBehaviorCount}'/>"><span class="range-separator">至</span><input aria-label="去重对象数上限" name="maxUniqueBehaviorCount" type="number" min="0" step="1" value="<c:out value='${customerFilter.maxUniqueBehaviorCount}'/>"></span><small class="customer-filter-hint">邮件按邮件去重，商品行为按商品去重，订单按订单去重</small></label>
                 </div>
-                <div class="form-actions filter-actions"><span class="customer-bulk-actions" data-customer-bulk-actions hidden><c:if test="${canManageCustomers}"><button class="secondary-button customer-tag-add-action" type="button" data-customer-tag-add><i class="fa fa-tag"></i><span>添加标签</span></button><button class="secondary-button customer-tag-remove-action" type="button" data-customer-tag-remove><i class="fa fa-tag"></i><span>移除标签</span></button><button class="secondary-button danger-text customer-delete-action" type="button" data-customer-delete><i class="fa fa-trash-o"></i><span>删除客户</span></button></c:if><c:if test="${canManageCampaigns}"><button class="secondary-button customer-segment-save-action" type="button" data-customer-segment-save><i class="fa fa-users"></i><span>保存为分群</span></button></c:if></span><button class="primary-button compact" type="submit"><i class="fa fa-search"></i><span>查询</span></button><button class="secondary-button clear-filter-button" type="button" data-customer-results-reset><i class="fa fa-eraser"></i><span>清空条件</span></button></div>
+                <div class="form-actions filter-actions"><span class="customer-bulk-actions" data-customer-bulk-actions hidden><c:if test="${canManageCustomers}"><button class="secondary-button customer-tag-add-action" type="button" data-customer-tag-add><i class="fa fa-tag"></i><span>添加标签</span></button><button class="secondary-button customer-tag-remove-action" type="button" data-customer-tag-remove><i class="fa fa-tag"></i><span>移除标签</span></button><button class="secondary-button danger-text customer-delete-action" type="button" data-customer-delete><i class="fa fa-trash-o"></i><span>删除客户</span></button></c:if><c:if test="${canManageCampaigns}"><button class="secondary-button customer-segment-save-action" type="button" data-customer-segment-save><i class="fa fa-users"></i><span>保存为分群</span></button></c:if>
+                    <c:if test="${canExportCustomerData}"><button type="button" class="secondary-button" data-customer-export="${ctx}/customers/export.xlsx" title="导出全部匹配客户，手机号脱敏"><i class="fa fa-download" aria-hidden="true"></i><span>导出查询结果</span></button></c:if>
+                </span><button class="primary-button compact" type="submit"><i class="fa fa-search"></i><span>查询</span></button><button class="secondary-button clear-filter-button" type="button" data-customer-results-reset><i class="fa fa-eraser"></i><span>清空条件</span></button></div>
+            </div>
             </form>
             <div class="customer-tag-feedback" data-customer-tag-feedback aria-live="polite" hidden></div>
             <c:if test="${canManageCustomers}">
@@ -127,6 +138,36 @@
                 if (window.CustomerTagSearch) window.CustomerTagSearch.bind(window, form, ensureTagChoice);
                 var activeRequest;
                 var lastSuccessfulQuery;
+                var exportQuery;
+                var exportButton = form.querySelector('[data-customer-export]');
+                if (exportButton) exportButton.addEventListener('click', async function () {
+                    if (!exportQuery || exportButton.disabled) return;
+                    var label = exportButton.querySelector('span');
+                    exportButton.disabled = true;
+                    label.textContent = '正在导出…';
+                    try {
+                        var response = await fetch(exportButton.dataset.customerExport, {
+                            method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+                            body: new URLSearchParams(exportQuery)
+                        });
+                        if (!response.ok || !(response.headers.get('content-type') || '').includes('spreadsheetml')) {
+                            throw new Error('export');
+                        }
+                        var url = URL.createObjectURL(await response.blob());
+                        var link = document.createElement('a');
+                        link.href = url;
+                        link.download = '客户查询结果.xlsx';
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+                    } catch (error) {
+                        showFeedback('导出未完成，请核对导出权限或重新查询后重试。', true);
+                    } finally {
+                        exportButton.disabled = false;
+                        label.textContent = '导出查询结果';
+                    }
+                });
                 var lastSuccessfulPage = 1;
                 var lastSuccessfulCursor;
                 var lastSuccessfulTotal;
@@ -322,6 +363,8 @@
                 function describeSuccessfulQuery() {
                     if (!lastSuccessfulQuery) return '全部客户';
                     var parts = [];
+                    var presence = lastSuccessfulQuery.get('hasPhone');
+                    if (presence) parts.push(presence === 'YES' ? '有手机号' : '无手机号');
                     var q = lastSuccessfulQuery.get('q');
                     if (q) parts.push('姓名或邮箱包含“' + q + '”');
                     var tags = lastSuccessfulQuery.getAll('tag');
@@ -416,18 +459,30 @@
                 function load(page, cursor) {
                     if (activeRequest) activeRequest.abort();
                     activeRequest = new AbortController();
+                    var request = activeRequest;
+                    exportQuery = lastSuccessfulQuery = null;
                     var params = new URLSearchParams(new FormData(form));
+                    var submitted = params.toString();
+                    if (!params.get('hasPhone')) params.delete('hasPhone');
                     params.set('page', page || '1');
                     if (cursor) params.set('cursor', cursor);
 
                     loading();
-                    fetch(form.action + '?' + params.toString(), {
+                    var search = (params.get('q') || '').trim();
+                    var phoneLookup = form.dataset.phoneSearch === 'true' && /^\+?[0-9][0-9() .-]*$/.test(search)
+                        && (/^(?:\+|00)/.test(search) || search.replace(/\D/g, '').length >= 8);
+                    if (phoneLookup && !/^(?:\+|00)/.test(search)) params.set('q', '+' + search);
+                    // Keep phone numbers out of query strings and access logs.
+                    fetch(phoneLookup ? form.action : form.action + '?' + params.toString(), {
+                        method: phoneLookup ? 'POST' : 'GET',
+                        body: phoneLookup ? params : undefined,
                         credentials: 'same-origin', signal: activeRequest.signal,
                         headers: { Accept: 'text/html' }
                     }).then(function (response) {
                         if (!response.ok) throw new Error('HTTP ' + response.status);
                         return response.text();
                     }).then(function (html) {
+                        if (request !== activeRequest || request.signal.aborted) return;
                         host.innerHTML = html;
                         var total = host.querySelector('[data-customer-total]');
                         if (resultCount && total) {
@@ -456,7 +511,26 @@
                                 a.href=url.href;
                             });
                         }
-                        if (bulkActions) bulkActions.hidden = !!selectedSource;
+                        if (submitted !== new URLSearchParams(new FormData(form)).toString() || !total) {
+                            lastSuccessfulQuery = null;
+                            return;
+                        }
+                        var allowExport = exportButton && total.dataset.exportReady === 'true';
+                        if (allowExport) {
+                            exportQuery = new URLSearchParams(lastSuccessfulQuery);
+                            if (phoneLookup) exportQuery.set('phoneLookup','1');
+                        }
+                        var allowBulk = !selectedSource && !phoneLookup;
+                        if (!allowBulk) {
+                            lastSuccessfulQuery = null;
+                            lastSuccessfulTotal = null;
+                        }
+                        if (bulkActions) {
+                            bulkActions.querySelectorAll('button').forEach(function (button) {
+                                button.hidden = button === exportButton ? !allowExport : !allowBulk;
+                            });
+                            bulkActions.hidden = !bulkActions.querySelector('button:not([hidden])');
+                        }
                     }).catch(function (error) {
                         if (error.name === 'AbortError') return;
                         host.innerHTML = '<div class="empty-state compact"><i class="fa fa-exclamation-circle"></i><strong>客户数据加载失败</strong><span>请稍后重新查询</span></div>';
@@ -470,12 +544,12 @@
                     load(1);
                 });
                 form.addEventListener('input', function () {
-                    lastSuccessfulQuery = null;
+                    exportQuery = lastSuccessfulQuery = null;
                     lastSuccessfulTotal = null;
                     if (bulkActions) bulkActions.hidden = true;
                 });
                 form.addEventListener('change', function (event) {
-                    lastSuccessfulQuery = null;
+                    exportQuery = lastSuccessfulQuery = null;
                     lastSuccessfulTotal = null;
                     if (bulkActions) bulkActions.hidden = true;
                     if (event.target.name === 'storeSource') { load(1); return; }
@@ -561,20 +635,21 @@
                 if (reset) reset.addEventListener('click', function () {
                     form.reset();
                     if(form.elements.storeSource) form.elements.storeSource.value = '';
+                    if(form.elements.hasPhone) form.elements.hasPhone.value = '';
                     updateTagSummary();
                     updateBehaviorCountFilters();
                     if (activeRequest) activeRequest.abort();
                     host.innerHTML = '<div class="empty-state compact"><i class="fa fa-search"></i><strong>等待查询</strong><span>未加载客户数据</span></div>';
                     if (bulkActions) bulkActions.hidden = true;
-                    lastSuccessfulQuery = null;
+                    exportQuery = lastSuccessfulQuery = null;
                     lastSuccessfulTotal = null;
                     if (feedback) feedback.hidden = true;
                 });
-                document.querySelector('[data-customer-tag-add]').addEventListener('click', function () {
+                document.querySelector('[data-customer-tag-add]')?.addEventListener('click', function () {
                     addDialog.showModal();
                     addForm.querySelector('input[name="targetTag"]').focus();
                 });
-                document.querySelector('[data-customer-tag-remove]').addEventListener('click', function () {
+                document.querySelector('[data-customer-tag-remove]')?.addEventListener('click', function () {
                     removeDialog.showModal();
                 });
                 document.querySelectorAll('[data-customer-tag-dialog-close]').forEach(function (button) {
@@ -593,11 +668,11 @@
                     deleteDialog.querySelector('[data-customer-delete-dialog-close]').addEventListener('click', function () { if (deletePending) return; deleteDialog.close(); });
                     deleteDialog.addEventListener('cancel', function (event) { if (deletePending) event.preventDefault(); });
                 }
-                addForm.addEventListener('submit', function (event) {
+                addForm?.addEventListener('submit', function (event) {
                     event.preventDefault();
                     runTagMutation(addForm, addDialog, '添加');
                 });
-                removeForm.addEventListener('submit', function (event) {
+                removeForm?.addEventListener('submit', function (event) {
                     event.preventDefault();
                     runTagMutation(removeForm, removeDialog, '删除');
                 });
